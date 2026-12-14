@@ -43,8 +43,9 @@ class LiveEventSource internal constructor(private val client: OkHttpClient, pri
 
                 override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
                     val error =
-                        when (response?.code) {
-                            401, 409 -> DamailException.Unauthorized()
+                        when {
+                            t is GateSignal -> DamailException.Gated(t.info)
+                            response?.code == 401 || response?.code == 409 -> DamailException.Unauthorized()
                             else -> t ?: IOException("event stream failed: ${response?.code}")
                         }
                     close(error)

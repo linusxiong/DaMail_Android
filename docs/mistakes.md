@@ -16,6 +16,8 @@
   否则 `extract*SupportedLocales` 任务失败。
 - **不要在 Gradle 构建或 lint 运行时改源文件。** lint 正在分析时源码被换掉，报 `Unexpected failure during lint analysis … No fir element was found for KtProperty`，
   看起来像 lint 自己的 bug。规则：等构建结束再改文件，再重跑。
+- **新 worktree 里构建报 `SDK location not found`。** `local.properties`（`sdk.dir=`）被忽略，不随分支带过来。规则：把主仓库的
+  `local.properties` 复制到 worktree 根目录（不提交）。
 - **Spotless 的 `**/*.kt` 会扫到 `.claude/worktrees/` 里其他代理的代码。** 规则：`targetExclude` 包含 `.claude/**`（已配置）。
 
 ## 资源与文案
@@ -42,6 +44,8 @@
 - **`adb shell input text` 在密码框里会丢字符。** 规则：自动化输入后先截图核对字符数，或分段输入。
 - **模拟器里的 App 访问 `10.0.2.2` 会超时**（新版模拟器 App 走 wlan 10.0.2.16，shell 能通 App 不通）。
   规则：联调本地测试实例用 `adb reverse tcp:18787 tcp:18787`，App 里填 `http://127.0.0.1:18787`。
+- **Python 的 `BaseHTTPRequestHandler.send_response` 自带 `Server` 头**，桩再加一个就有两个，OkHttp 的 `header("server")` 取最后一个。
+  规则：覆盖 `version_string()`，不要重复发。写完桩先用 curl 走一遍完整流程（含 SSE），再上模拟器。
 - **Bash 工具实际是 zsh：`$var` 不会按空格拆分。** `cmd $names` 被当成一个超长参数；`ADB="adb -s X"; $ADB ...`
   会被当成一个不存在的命令名（犯过两次）。规则：多词展开用 `bash -c` 包起来或用数组；adb 设备用 `ANDROID_SERIAL` 环境变量指定。
 - **共享模拟器在宿主过载时被自己的卡死检测结束（一小时内两次）。** 第一次是四个代理同时编译，负载 78（20 核）；
@@ -59,6 +63,8 @@
 - **Compose lint 的几条硬错误**（会让 `lintDebug` 失败）：composable 里读 `Locale.getDefault()`（`NonObservableLocale`）→ 用
   `LocalLocale.current.platformLocale`；`remember { 改外部对象 }`（返回 Unit）→ 用 `rememberSaveable(saver) { … }` 或 `SideEffect`。
   另外 `BasicTextField(value: String, …)` 已弃用，新代码用 `TextFieldState` 的重载（监听变化用 `snapshotFlow`）。
+- **一个类实现两个接口，两个接口里有同名无参函数（`load()`）而返回类型不同，会报冲突。** `SessionStore` 已经实现 `CookiePersistence.load()`，
+  再实现 `ServiceTokenPersistence.load()` 就编译失败。规则：同一个类会同时实现的接口，成员名用不同的名字（`loadToken`）。
 - **没有源码时别猜第三方库的参数名**：`markdownAlertColors(isDark = …)` 编译失败（实际叫 `darkTheme`）；aar 里 `javap` 看不到参数名。
   规则：到上游仓库看源码（raw.githubusercontent.com），或只用位置参数。
 - **lint 的 `NewApi` 按 minSdk 31 检查 JDK 方法**：`InputStream.readNBytes` 要 API 33，单元测试通过但 `lintDebug` 失败。
@@ -92,6 +98,17 @@
   清空列表要发 `[]`。这类请求体手工构造 `JsonObject`，并在单元测试里断言。
 - **401 也带服务端的本地化 `error` 文本，不能丢。** `apiCall` 最初把 401 直接映射成不带消息的
   `Unauthorized`，登录时「用户名或密码错误」变成了通用的「登录失败」。规则：所有错误状态都先解析 `error` 字段再分类（`ApiCallTest` 覆盖）。
+- **凭证请求头不要放在 OkHttp 应用拦截器里加。** OkHttp 默认跟随重定向，应用拦截器只看到跟随之后的结果，而且重定向时自定义头
+  （`CF-Access-Client-Secret`）会原样带到另一个主机，`Authorization` 才会被剥掉。规则：按跳加头、按「协议+主机+端口」比对源，
+  用网络拦截器；要在重定向前拦下（访问网关）就在网络拦截器里抛 `ProtocolException` 的子类（OkHttp 不重试它，普通 `IOException` 会被换路由重试）。
+- **网关/代理的回答别当成「不是 DaMail」或解析失败。** Cloudflare Access 等对 API 请求回 302（到另一个主机）、非 JSON 的 401/403，
+  或 200 的 HTML 登录页；DaMail 自己的 API 永远回 JSON。规则：这三种按「网关」处理（`GateDetector`），不退出登录；`/api/auth/status` 回 HTML 才是「不是 DaMail」。
+- **`SessionRepository` 的 `serverUrl` 会被会话存储的每次更新重置。** `state` 的 `onEach` 在 DataStore 任何键变化时（写 Cookie 也算）把内存里的
+  地址设成「已登录会话的地址」，未登录时是 null，向导正在用的地址就丢了，请求抛 `NoServerException`（测试里偶发）。
+  规则：向导用的地址放进 `pending`，`onEach` 在 `pending != null` 时不清空；登录成功或退出后才清掉。
+- **`CookieManager.getCookie()` 只给 `名=值`，没有域、路径、过期。** 重建 Cookie 时按服务器主机做 host-only，过期取 JWT 的 `exp`；
+  还要带上全部 Cookie（`CF_Binding` 等），只留 `CF_Authorization` 会被边缘拒绝。
+- **测试桩在 http 上设 `SameSite=None` 而不带 `Secure`，Chromium/WebView 会直接丢掉这个 Cookie。** 规则：http 的桩不要写 `SameSite=None`。
 - **SSE 里 `callbackFlow` 默认缓冲只有 64，`trySend` 满了只返回失败、不报错，事件被静默丢掉。** 文本增量不能丢。
   规则：不能丢的流在 `callbackFlow { … }` 后加 `.buffer(Channel.UNLIMITED)`（`AssistantStream` 已这样做；`LiveEventSource` 没有，它的刷新类事件可丢）。
 - **`apiCall` 拿不到响应头**（`DamailException.Http` 没有 `Retry-After`），翻译排队已满时无法按服务端给的秒数暂停。

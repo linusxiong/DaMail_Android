@@ -11,4 +11,26 @@
     <string name="auth_error_setup">Finish setup on the web first</string>
     <string name="auth_error_rejected">Sign-in failed</string>
     <string name="auth_error_network">Cannot reach the server</string>
+    <string name="auth_error_gate">Access verification required</string>
+    <string name="auth_start">Get started</string>
+    <string name="auth_next">Next</string>
+    <string name="auth_checking">Checking…</string>
+    <string name="auth_gate_title">Access</string>
+    <string name="auth_gate_browser">Sign in with browser</string>
+    <string name="auth_gate_token">Service token</string>
+    <string name="auth_gate_client_id">Client ID</string>
+    <string name="auth_gate_client_secret">Client secret</string>
+    <string name="auth_gate_verify">Verify</string>
+    <string name="auth_gate_verifying">Verifying…</string>
+    <string name="auth_gate_token_rejected">Token rejected</string>
+    <string name="auth_gate_not_passed">Not verified</string>
+    <string name="auth_notifications_title">Notifications</string>
+    <string name="auth_allow">Allow</string>
+    <string name="auth_skip">Skip</string>
+    <string name="auth_done_title">All set</string>
+    <string name="auth_open">Open</string>
+    <string name="auth_access_title">Access required</string>
+    <string name="auth_access_title_token">Token rejected</string>
+    <string name="auth_access_later">Later</string>
+    <string name="auth_access_verify">Verify</string>
 </resources>

@@ -11,7 +11,7 @@ import kotlin.reflect.KClass
 
 /**
  * Owns the HTTP stack. One OkHttpClient (shared connection pool) is derived for API calls,
- * long-lived SSE streams and image loading.
+ * long-lived SSE streams and image loading. All of them carry the same cookies and gate handling.
  */
 class DamailNetwork(
     serverUrl: ServerUrlSource,
@@ -19,6 +19,8 @@ class DamailNetwork(
     locale: () -> String,
     userAgent: String,
     val sessionEvents: SessionEvents = SessionEvents(),
+    /** The gate (Cloudflare Access, SSO proxy …) in front of the server: service token and "verify again" state. */
+    val accessGate: AccessGate = AccessGate(),
     val json: Json = DamailJson,
     debugLogging: Boolean = false,
 ) {
@@ -30,6 +32,8 @@ class DamailNetwork(
             .addInterceptor(BaseUrlInterceptor(serverUrl))
             .addInterceptor(HeadersInterceptor(locale, userAgent))
             .addInterceptor(UnauthorizedInterceptor(sessionEvents))
+            // Per hop: service token headers for the server origin only, and gate answers stop the call (GateInterceptor).
+            .addNetworkInterceptor(GateInterceptor(serverUrl, accessGate))
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(120, TimeUnit.SECONDS)

@@ -5,6 +5,7 @@ import app.damail.android.core.model.AssistantEvent
 import app.damail.android.core.model.AssistantUsage
 import app.damail.android.core.network.DamailException
 import app.damail.android.core.network.PLACEHOLDER_BASE_URL
+import app.damail.android.core.network.toDamailException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -85,7 +86,7 @@ class AssistantStream(client: OkHttpClient, private val json: Json) {
             return if (response.code == 401) DamailException.Unauthorized(text) else DamailException.Http(response.code, text)
         }
         return when (t) {
-            is IOException -> DamailException.Network(t)
+            is IOException -> t.toDamailException()
             null -> DamailException.Network(IOException("assistant stream failed"))
             else -> DamailException.Protocol(t)
         }

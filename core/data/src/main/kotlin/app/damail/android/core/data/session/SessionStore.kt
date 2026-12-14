@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.damail.android.core.network.CookiePersistence
+import app.damail.android.core.network.ServiceToken
+import app.damail.android.core.network.ServiceTokenPersistence
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -18,10 +20,13 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 data class Session(val serverUrl: String, val userId: Long, val username: String)
 
 /**
- * Session + cookies in a private DataStore file. Excluded from backups (see app's
- * data_extraction_rules.xml): a restored session on another device must not work.
+ * Session + cookies (the DaMail session and the access gate's) + the gate's service token in a private
+ * DataStore file. Excluded from backups (see app's data_extraction_rules.xml): a restored session on
+ * another device must not work.
  */
-class SessionStore(private val store: DataStore<Preferences>, private val scope: CoroutineScope) : CookiePersistence {
+class SessionStore(private val store: DataStore<Preferences>, private val scope: CoroutineScope) :
+    CookiePersistence,
+    ServiceTokenPersistence {
     private object Keys {
         val server = stringPreferencesKey("server_url")
         val userId = longPreferencesKey("user_id")
@@ -31,6 +36,12 @@ class SessionStore(private val store: DataStore<Preferences>, private val scope:
         /** Last server URL / username, kept after sign-out to prefill the sign-in form. */
         val lastServer = stringPreferencesKey("last_server_url")
         val lastUsername = stringPreferencesKey("last_username")
+
+        /** Cloudflare Access service token: origin, client id and secret, tab separated. Cleared on sign-out. */
+        val gateToken = stringPreferencesKey("gate_service_token")
+
+        /** The client id is an identifier, not a secret: kept after sign-out to prefill the gate step. */
+        val lastGateClientId = stringPreferencesKey("last_gate_client_id")
     }
 
     val session =
@@ -43,7 +54,13 @@ class SessionStore(private val store: DataStore<Preferences>, private val scope:
 
     val lastSignIn = store.data.map { p -> (p[Keys.lastServer] ?: "") to (p[Keys.lastUsername] ?: "") }
 
+    val lastGateClientId = store.data.map { p -> p[Keys.lastGateClientId] ?: "" }
+
     suspend fun current(): Session? = session.first()
+
+    suspend fun saveLastGateClientId(clientId: String) {
+        store.edit { it[Keys.lastGateClientId] = clientId }
+    }
 
     suspend fun save(session: Session) {
         store.edit {
@@ -55,12 +72,39 @@ class SessionStore(private val store: DataStore<Preferences>, private val scope:
         }
     }
 
-    suspend fun clearSession() {
+    /**
+     * Forgets who is signed in. With [keepGate] the access gate's cookies and service token stay (the server
+     * ended our session, the gate has not): the next sign-in at the same server passes the gate right away.
+     */
+    suspend fun clearSession(keepGate: Boolean = false) {
         store.edit {
             it.remove(Keys.server)
             it.remove(Keys.userId)
             it.remove(Keys.username)
-            it.remove(Keys.cookies)
+            if (!keepGate) {
+                it.remove(Keys.cookies)
+                it.remove(Keys.gateToken)
+            }
+        }
+    }
+
+    override fun loadToken(): ServiceToken? {
+        val raw = runBlocking { store.data.first()[Keys.gateToken] } ?: return null
+        val parts = raw.split('\t')
+        return if (parts.size == 3) ServiceToken(parts[0], parts[1], parts[2]) else null
+    }
+
+    override fun saveToken(token: ServiceToken?) {
+        scope.launch {
+            store.edit {
+                if (token ==
+                    null
+                ) {
+                    it.remove(Keys.gateToken)
+                } else {
+                    it[Keys.gateToken] = "${token.origin}\t${token.clientId}\t${token.clientSecret}"
+                }
+            }
         }
     }
 
