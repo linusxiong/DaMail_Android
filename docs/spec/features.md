@@ -77,10 +77,12 @@
 
 | 功能 | 接口 | 状态 |
 |---|---|---|
-| 会话列表、重命名、删除 | `/api/admin/assistant/conversations` | ⬜ |
-| 对话：流式回答（SSE）、引用来源跳转会话、Markdown 渲染、停止生成 | `POST /api/admin/assistant/chat` | ⬜ |
-| 模型与推理强度选择 | `GET /api/admin/assistant/models` | ⬜ |
-| 以邮件为上下文提问 | `context.threadId` | ⬜ |
+| 会话列表（缓存优先）、新对话、重命名、删除（长按菜单，乐观更新） | `/api/admin/assistant/conversations` | ✅ |
+| 对话：流式回答（SSE）、工具步骤一行显示、引用来源（`[#id]` 行内链接与芯片）跳转会话、Markdown 渲染、停止生成、失败重试 | `POST /api/admin/assistant/chat` | ✅ |
+| 模型与推理强度选择（顶栏菜单，只在有可选项时出现，选择记住） | `GET /api/admin/assistant/models` | ✅ |
+| 以邮件为上下文提问（可移除的主题芯片） | `context.threadId` | ✅ |
+
+说明：界面尚未在设备上验证（并行开发期间不使用模拟器）；思考过程文字与用量信息只解析、不显示；入口 `Route.AssistantChat(contextThreadId)` 由 reader 的「问 AI」调用。
 
 ## 设置（feature:settings）
 

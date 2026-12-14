@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">AI assistant</string>
+    <string name="assistant_new_chat">New chat</string>
+    <string name="assistant_empty">No conversations yet</string>
+    <string name="assistant_rename">Rename</string>
+    <string name="assistant_rename_title">Rename conversation</string>
+    <string name="assistant_conversation_title">Conversation title</string>
+    <string name="assistant_delete_title">Delete this conversation?</string>
+
+    <string name="assistant_input_hint">Ask anything</string>
+    <string name="assistant_send">Send</string>
+    <string name="assistant_stop">Stop</string>
+    <string name="assistant_stopped">Stopped</string>
+    <string name="assistant_thinking">Thinking</string>
+    <string name="assistant_regenerate">Regenerate</string>
+    <string name="assistant_detach">Don\'t include the current email</string>
+    <string name="assistant_no_subject">(no subject)</string>
+    <string name="assistant_open_email">Open email</string>
+    <string name="assistant_email_unavailable">Email no longer available</string>
+
+    <string name="assistant_model">Model</string>
+    <string name="assistant_model_default">Default (%1$s)</string>
+    <string name="assistant_model_default_plain">Default model</string>
+    <string name="assistant_effort_default">Thinking: default</string>
+    <string name="assistant_effort_default_level">Thinking: default (%1$s)</string>
+    <string name="assistant_effort_value">Thinking: %1$s</string>
+    <string name="assistant_effort_low">Low</string>
+    <string name="assistant_effort_medium">Medium</string>
+    <string name="assistant_effort_high">High</string>
+    <string name="assistant_effort_xhigh">Very high</string>
+    <string name="assistant_effort_max">Max</string>
+
+    <plurals name="assistant_steps_done">
+        <item quantity="one">Completed %1$d step</item>
+        <item quantity="other">Completed %1$d steps</item>
+    </plurals>
+    <plurals name="assistant_steps_failed">
+        <item quantity="one">, %1$d failed</item>
+        <item quantity="other">, %1$d failed</item>
+    </plurals>
+    <string name="assistant_review_drafts">Review drafts</string>
+
+    <string name="assistant_suggest_bills">Bills to pay</string>
+    <string name="assistant_suggest_bills_prompt">Which bills do I need to pay soon? List the amounts and due dates</string>
+    <string name="assistant_suggest_reply">Needs reply</string>
+    <string name="assistant_suggest_reply_prompt">Which emails are waiting for my reply? Sort them by importance</string>
+    <string name="assistant_suggest_digest">Today\'s summary</string>
+    <string name="assistant_suggest_digest_prompt">Summarize the important emails I got today</string>
+    <string name="assistant_suggest_draft">Draft a reply</string>
+    <string name="assistant_suggest_draft_prompt">Pick the email that most needs my reply and draft a response</string>
+    <string name="assistant_suggest_draft_this">Reply to this email</string>
+    <string name="assistant_suggest_draft_this_prompt">Draft a reply to this email</string>
+</resources>
