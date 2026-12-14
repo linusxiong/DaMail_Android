@@ -384,6 +384,12 @@ class ThreadViewModel(
         followUp(messageId, R.string.reader_follow_up_set) { repo.remindAt(messageId, dueAt) }
     }
 
+    /** Reminds at [at] (moved into what the server accepts: a few minutes to a year ahead) if there is no reply. */
+    fun remindAt(messageId: Long, at: Instant) {
+        val dueAt = FollowUpTime.clamp(at, now()).truncatedTo(ChronoUnit.MILLIS).toString()
+        followUp(messageId, R.string.reader_follow_up_set) { repo.remindAt(messageId, dueAt) }
+    }
+
     fun stopWaiting(messageId: Long) = followUp(messageId, R.string.reader_follow_up_done) { repo.stopWaiting(messageId) }
 
     fun clearFollowUp(messageId: Long) {

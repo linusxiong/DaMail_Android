@@ -162,8 +162,15 @@ def long_thread_mails():
     return out
 
 
+def own_mail():
+    """Mail from the account to itself: counts as the user's own, so the follow-up reminder shows."""
+    m = base("Waiting for your answer: contract draft", "Alice <alice@local.test>", to="alice@local.test")
+    m.set_content("Could you confirm the contract draft by Friday?\n\nAlice")
+    return m
+
+
 def main():
-    long_mails = [long_newsletter_mail(), long_plain_mail(), *long_thread_mails()]
+    long_mails = [long_newsletter_mail(), long_plain_mail(), *long_thread_mails(), own_mail()]
     # --long: only the long mails (scroll and height checks), without repeating the base set.
     mails = long_mails if "--long" in sys.argv else [
         inline_image_mail(),

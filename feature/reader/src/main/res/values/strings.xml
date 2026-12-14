@@ -137,6 +137,9 @@
     <string name="reader_follow_up_3d">In 3 days</string>
     <string name="reader_follow_up_7d">In 1 week</string>
     <string name="reader_follow_up_14d">In 2 weeks</string>
+    <string name="reader_follow_up_pick">Pick date and time…</string>
+    <string name="reader_follow_up_pick_title">Remind me</string>
+    <string name="reader_follow_up_set_action">Set reminder</string>
     <string name="reader_label_add">Label</string>
     <string name="reader_label_choose">Choose a label</string>
     <string name="reader_attachment_n">Attachment %1$d</string>

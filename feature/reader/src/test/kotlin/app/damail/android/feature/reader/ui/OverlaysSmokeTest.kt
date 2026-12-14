@@ -1,20 +1,27 @@
 package app.damail.android.feature.reader.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import app.damail.android.core.model.Address
 import app.damail.android.core.model.Folder
 import app.damail.android.core.model.Label
 import app.damail.android.core.ui.theme.DamailTheme
+import app.damail.android.feature.reader.FollowUpTime
 import app.damail.android.feature.reader.security.LinkWarning
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import top.yukonga.miuix.kmp.basic.Scaffold
+import java.time.Instant
+import java.time.ZoneId
 
 /** The dialogs and sheets need a miuix popup host; check they open and show their content. */
 @RunWith(RobolectricTestRunner::class)
@@ -45,6 +52,17 @@ class OverlaysSmokeTest {
         waitFor("Open anyway")
         waitFor("• Uses a raw IP address instead of a domain name")
         waitFor("• Link text shows www.example.com, but it actually points to 203.0.113.9")
+    }
+
+    @Test fun `the follow-up sheet shows tomorrow morning and sets the moment on the wheels`() {
+        val now = Instant.parse("2026-12-14T10:00:00Z")
+        var picked: Instant? = null
+        show { FollowUpSheet(current = null, now = now, onPick = { picked = it }, onDismiss = {}) }
+        waitFor("Remind me")
+        compose.onNodeWithContentDescription("Set reminder").assertIsEnabled().performClick()
+        compose.waitForIdle()
+        val zone = ZoneId.systemDefault()
+        assertEquals(FollowUpTime.initial(null, now, zone).atZone(zone).toInstant(), picked)
     }
 
     @Test fun `the remote images confirmation opens`() {

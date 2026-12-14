@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -62,6 +64,7 @@ internal class ScreenActions(
     val editLabels: (MessageDetail) -> Unit,
     val showAddress: (Address) -> Unit,
     val confirmUnsubscribe: (MessageDetail) -> Unit,
+    val pickFollowUp: (MessageDetail) -> Unit,
     val confirmPurge: (MessageDetail) -> Unit,
     val copy: (text: String, sensitive: Boolean) -> Unit,
 )
@@ -96,7 +99,7 @@ internal fun MessageItem(
     Column(modifier.fillMaxWidth()) {
         Header(message, expanded, details, { details = !details }, translating, translateCooldown, showingTranslation, vm, screen)
         if (expanded) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (message.truncated) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(DamailIcons.Warning, contentDescription = null, tint = Caution, modifier = Modifier.size(18.dp))
@@ -117,7 +120,7 @@ internal fun MessageItem(
                         }
                     InsightCard(insight, reanalyzing, actions)
                 }
-                FactActions(message, translating, translateCooldown, showingTranslation, vm, screen)
+                ActionRow(message, translating, translateCooldown, showingTranslation, vm, screen)
                 if (translation != null) {
                     TranslationBar(
                         language = translation.language,
@@ -173,26 +176,34 @@ private fun Header(
     val name = message.from.name?.takeIf { it.isNotBlank() } ?: message.from.address ?: unknown
     val files = remember(message.attachments) { message.attachments.any { !it.inline } }
     val date = remember(message.date) { Dates.short(message.date) }
+    val muted = MiuixTheme.colorScheme.onSurfaceVariantSummary
     Row(
         Modifier
             .fillMaxWidth()
             .clickable { vm.toggleExpanded(message.id) }
-            .padding(start = 16.dp, end = if (expanded) 4.dp else 16.dp, top = 12.dp, bottom = 12.dp),
+            .padding(start = 16.dp, end = if (expanded) 4.dp else 16.dp, top = 10.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SenderAvatar(message.from.name, message.from.address, size = 36.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            // The name has the whole line except for the small status icons (and, folded, the date): it
+            // truncates only when the sender really is that long.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    name,
-                    fontWeight = if (message.seen) FontWeight.Medium else FontWeight.Bold,
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (!message.seen) Box(Modifier.size(8.dp).clip(CircleShape).background(MiuixTheme.colorScheme.primary))
-                Spacer(Modifier.weight(1f))
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        name,
+                        fontWeight = if (message.seen) FontWeight.Medium else FontWeight.Bold,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (!message.seen) Box(Modifier.size(8.dp).clip(CircleShape).background(MiuixTheme.colorScheme.primary))
+                }
                 if (message.flagged) {
                     Icon(
                         DamailIcons.StarFilled,
@@ -207,7 +218,7 @@ private fun Header(
                     Icon(
                         DamailIcons.Notifications,
                         contentDescription = stringResource(if (due) R.string.reader_followup_overdue else R.string.reader_followup_active),
-                        tint = if (due) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        tint = if (due) MiuixTheme.colorScheme.error else muted,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -215,14 +226,14 @@ private fun Header(
                     Icon(
                         DamailIcons.Attach,
                         contentDescription = stringResource(R.string.reader_has_attachments),
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        tint = muted,
                         modifier = Modifier.size(16.dp),
                     )
                 }
-                Text(date, fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                if (!expanded) Text(date, fontSize = 12.sp, color = muted, maxLines = 1)
             }
             if (expanded) {
-                Recipients(message, details, onToggleDetails, screen)
+                Recipients(message, details, onToggleDetails, date, screen)
             } else {
                 val snippet = remember(message.text, message.html) { snippetOf(message.text, message.html) }
                 Text(
@@ -230,7 +241,7 @@ private fun Header(
                     fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    color = muted,
                 )
             }
         }
@@ -240,7 +251,7 @@ private fun Header(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Recipients(message: MessageDetail, details: Boolean, onToggle: () -> Unit, screen: ScreenActions) {
+private fun Recipients(message: MessageDetail, details: Boolean, onToggle: () -> Unit, date: String, screen: ScreenActions) {
     val muted = MiuixTheme.colorScheme.onSurfaceVariantSummary
     val to = stringResource(R.string.reader_to)
     val cc = stringResource(R.string.reader_cc)
@@ -250,22 +261,23 @@ private fun Recipients(message: MessageDetail, details: Boolean, onToggle: () ->
                 if (message.to.size > SUMMARY_RECIPIENTS) " +${message.to.size - SUMMARY_RECIPIENTS}" else ""
         }
         Row(Modifier.clickable(onClick = onToggle), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "$to${summary.ifBlank {
-                    "—"
-                }}",
-                fontSize = 12.sp,
-                color = muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Icon(
-                DamailIcons.ExpandMore,
-                contentDescription = stringResource(R.string.reader_show_details),
-                tint = muted,
-                modifier = Modifier.size(16.dp),
-            )
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "$to${summary.ifBlank { "—" }}",
+                    fontSize = 12.sp,
+                    color = muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Icon(
+                    DamailIcons.ExpandMore,
+                    contentDescription = stringResource(R.string.reader_show_details),
+                    tint = muted,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Text(date, fontSize = 12.sp, color = muted, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
         }
     } else {
         Column(Modifier.clickable(onClick = onToggle), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -321,9 +333,12 @@ private fun Labels(message: MessageDetail, screen: ScreenActions) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * The message's quick actions as one slim row of icons: translate (tinted while the translation is showing),
+ * the follow-up bell for mail the user sent, and unsubscribe for mailing lists. What each does is in its description.
+ */
 @Composable
-private fun FactActions(
+private fun ActionRow(
     message: MessageDetail,
     translating: Boolean,
     translateCooldown: Boolean,
@@ -331,14 +346,11 @@ private fun FactActions(
     vm: ThreadViewModel,
     screen: ScreenActions,
 ) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        val translation = message.translation
-        CompactButton(
-            text =
+    val translation = message.translation
+    // The icon's 10 dp of inner margin is pulled back so the glyph, not the hit target, lines up with the text.
+    Row(Modifier.offset(x = -ActionInset), verticalAlignment = Alignment.CenterVertically) {
+        ActionIcon(
+            DamailIcons.Translate,
             stringResource(
                 when {
                     translating -> R.string.reader_translating
@@ -348,13 +360,16 @@ private fun FactActions(
                 },
             ),
             onClick = { if (translation == null) vm.translate(message.id) else vm.toggleOriginal(message.id) },
-            enabled = !translating && (translation != null || !translateCooldown),
+            enabled = translation != null || !translateCooldown,
+            busy = translating,
+            tint = if (showingTranslation) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantActions,
         )
         if (message.isOwn && message.messageId != null) {
             val actions =
-                remember(message.id, vm) {
+                remember(message.id, vm, screen) {
                     FollowUpActions(
                         remindIn = { vm.remindIn(message.id, it) },
+                        pickDate = { screen.pickFollowUp(message) },
                         stopWaiting = { vm.stopWaiting(message.id) },
                         clear = { vm.clearFollowUp(message.id) },
                     )
@@ -374,14 +389,17 @@ private fun FactActions(
                         },
                     ),
                     if (done.status == "unconfirmed") Caution else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(start = ActionInset),
                     icon = DamailIcons.Check,
                 )
             } else {
-                CompactButton(stringResource(R.string.reader_unsubscribe), { screen.confirmUnsubscribe(message) })
+                ActionIcon(DamailIcons.Unsubscribe, stringResource(R.string.reader_unsubscribe), { screen.confirmUnsubscribe(message) })
             }
         }
     }
 }
+
+private val ActionInset = 10.dp
 
 @Composable
 private fun TranslationBar(language: String, subject: String, busy: Boolean, onOriginal: () -> Unit, onRetranslate: () -> Unit) {
@@ -400,7 +418,15 @@ private fun TranslationBar(language: String, subject: String, busy: Boolean, onO
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        CompactButton(stringResource(R.string.reader_retranslate), onRetranslate, enabled = !busy)
+        ActionIcon(
+            DamailIcons.Refresh,
+            stringResource(R.string.reader_retranslate),
+            onRetranslate,
+            enabled = !busy,
+            size = 32.dp,
+            glyph = 18.dp,
+            modifier = Modifier.offset(x = 6.dp),
+        )
     }
 }
 
@@ -423,10 +449,17 @@ private fun ReplyButtons(message: MessageDetail, screen: ScreenActions) {
 
 @Composable
 private fun ReplyButton(text: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = modifier, minWidth = 0.dp) {
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        minWidth = 0.dp,
+        minHeight = 40.dp,
+        cornerRadius = 12.dp,
+        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
-        Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -491,7 +524,7 @@ private fun MessageMenu(
             ),
             DropdownEntry(listOf(menuItem(sourceLabel, DamailIcons.Code) { screen.showSource(message.id) })),
         )
-    OverlayIconDropdownMenu(entries = entries) {
+    OverlayIconDropdownMenu(entries = entries, collapseOnSelection = true) {
         Icon(DamailIcons.More, contentDescription = stringResource(UiR.string.common_more))
     }
 }
