@@ -1,0 +1,94 @@
+package app.damail.android.feature.outbox
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import app.damail.android.core.model.Address
+import app.damail.android.core.model.DraftStatus
+import app.damail.android.core.model.DraftSummary
+import app.damail.android.core.ui.component.PageScaffold
+import app.damail.android.core.ui.theme.DamailTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Renders the list for real (Robolectric): sections, rows of every state and their buttons. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w400dp-h2400dp-xxhdpi")
+class OutboxScreenSmokeTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private fun draft(
+        id: Long,
+        status: DraftStatus,
+        subject: String,
+        source: String = "web",
+        sendAt: String? = null,
+        error: String? = null,
+        note: String? = null,
+    ) = DraftSummary(
+        id = id,
+        accountId = 1,
+        accountEmail = "alice@local.test",
+        to = listOf(Address(name = "Bob", address = "bob@local.test")),
+        subject = subject,
+        status = status,
+        source = source,
+        sendAt = sendAt,
+        error = error,
+        note = note,
+        snippet = "Snippet $id",
+        updatedAt = "2026-12-14T09:00:00.000Z",
+    )
+
+    @Test
+    fun `every kind of row renders with its actions`() {
+        val now = System.currentTimeMillis()
+        val later = java.time.Instant.ofEpochMilli(now + 3_600_000).toString()
+        val soon = java.time.Instant.ofEpochMilli(now + 5_000).toString()
+        val sections = OutboxGroups.group(
+            listOf(
+                draft(1, DraftStatus.Pending, "Agent mail", source = "assistant", note = "Weekly update"),
+                draft(2, DraftStatus.Queued, "Scheduled mail", sendAt = later),
+                draft(3, DraftStatus.Queued, "About to go", sendAt = soon),
+                draft(4, DraftStatus.Failed, "Broken mail", error = "SMTP refused"),
+                draft(5, DraftStatus.Draft, "My draft"),
+                draft(6, DraftStatus.Rejected, "Nope", error = "Not now"),
+                draft(7, DraftStatus.Sent, "Done mail"),
+            ),
+            now,
+        )
+        val calls = mutableListOf<String>()
+        rule.setContent {
+            DamailTheme(dynamicColor = false) {
+                PageScaffold(title = "Outbox", onBack = null, largeTitle = false) { padding ->
+                    OutboxList(
+                        state = OutboxUiState(loaded = true, sections = sections),
+                        padding = padding,
+                        open = { calls += "open $it" },
+                        onReject = { calls += "reject $it" },
+                        onCancel = { calls += "cancel $it" },
+                        onRetry = { calls += "retry $it" },
+                        onDelete = { calls += "delete $it" },
+                        onDismissError = {},
+                    )
+                }
+            }
+        }
+        rule.onNodeWithText("Awaiting approval").assertIsDisplayed()
+        rule.onNodeWithText("Agent mail").assertIsDisplayed()
+        rule.onNodeWithText("Weekly update").assertIsDisplayed()
+        rule.onNodeWithText("AI assistant").assertIsDisplayed()
+        rule.onNodeWithText("Review").performClick()
+        rule.onNodeWithText("Reject").performClick()
+        rule.onNodeWithText("Scheduled mail").assertIsDisplayed()
+        rule.onNodeWithText("Cancel schedule").performClick()
+        rule.onNodeWithText("Undo").performClick()
+        assertEquals(listOf("open 1", "reject 1", "cancel 2", "cancel 3"), calls)
+    }
+}

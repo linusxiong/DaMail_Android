@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="outbox_title">发件箱</string>
+
+    <string name="outbox_section_pending">待审批</string>
+    <string name="outbox_section_queued">待发送</string>
+    <string name="outbox_section_failed">发送失败</string>
+    <string name="outbox_section_drafts">草稿</string>
+    <string name="outbox_section_rejected">已拒绝</string>
+    <string name="outbox_section_sent">已发送</string>
+
+    <string name="outbox_state_queued">等待发送</string>
+    <string name="outbox_state_scheduled">定时</string>
+    <string name="outbox_state_sending">发送中</string>
+
+    <string name="outbox_source_web">网页</string>
+    <string name="outbox_source_api">API</string>
+    <string name="outbox_source_mcp">MCP</string>
+    <string name="outbox_source_rule">规则</string>
+    <string name="outbox_source_assistant">AI 助手</string>
+
+    <string name="outbox_no_recipients">(未填写收件人)</string>
+    <string name="outbox_no_subject">(无主题)</string>
+
+    <string name="outbox_review">审阅</string>
+    <string name="outbox_reject">拒绝</string>
+    <string name="outbox_undo">撤销</string>
+    <string name="outbox_cancel_schedule">取消定时</string>
+
+    <string name="outbox_reject_title">拒绝这封邮件？</string>
+    <string name="outbox_reject_note">说明（可选）</string>
+    <string name="outbox_delete_title">删除这份草稿？</string>
+    <string name="outbox_delete_sent_title">删除这条发送记录？</string>
+    <string name="outbox_delete_sent_message">只删除 DaMail 里的记录，已发出的邮件不受影响</string>
+</resources>

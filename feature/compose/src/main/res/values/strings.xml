@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compose_title_new">New message</string>
+    <string name="compose_title_reply">Reply</string>
+    <string name="compose_title_reply_all">Reply all</string>
+    <string name="compose_title_forward">Forward</string>
+
+    <string name="compose_status_pending">Awaiting approval</string>
+    <string name="compose_status_rejected">Rejected</string>
+    <string name="compose_status_failed">Send failed</string>
+    <string name="compose_status_scheduled">Scheduled</string>
+    <string name="compose_status_queued">Queued</string>
+    <string name="compose_status_sending">Sending</string>
+    <string name="compose_status_sent">Sent</string>
+
+    <string name="compose_from">From</string>
+    <string name="compose_to">To</string>
+    <string name="compose_cc">Cc</string>
+    <string name="compose_bcc">Bcc</string>
+    <string name="compose_subject">Subject</string>
+    <string name="compose_body">Message</string>
+    <string name="compose_remove">Remove</string>
+
+    <string name="compose_send">Send</string>
+    <string name="compose_approve">Approve and send</string>
+    <string name="compose_resend">Send again</string>
+    <string name="compose_schedule">Schedule send</string>
+    <string name="compose_attach">Attach</string>
+
+    <string name="compose_saving">Saving…</string>
+    <string name="compose_saved">Draft saved</string>
+    <string name="compose_save_failed">Couldn\'t save</string>
+
+    <string name="compose_include_signature">Include signature</string>
+    <string name="compose_include_quote">Include original message</string>
+    <string name="compose_include_forward">Include forwarded message</string>
+    <string name="compose_view_quote">Show original message</string>
+    <string name="compose_view_forward">Show forwarded message</string>
+    <string name="compose_html_placeholder">Paste or write HTML here…</string>
+    <string name="compose_html_source">HTML source</string>
+    <string name="compose_follow_up">Remind if no reply</string>
+    <string name="compose_follow_up_none">No follow-up</string>
+    <plurals name="compose_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+
+    <string name="compose_switch_rich_title">Switch back to the visual editor?</string>
+    <string name="compose_switch_rich_message">Styles the editor doesn\'t support will be removed</string>
+
+    <string name="compose_delete_draft">Delete draft</string>
+    <string name="compose_delete_record">Delete record</string>
+    <string name="compose_delete_title">Delete this draft?</string>
+    <string name="compose_delete_sent_title">Delete this sent record?</string>
+    <string name="compose_delete_sent_message">Only the record in DaMail is deleted. The sent email is not affected</string>
+    <string name="compose_reject">Reject</string>
+    <string name="compose_reject_title">Reject this email?</string>
+    <string name="compose_reject_note">Note (optional)</string>
+
+    <string name="compose_need_recipients">Add at least one recipient</string>
+    <string name="compose_empty_mail">Both the subject and the body are empty</string>
+    <string name="compose_draft_changed">The draft was changed while you were reviewing it; check the latest version before sending</string>
+
+    <string name="compose_source_web">Web</string>
+    <string name="compose_source_api">API</string>
+    <string name="compose_source_mcp">MCP</string>
+    <string name="compose_source_rule">Inbox rule</string>
+    <string name="compose_source_assistant">AI assistant</string>
+
+    <string name="compose_format_bold">Bold</string>
+    <string name="compose_format_italic">Italic</string>
+    <string name="compose_format_underline">Underline</string>
+    <string name="compose_format_strike">Strikethrough</string>
+    <string name="compose_format_bullets">Bulleted list</string>
+    <string name="compose_format_numbers">Numbered list</string>
+    <string name="compose_format_link">Link</string>
+    <string name="compose_link_insert">Insert link</string>
+    <string name="compose_link_url">Link address</string>
+    <string name="compose_link_text">Text</string>
+    <string name="compose_link_remove">Remove link</string>
+
+    <string name="compose_preset_evening">Today 18:00</string>
+    <string name="compose_preset_tomorrow_am">Tomorrow 08:00</string>
+    <string name="compose_preset_tomorrow_pm">Tomorrow 14:00</string>
+    <string name="compose_preset_monday">Next Monday 09:00 (%1$s)</string>
+    <string name="compose_pick_datetime">Pick date and time…</string>
+
+    <string name="compose_sending_in">Sending in %1$d s</string>
+    <string name="compose_scheduled_for">Scheduled for %1$s</string>
+    <string name="compose_undo">Undo</string>
+    <string name="compose_undo_send">Undo send</string>
+    <string name="compose_cancel_schedule">Cancel schedule</string>
+    <string name="compose_will_send_at">Will be sent %1$s</string>
+    <string name="compose_sending_soon">Sending in a moment</string>
+    <string name="compose_sending_now">Sending…</string>
+    <string name="compose_sent_on">Sent %1$s</string>
+    <string name="compose_view_thread">View in conversation</string>
+</resources>
