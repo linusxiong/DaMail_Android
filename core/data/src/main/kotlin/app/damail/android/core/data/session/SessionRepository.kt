@@ -214,7 +214,8 @@ class SessionRepository(
 
     override suspend fun signIn(server: String, username: String, password: String): SignInError? {
         val url = ServerUrls.normalize(server) ?: return SignInError.InvalidUrl
-        val previous = serverUrl
+        // Pending, so the session store's updates (cookies are written meanwhile) do not reset the server under us.
+        pending = url
         serverUrl = url
         val api = network().service<AuthApi>()
         val error =
@@ -235,7 +236,6 @@ class SessionRepository(
             } catch (e: DamailException) {
                 e.asSignInError()
             }
-        if (error != null) serverUrl = pending ?: previous
         return error
     }
 

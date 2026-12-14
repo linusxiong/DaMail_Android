@@ -98,6 +98,9 @@
   用网络拦截器；要在重定向前拦下（访问网关）就在网络拦截器里抛 `ProtocolException` 的子类（OkHttp 不重试它，普通 `IOException` 会被换路由重试）。
 - **网关/代理的回答别当成「不是 DaMail」或解析失败。** Cloudflare Access 等对 API 请求回 302（到另一个主机）、非 JSON 的 401/403，
   或 200 的 HTML 登录页；DaMail 自己的 API 永远回 JSON。规则：这三种按「网关」处理（`GateDetector`），不退出登录；`/api/auth/status` 回 HTML 才是「不是 DaMail」。
+- **`SessionRepository` 的 `serverUrl` 会被会话存储的每次更新重置。** `state` 的 `onEach` 在 DataStore 任何键变化时（写 Cookie 也算）把内存里的
+  地址设成「已登录会话的地址」，未登录时是 null，向导正在用的地址就丢了，请求抛 `NoServerException`（测试里偶发）。
+  规则：向导用的地址放进 `pending`，`onEach` 在 `pending != null` 时不清空；登录成功或退出后才清掉。
 - **`CookieManager.getCookie()` 只给 `名=值`，没有域、路径、过期。** 重建 Cookie 时按服务器主机做 host-only，过期取 JWT 的 `exp`；
   还要带上全部 Cookie（`CF_Binding` 等），只留 `CF_Authorization` 会被边缘拒绝。
 - **测试桩在 http 上设 `SameSite=None` 而不带 `Secure`，Chromium/WebView 会直接丢掉这个 Cookie。** 规则：http 的桩不要写 `SameSite=None`。
