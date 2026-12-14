@@ -20,4 +20,16 @@ class AppearanceViewModel(private val store: SettingsStore) : ViewModel() {
     fun setDynamicColor(enabled: Boolean) {
         viewModelScope.launch { store.setDynamicColor(enabled) }
     }
+
+    fun setKeyColor(argb: Int) {
+        viewModelScope.launch { store.setKeyColor(argb) }
+    }
+
+    fun setPureBlack(enabled: Boolean) {
+        viewModelScope.launch { store.setPureBlack(enabled) }
+    }
+
+    fun setBlur(enabled: Boolean) {
+        viewModelScope.launch { store.setBlur(enabled) }
+    }
 }

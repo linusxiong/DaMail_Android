@@ -1,6 +1,9 @@
 package app.damail.android.feature.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import app.damail.android.core.data.settings.SettingsStore
@@ -10,6 +13,7 @@ import app.damail.android.feature.settings.notifications.NewMailState
 import app.damail.android.feature.settings.notifications.NewMailStateStore
 import app.damail.android.feature.settings.notifications.NotificationSettingsViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -47,10 +51,36 @@ class AppearanceAndNotificationViewModelTest {
             assertEquals(ThemeMode.System, awaitItem().themeMode)
             vm.setThemeMode(ThemeMode.Dark)
             val dark = awaitUntil { it.themeMode == ThemeMode.Dark }
-            assertTrue(dark.dynamicColor)
-            vm.setDynamicColor(false)
-            assertFalse(awaitUntil { !it.dynamicColor }.dynamicColor)
+            // The plain miuix palette is the default; Monet and the pure black page are opt-in, blur is on.
+            assertFalse(dark.dynamicColor)
+            assertFalse(dark.pureBlack)
+            assertTrue(dark.blur)
+            assertEquals(0, dark.keyColor)
+            vm.setDynamicColor(true)
+            assertTrue(awaitUntil { it.dynamicColor }.dynamicColor)
+            vm.setKeyColor(0xFF2196F3.toInt())
+            assertEquals(0xFF2196F3.toInt(), awaitUntil { it.keyColor != 0 }.keyColor)
+            vm.setPureBlack(true)
+            assertTrue(awaitUntil { it.pureBlack }.pureBlack)
+            vm.setBlur(false)
+            assertFalse(awaitUntil { !it.blur }.blur)
         }
+    }
+
+    @Test
+    fun `a store written by an older build still reads`() = runTest(main.dispatcher) {
+        // The first builds stored dynamic_color (default on) and nothing else; unknown or missing keys must not crash.
+        val file = File(tmp.root, "old.preferences_pb")
+        val raw = PreferenceDataStoreFactory.create(scope = backgroundScope) { file }
+        raw.edit {
+            it[booleanPreferencesKey("dynamic_color")] = true
+            it[stringPreferencesKey("theme_mode")] = "Retired"
+            it[stringPreferencesKey("some_future_key")] = "x"
+        }
+        val settings = SettingsStore(raw).settings.first()
+        assertTrue(settings.dynamicColor)
+        assertEquals(ThemeMode.System, settings.themeMode)
+        assertTrue(settings.blur)
     }
 
     @Test

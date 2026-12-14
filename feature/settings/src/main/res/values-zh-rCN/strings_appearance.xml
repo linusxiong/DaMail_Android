@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_key_color">主题色</string>
+    <string name="settings_pure_black">纯黑背景</string>
+    <string name="settings_blur">模糊</string>
+</resources>
