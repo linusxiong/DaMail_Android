@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_pull_down">Pull down to refresh</string>
+    <string name="people_pull_release">Release to refresh</string>
+    <string name="people_pull_refreshing">Refreshing…</string>
+    <string name="people_pull_done">Refreshed</string>
+    <string name="people_contacts_title">Contacts</string>
+    <string name="people_contacts_search">Search name or address</string>
+    <string name="people_sort_count">Most emails</string>
+    <string name="people_sort_recent">Most recent</string>
+    <string name="people_not_analyzed">Don\'t analyze</string>
+    <string name="people_contacts_no_match">No matching contacts</string>
+    <string name="people_contacts_no_ignored">No ignored contacts</string>
+    <string name="people_contacts_empty">No email exchanged yet</string>
+    <string name="people_contact_counts">Received %1$d · Sent %2$d</string>
+    <string name="people_write">Write</string>
+    <string name="people_their_mail">Their mail</string>
+    <string name="people_alias">Nickname</string>
+    <string name="people_alias_clear">Remove</string>
+    <string name="people_ignored_added">Ignoring %1$s</string>
+    <string name="people_ignored_added_removed">Ignoring %1$s. AI analyses removed: %2$d</string>
+    <string name="people_ignored_removed">New mail from %1$s will be analyzed again</string>
+    <string name="people_subscriptions_title">Subscriptions</string>
+    <string name="people_filter_all">All %1$d</string>
+    <string name="people_filter_rarely">Rarely opened %1$d</string>
+    <string name="people_filter_unsubscribed">Unsubscribed %1$d</string>
+    <string name="people_subs_empty_all">No mail with unsubscribe info in the last 90 days</string>
+    <string name="people_subs_empty">No matching subscriptions</string>
+    <string name="people_method_one_click">One-click unsubscribe</string>
+    <string name="people_method_mailto">Unsubscribe by email</string>
+    <string name="people_method_link">Unsubscribe page</string>
+    <string name="people_method_body_link">Link in email</string>
+    <string name="people_sub_detail">%1$s · %2$d in 90 days · %3$d%% opened · latest %4$s</string>
+    <string name="people_status_done">Unsubscribed</string>
+    <string name="people_status_requested">Unsubscribe requested</string>
+    <string name="people_status_opened">Unsubscribe page opened</string>
+    <string name="people_unsubscribe">Unsubscribe</string>
+    <string name="people_confirm_title">Unsubscribe from %1$s?</string>
+    <string name="people_will_open">Opens %1$s</string>
+    <string name="people_open_page">Open unsubscribe page</string>
+    <string name="people_outbox">Outbox</string>
+</resources>

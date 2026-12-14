@@ -11,6 +11,10 @@
   `libs` 访问器，所有构建脚本报 Unresolved reference。规则：build-logic 的辅助函数一律 `internal`，换名字（`catalog`）。
 - **`generateLocaleConfig = true` 需要 `res/resources.properties`**（含 `unqualifiedResLocale`），
   否则 `extract*SupportedLocales` 任务失败。
+- **并行 worktree 里 KSP 报 `Number of loaded files in snapshots differs`。** 多个 worktree 共用 Gradle 守护进程和用户缓存时，
+  `core:data` 的 KSP 增量缓存会与 transforms 缓存对不上，重试多少次都一样。规则：删掉该 worktree 的 `core/data/build/kspCaches` 再构建。
+- **worktree 可能不是从 `dev` 建的。** 新 worktree 的 HEAD 是初始提交，里面只有 LICENSE 和 README。规则：开工先
+  `git log --oneline -1`，不对就 `git merge --ff-only dev`。
 
 ## 资源
 
@@ -20,6 +24,10 @@
 
 ## 工具与环境
 
+- **不要把真实实例的响应存成文件，哪怕放在临时目录。** 为了批量检查模型能否解码，我写了脚本把真实实例的 GET 响应落盘，被权限系统拦下。
+  规则：真实实例只打印字段名和类型（`shape` 脚本）；要做解码验证就用本地测试实例（合成数据）的响应。
+- **测试实例的 GreenMail 与 app 共用网络命名空间。** `app` 容器被重建后，GreenMail 还挂在旧命名空间上，宿主机 `13025`
+  能连但立刻断开（`SMTPServerDisconnected`），邮件也不再同步。规则：先 `docker ps` 看两个容器的运行时间差；不要自己重启共享实例，告诉负责人。
 - **Bash 工具实际是 zsh：`$var` 不会按空格拆分。** `cmd $names` 被当成一个超长参数。规则：多词展开用
   `bash -c` 包起来，或用数组。
 
@@ -32,6 +40,8 @@
 
 ## 网络与接口
 
+- **接口文档里的路径要对着服务端路由核对。** `api.md` 写过 `PUT /api/v1/contacts/:address/alias` 和 `DELETE /api/v1/reports/:id`，
+  服务端只在 `/api/admin` 下有它们（只认会话 Cookie）。规则：新接口一律先在 `server/src/app.ts` 找挂载前缀，再在 `api/*.ts` 看路由和 zod 模式，最后用本地实例发一次请求。
 - **401 也带服务端的本地化 `error` 文本，不能丢。** `apiCall` 最初把 401 直接映射成不带消息的
   `Unauthorized`，登录时「用户名或密码错误」变成了通用的「登录失败」。规则：所有错误状态都先解析 `error` 字段再分类。
 - **模拟器里的 App 访问 `10.0.2.2` 会超时**（新版模拟器 App 走 wlan 10.0.2.16，shell 能通 App 不通）。
