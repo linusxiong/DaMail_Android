@@ -42,8 +42,12 @@
 - **`adb shell input text` 在密码框里会丢字符。** 规则：自动化输入后先截图核对字符数，或分段输入。
 - **模拟器里的 App 访问 `10.0.2.2` 会超时**（新版模拟器 App 走 wlan 10.0.2.16，shell 能通 App 不通）。
   规则：联调本地测试实例用 `adb reverse tcp:18787 tcp:18787`，App 里填 `http://127.0.0.1:18787`。
-- **Bash 工具实际是 zsh：`$var` 不会按空格拆分。** `cmd $names` 被当成一个超长参数。规则：多词展开用
-  `bash -c` 包起来，或用数组。
+- **Bash 工具实际是 zsh：`$var` 不会按空格拆分。** `cmd $names` 被当成一个超长参数；`ADB="adb -s X"; $ADB ...`
+  会被当成一个不存在的命令名（犯过两次）。规则：多词展开用 `bash -c` 包起来或用数组；adb 设备用 `ANDROID_SERIAL` 环境变量指定。
+- **并行编译把共享模拟器「饿死」了。** 四个代理同时编译时，宿主负载冲到 78（20 核），模拟器 CPU 线程超过 15 秒没响应，
+  被模拟器自己的卡死检测结束，所有代理的截图都中断了。规则：`tools/gradlew-locked` 以 `nice -n 10` 运行并限制
+  `--max-workers=8`；模拟器用 `nice -n -5` 启动；模拟器从 `adb devices` 消失时，先看 `emulator.log` 里有没有
+  `hanging thread`，再按 `docs/dev/setup.md` 重启，用户数据会保留。
 
 ## Kotlin 与 Lint
 

@@ -32,7 +32,7 @@ GreenMail 与 DaMail 共享网络命名空间：DaMail 只允许对回环地址�
 ```bash
 sdkmanager "system-images;android-33;google_apis;x86_64"
 avdmanager create avd -n damail33 -k "system-images;android-33;google_apis;x86_64" -d pixel_7
-emulator -avd damail33 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 3072 -cores 3 -no-snapshot-save
+nice -n -5 emulator -avd damail33 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 3072 -cores 4 -no-snapshot-save
 adb -s emulator-5554 shell wm size 1216x2640 && adb -s emulator-5554 shell wm density 560
 adb -s emulator-5554 reverse tcp:18787 tcp:18787
 adb install -r app/build/outputs/apk/debug/app-debug.apk
