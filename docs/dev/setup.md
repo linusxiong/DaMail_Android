@@ -30,5 +30,9 @@ adb exec-out screencap -p > screen.png
 ```
 机器负载高时减少 `-cores`、`-memory`，并先 `./gradlew --stop` 释放 Gradle 守护进程。
 
+## 并行构建
+多个 worktree 同时开发时用 `tools/gradlew-locked <tasks>`：通过 `flock` 让构建串行执行，并复用同一个 Gradle 守护进程。
+内存紧张的机器上不要同时起多个守护进程。
+
 ## 图标
 `tools/icons/fetch.sh <material-symbol-name>...`，然后在 `DamailIcons` 加 getter。

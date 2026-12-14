@@ -19,7 +19,9 @@ DaMail（自托管多邮箱聚合服务）的原生安卓客户端。Kotlin + Je
 - 规格与决策变化写进 docs（同一提交）。提交信息用 Conventional Commits。
 
 ## 常用命令
+多个 worktree 并行开发时，构建一律用 `tools/gradlew-locked`（全机一把锁，复用同一个 Gradle 守护进程，避免内存耗尽）。
 ```bash
+tools/gradlew-locked :feature:<x>:compileDebugKotlin
 ./gradlew assembleDebug
 ./gradlew :feature:<x>:compileDebugKotlin     # 只编译自己的模块（并行开发时优先用）
 ./gradlew testDebugUnitTest lint spotlessCheck

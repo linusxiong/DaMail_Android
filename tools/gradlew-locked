@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Runs ./gradlew under a machine-wide lock so parallel worktrees (agents) build one at a time and
+# reuse a single Gradle daemon instead of each starting its own (memory). Usage: tools/gradlew-locked <tasks>
+set -euo pipefail
+root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+lock="${DAMAIL_GRADLE_LOCK:-${TMPDIR:-/tmp}/damail-gradle.lock}"
+cd "$root"
+exec flock -w 3600 "$lock" ./gradlew "$@"
