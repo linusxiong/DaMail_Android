@@ -23,9 +23,7 @@ enum class MessageAction(val wire: String) {
     RestoreNeedsReply("restore_needs_reply"),
 }
 
-/** POST /api/v1/messages/batch */
-@Serializable
-data class MessageBatchRequest(val ids: List<Long>, val action: String, val folderId: Long? = null)
+// POST /api/v1/messages/batch uses MessageBatchRequest from MailActions.kt (shared with feature:mail).
 
 /** Response of the batch endpoints; which counters are present depends on the action. */
 @Serializable
