@@ -67,4 +67,11 @@ object DamailIcons {
     val Add: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_add)
     val Sparkle: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_auto_awesome)
     val Draft: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_draft)
+    val FormatBold: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_format_bold)
+    val FormatItalic: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_format_italic)
+    val FormatUnderlined: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_format_underlined)
+    val FormatStrikethrough: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_format_strikethrough)
+    val FormatListBulleted: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_format_list_bulleted)
+    val FormatListNumbered: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_format_list_numbered)
+    val Code: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_code)
 }
