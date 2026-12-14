@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by graph.settingsStore.settings.collectAsStateWithLifecycle(AppSettings())
             CompositionLocalProvider(LocalAppGraph provides graph) {
-                DamailTheme(themeMode = settings.themeMode, dynamicColor = settings.dynamicColor) {
+                DamailTheme(settings) {
                     AppRoot(pendingRoute)
                 }
             }
