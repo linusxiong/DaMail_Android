@@ -15,8 +15,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
@@ -81,16 +83,47 @@ fun ChatScreen(route: Route.AssistantChat) {
             )
         }
 
+    state.actionError?.let { error ->
+        val text = error.userMessage()
+        LaunchedEffect(error) {
+            Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+            vm.dismissActionError()
+        }
+    }
+    val pop = rememberPop()
+    LaunchedEffect(state.deleted) { if (state.deleted) pop() }
+    var dialog by remember { mutableStateOf<DialogKind?>(null) }
+    var dialogShown by remember { mutableStateOf(false) }
+    val showDialog: (DialogKind) -> Unit = { kind ->
+        dialog = kind
+        dialogShown = true
+    }
+
     val choices = state.choices
     val resolved = state.resolved
+    val hasModelMenu = choices != null && resolved != null && choices.hasEffortChoice
+    val hasMenu = state.conversationId != null
     PageScaffold(
         title = state.title ?: stringResource(R.string.assistant_new_chat),
         subtitle = modelSubtitle(choices, resolved),
-        onBack = rememberPop(),
+        onBack = pop,
         largeTitle = false,
         actions = {
-            if (choices != null && resolved != null && choices.hasEffortChoice) {
-                ModelMenu(choices, resolved, onModel = vm::selectModel, onEffort = vm::selectEffort)
+            if (choices != null && resolved != null && hasModelMenu) {
+                ModelMenu(
+                    choices,
+                    resolved,
+                    onModel = vm::selectModel,
+                    onEffort = vm::selectEffort,
+                    modifier = Modifier.padding(end = if (hasMenu) 0.dp else 12.dp),
+                )
+            }
+            if (hasMenu) {
+                ChatMenu(
+                    onRename = { showDialog(DialogKind.Rename) },
+                    onDelete = { showDialog(DialogKind.Delete) },
+                    modifier = Modifier.padding(end = 12.dp),
+                )
             }
         },
         bottomBar = {
@@ -114,6 +147,27 @@ fun ChatScreen(route: Route.AssistantChat) {
                 Suggestions(withContext = state.context != null, padding = padding, onPick = { vm.send(it) })
 
             else -> MessageList(state.messages, actions, padding)
+        }
+    }
+
+    val kind = dialog
+    if (kind != null) {
+        when (kind) {
+            DialogKind.Rename ->
+                RenameDialog(
+                    show = dialogShown,
+                    current = state.title.orEmpty(),
+                    onConfirm = vm::rename,
+                    onDismiss = { dialogShown = false },
+                )
+
+            DialogKind.Delete ->
+                DeleteDialog(
+                    show = dialogShown,
+                    title = state.title.orEmpty(),
+                    onConfirm = vm::delete,
+                    onDismiss = { dialogShown = false },
+                )
         }
     }
 }

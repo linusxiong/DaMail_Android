@@ -1,6 +1,5 @@
 package app.damail.android.feature.assistant
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -43,6 +42,7 @@ internal fun ModelMenu(
     resolved: ResolvedSelection,
     onModel: (ModelOption?) -> Unit,
     onEffort: (AssistantEffort?) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val defaultModel = stringResource(R.string.assistant_model_default_plain)
     val defaultModelNamed = choices.models.default.model.takeIf {
@@ -98,7 +98,7 @@ internal fun ModelMenu(
         }
     OverlayIconDropdownMenu(
         entries = entries,
-        modifier = Modifier.padding(end = 12.dp),
+        modifier = modifier,
         maxHeight = MENU_MAX_HEIGHT,
         collapseOnSelection = true,
     ) {
@@ -107,3 +107,17 @@ internal fun ModelMenu(
 }
 
 private val MENU_MAX_HEIGHT = 420.dp
+
+/** Top bar action of an existing conversation: rename and delete, same wording as the list's long-press menu. */
+@Composable
+internal fun ChatMenu(onRename: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+    val rename = stringResource(R.string.assistant_rename)
+    val delete = stringResource(app.damail.android.core.ui.R.string.common_delete)
+    val entries =
+        remember(rename, delete, onRename, onDelete) {
+            listOf(DropdownEntry(listOf(DropdownItem(rename, onClick = onRename), DropdownItem(delete, onClick = onDelete))))
+        }
+    OverlayIconDropdownMenu(entries = entries, modifier = modifier, collapseOnSelection = true) {
+        Icon(DamailIcons.More, contentDescription = stringResource(app.damail.android.core.ui.R.string.common_more))
+    }
+}
