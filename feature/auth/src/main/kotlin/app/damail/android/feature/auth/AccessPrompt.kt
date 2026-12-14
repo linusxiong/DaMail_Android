@@ -36,6 +36,8 @@ import app.damail.android.core.ui.component.PageScaffold
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
@@ -51,6 +53,8 @@ class AccessPromptViewModel(private val setup: SetupFlow, private val accessGate
     fun verify(info: GateInfo) {
         gate.show(info)
         _verifying.value = true
+        // The token that was used (and is now refused) is the one to fix: its client ID is the usual starting point.
+        viewModelScope.launch { gate.prefillClientId(setup.lastGateClientId.first()) }
     }
 
     fun cancel() {
