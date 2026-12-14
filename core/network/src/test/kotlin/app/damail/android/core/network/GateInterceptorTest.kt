@@ -85,6 +85,22 @@ class GateInterceptorTest {
     }
 
     @Test
+    fun `a gate stop is an Unauthorized for callers that only know that, so the background check skips instead of retrying`() = runTest {
+        server.enqueue(redirect("https://sso.example.com/login"))
+        // The order of catches in NewMailChecker: Unauthorized means "skip", any other DamailException means "retry".
+        val outcome =
+            try {
+                accounts()
+                "done"
+            } catch (_: DamailException.Unauthorized) {
+                "skipped"
+            } catch (_: DamailException) {
+                "retry"
+            }
+        assertEquals("skipped", outcome)
+    }
+
+    @Test
     fun `a Cloudflare Access redirect is recognised by the team domain or by the edge headers`() = runTest {
         server.enqueue(redirect("https://team.cloudflareaccess.com/cdn-cgi/access/login/mail.example.com?kid=1&redirect_url=%2F"))
         assertEquals(GateProvider.Cloudflare, gated().info.provider)
