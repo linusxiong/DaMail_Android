@@ -35,6 +35,12 @@
     <string name="people_status_requested">Unsubscribe requested</string>
     <string name="people_status_opened">Unsubscribe page opened</string>
     <string name="people_unsubscribe">Unsubscribe</string>
+    <string name="people_subs_sort">Sort</string>
+    <string name="people_subs_sort_count">Emails</string>
+    <string name="people_subs_sort_open_rate">Open rate</string>
+    <string name="people_subs_sort_last_date">Latest</string>
+    <string name="people_subs_sort_desc">Descending</string>
+    <string name="people_subs_sort_asc">Ascending</string>
     <string name="people_confirm_title">Unsubscribe from %1$s?</string>
     <string name="people_will_open">Opens %1$s</string>
     <string name="people_open_page">Open unsubscribe page</string>

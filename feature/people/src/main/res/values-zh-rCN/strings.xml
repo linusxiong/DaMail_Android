@@ -35,6 +35,12 @@
     <string name="people_status_requested">已请求退订</string>
     <string name="people_status_opened">已打开退订网页</string>
     <string name="people_unsubscribe">退订</string>
+    <string name="people_subs_sort">排序</string>
+    <string name="people_subs_sort_count">邮件数</string>
+    <string name="people_subs_sort_open_rate">打开率</string>
+    <string name="people_subs_sort_last_date">最近</string>
+    <string name="people_subs_sort_desc">降序</string>
+    <string name="people_subs_sort_asc">升序</string>
     <string name="people_confirm_title">退订 %1$s？</string>
     <string name="people_will_open">将打开 %1$s</string>
     <string name="people_open_page">打开退订网页</string>

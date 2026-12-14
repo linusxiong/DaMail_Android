@@ -83,4 +83,5 @@ object DamailIcons {
     val Code: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_code)
     val Share: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_share)
     val ExpandLess: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_expand_less)
+    val Sort: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sort)
 }

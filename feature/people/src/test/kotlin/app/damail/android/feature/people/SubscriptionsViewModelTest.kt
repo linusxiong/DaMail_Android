@@ -5,6 +5,8 @@ import app.cash.turbine.test
 import app.damail.android.core.model.SubscriptionFilter
 import app.damail.android.core.network.DamailException
 import app.damail.android.core.network.api.PeopleApi
+import app.damail.android.feature.people.subscriptions.SubscriptionSort
+import app.damail.android.feature.people.subscriptions.SubscriptionSortField
 import app.damail.android.feature.people.subscriptions.SubscriptionsEvent
 import app.damail.android.feature.people.subscriptions.SubscriptionsRepository
 import app.damail.android.feature.people.subscriptions.SubscriptionsUiState
@@ -75,6 +77,34 @@ class SubscriptionsViewModelTest {
                 val state = until { it.filter == SubscriptionFilter.Ignored && !it.refreshing && it.items != null }
                 assertEquals(1, state.counts.ignored)
                 assertEquals("ignored", server.requestsTo("GET", "/api/v1/subscriptions").last().url.queryParameter("filter"))
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    @Test
+    fun theDefaultOrderIsCachedAndAnotherOrderIsRequestedButNotCached() = runTest(timeout = 30.seconds) {
+        TestServer().use { server ->
+            serve(server, Fixtures.subscription(1), Fixtures.subscription(2))
+            val vm = viewModel(server)
+            vm.state.test(timeout = 10.seconds) {
+                until { it.items != null && !it.refreshing }
+                val first = server.requestsTo("GET", "/api/v1/subscriptions").single()
+                assertEquals("count", first.url.queryParameter("sort"))
+                assertEquals("desc", first.url.queryParameter("order"))
+
+                vm.selectSort(SubscriptionSort(SubscriptionSortField.OpenRate, descending = false))
+                val state = until { it.sort.field == SubscriptionSortField.OpenRate && !it.refreshing && it.items != null }
+                assertEquals(false, state.sort.descending)
+                val request = server.requestsTo("GET", "/api/v1/subscriptions").last()
+                assertEquals("openRate", request.url.queryParameter("sort"))
+                assertEquals("asc", request.url.queryParameter("order"))
+                assertEquals("1", request.url.queryParameter("page"))
+
+                // Pages after the first and a filter change keep the chosen order.
+                vm.selectFilter(SubscriptionFilter.Ignored)
+                until { it.filter == SubscriptionFilter.Ignored && !it.refreshing && it.items != null }
+                assertEquals("openRate", server.requestsTo("GET", "/api/v1/subscriptions").last().url.queryParameter("sort"))
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -216,7 +246,8 @@ class SubscriptionsViewModelTest {
                     // The page is opened once even though the server repeats the address.
                     expectNoEvents()
                 }
-                until { it.working.isEmpty() }
+                // An older state (working still empty, before the request) must not end the wait: the request has to be recorded too.
+                until { it.working.isEmpty() && server.requestsTo("POST", "/api/v1/messages/8/unsubscribe").isNotEmpty() }
                 assertEquals(1, server.requestsTo("POST", "/api/v1/messages/8/unsubscribe").size)
                 cancelAndIgnoreRemainingEvents()
             }
