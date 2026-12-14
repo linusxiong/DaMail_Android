@@ -34,6 +34,12 @@ private val AvatarColors =
     )
 
 /**
+ * Domains the instance has no icon for (404). Coil does not cache failures, so without this every
+ * avatar of such a sender would hit the server again. Process-wide; cleared on restart.
+ */
+private val missingIcons: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+/**
  * Sender initial on a stable color; the sender's domain icon (served and cached by the instance at
  * /api/admin/icons/<domain>) replaces it once loaded.
  */
@@ -49,14 +55,18 @@ fun SenderAvatar(name: String?, address: String?, modifier: Modifier = Modifier,
         contentAlignment = Alignment.Center,
     ) {
         if (!iconLoaded) Text(initial, color = Color.White, fontWeight = FontWeight.Medium, fontSize = (size.value * 0.42f).sp)
-        if (domain != null) {
+        if (domain != null && domain !in missingIcons) {
             AsyncImage(
                 model = "http://damail.invalid/api/admin/icons/$domain",
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(size),
                 onSuccess = { iconLoaded = true },
-                onError = { iconLoaded = false },
+                onError = { state ->
+                    iconLoaded = false
+                    // Only a definite "no icon" is remembered; network errors may succeed later.
+                    if ((state.result.throwable as? coil3.network.HttpException)?.response?.code == 404) missingIcons += domain
+                },
             )
         }
     }

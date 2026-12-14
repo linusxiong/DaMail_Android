@@ -11,7 +11,7 @@
   `libs` 访问器，所有构建脚本报 Unresolved reference。规则：build-logic 的辅助函数一律 `internal`，换名字（`catalog`）。
 - **KSP 报 `Number of loaded files in snapshots differs`（`:core:data:kspDebugKotlin`）。** 构建被打断、并发，或另一个模块
   编译失败后的增量构建里，KSP 增量缓存损坏。规则：`rm -rf <模块>/build/kspCaches` 再重跑；不要整个 clean、不要 `--rerun-tasks`，
-  也不要停共享的守护进程。（两个代理各遇到一次）
+  也不要停共享的守护进程。（四次）**根治**：`gradle.properties` 已设 `ksp.incremental=false`（只有 core:data 用 KSP，代价可忽略）。
 - **`generateLocaleConfig = true` 需要 `res/resources.properties`**（含 `unqualifiedResLocale`），
   否则 `extract*SupportedLocales` 任务失败。
 - **不要在 Gradle 构建或 lint 运行时改源文件。** lint 正在分析时源码被换掉，报 `Unexpected failure during lint analysis … No fir element was found for KtProperty`，
