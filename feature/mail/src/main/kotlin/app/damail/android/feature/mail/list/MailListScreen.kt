@@ -23,6 +23,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.graphViewModel
@@ -46,7 +47,6 @@ import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as UiR
 
@@ -76,6 +76,11 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
     var confirmDelete by remember { mutableStateOf(false) }
 
     BackHandler(enabled = selecting) { vm.clearSelection() }
+    // A tab that was left and re-entered, or an app brought back, shows counters from before.
+    LifecycleResumeEffect(vm) {
+        vm.onResume()
+        onPauseOrDispose {}
+    }
     EventToasts(vm.events)
 
     val rowCallbacks =
@@ -124,13 +129,6 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
         bottomInset = bottomInset,
         actions = {
             if (!selecting) {
-                if (ui.syncing) {
-                    InfiniteProgressIndicator(
-                        color = MiuixTheme.colorScheme.primary,
-                        size = 20.dp,
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                }
                 IconButton(onClick = { navigator.push(Route.Search(list.filter.copy(title = null))) }) {
                     Icon(DamailIcons.Search, contentDescription = stringResource(UiR.string.common_search))
                 }
