@@ -108,7 +108,7 @@ internal fun OutboxScreen() {
 }
 
 @Composable
-private fun OutboxList(
+internal fun OutboxList(
     state: OutboxUiState,
     padding: PaddingValues,
     open: (Long) -> Unit,

@@ -6,4 +6,6 @@ android { namespace = "app.damail.android.feature.outbox" }
 
 dependencies {
     testImplementation(libs.retrofit)
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

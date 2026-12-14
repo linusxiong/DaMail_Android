@@ -157,7 +157,7 @@ internal fun RecipientRow(
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .widthIn(min = 120.dp)
+                        .widthIn(min = 80.dp)
                         .padding(vertical = 6.dp)
                         .onFocusChanged {
                             focused = it.isFocused
@@ -188,25 +188,22 @@ internal fun RecipientRow(
 @Composable
 private fun RecipientChip(address: Address, onRemove: () -> Unit) {
     Row(
-        Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(MiuixTheme.colorScheme.secondaryContainer)
-            .clickable(onClickLabel = stringResource(R.string.compose_remove), onClick = onRemove)
-            .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.clip(RoundedCornerShape(16.dp)).background(MiuixTheme.colorScheme.secondaryContainer).padding(start = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             Recipients.label(address),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            color = MiuixTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.widthIn(max = 220.dp),
+            color = MiuixTheme.colorScheme.onSurface,
+            modifier = Modifier.widthIn(max = 220.dp).padding(vertical = 6.dp),
         )
+        // Only the cross removes, so a tap meant for the field does not delete a recipient.
         Icon(
             DamailIcons.Close,
             stringResource(R.string.compose_remove),
-            Modifier.padding(start = 4.dp).size(16.dp),
-            tint = MiuixTheme.colorScheme.onSecondaryContainer,
+            Modifier.clickable(onClick = onRemove).padding(horizontal = 8.dp, vertical = 8.dp).size(16.dp),
+            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }
 }

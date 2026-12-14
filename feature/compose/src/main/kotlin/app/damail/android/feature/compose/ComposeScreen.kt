@@ -30,6 +30,7 @@ import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.graphViewModel
+import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.navigation.rememberPop
 import app.damail.android.core.ui.theme.DamailIcons
@@ -63,6 +64,7 @@ internal fun ComposeScreen(route: Route.Compose) {
     LaunchedEffect(draftId) { knownId = draftId }
 
     val pop = rememberPop()
+    val navigator = LocalNavigator.current
     val done = state is ComposeUiState.Done
     LaunchedEffect(done) { if (done) pop() }
 
@@ -106,6 +108,7 @@ internal fun ComposeScreen(route: Route.Compose) {
                     padding = padding,
                     onDelete = { showDelete = true },
                     onReject = { showReject = true },
+                    onOpenThread = { navigator.push(Route.Thread(it)) },
                 )
             }
         }

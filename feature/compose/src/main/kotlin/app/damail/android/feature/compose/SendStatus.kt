@@ -16,8 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.damail.android.core.model.DraftStatus
-import app.damail.android.core.ui.navigation.LocalNavigator
-import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.util.Dates
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Card
@@ -73,7 +71,7 @@ internal fun UndoBar(phase: SendPhase.Queued, onUndo: () -> Unit, onFinish: () -
 
 /** The current state of a mail that can no longer be edited: waiting to go out, going out, or sent. */
 @Composable
-internal fun StatusCard(ready: ComposeUiState.Ready, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+internal fun StatusCard(ready: ComposeUiState.Ready, onCancel: () -> Unit, onOpenThread: (String) -> Unit, modifier: Modifier = Modifier) {
     val scheduled = remember(ready.sendAt) { isScheduled(ready.sendAt) }
     val text = when (ready.status) {
         DraftStatus.Queued ->
@@ -92,9 +90,8 @@ internal fun StatusCard(ready: ComposeUiState.Ready, onCancel: () -> Unit, modif
 
         else -> return
     }
-    val navigator = LocalNavigator.current
     Card(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
-        Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
             when {
                 ready.status == DraftStatus.Queued ->
@@ -104,9 +101,7 @@ internal fun StatusCard(ready: ComposeUiState.Ready, onCancel: () -> Unit, modif
                     )
 
                 ready.status == DraftStatus.Sent && ready.threadId != null ->
-                    TextButton(text = stringResource(R.string.compose_view_thread), onClick = {
-                        navigator.push(Route.Thread(ready.threadId))
-                    })
+                    TextButton(text = stringResource(R.string.compose_view_thread), onClick = { onOpenThread(ready.threadId) })
             }
         }
         if (ready.status ==

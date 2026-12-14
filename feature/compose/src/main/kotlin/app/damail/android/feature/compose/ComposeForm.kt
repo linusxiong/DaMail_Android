@@ -66,6 +66,7 @@ internal fun ComposeForm(
     padding: PaddingValues,
     onDelete: () -> Unit,
     onReject: () -> Unit,
+    onOpenThread: (String) -> Unit,
 ) {
     val editable = ready.editable
     val editor = rememberBodyEditor(ready, vm)
@@ -96,7 +97,7 @@ internal fun ComposeForm(
     Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Notices(ready, vm)
-            if (!editable) StatusCard(ready, onCancel = vm::cancelQueued)
+            if (!editable && ready.send !is SendPhase.Queued) StatusCard(ready, onCancel = vm::cancelQueued, onOpenThread = onOpenThread)
             HeaderCard(ready, vm, subject)
             BodyCard(ready, editor, editable, onFocus = { bodyFocused = it })
             Attachments(ready, vm)
@@ -199,9 +200,9 @@ private fun HeaderCard(ready: ComposeUiState.Ready, vm: ComposeViewModel, subjec
                 onChange = { vm.setRecipients(RecipientField.To, it) },
                 suggest = suggest,
                 trailing = {
-                    Row {
-                        if (!showCc) TextButton(text = stringResource(R.string.compose_cc), onClick = { showCc = true }, minWidth = 0.dp)
-                        if (!showBcc) TextButton(text = stringResource(R.string.compose_bcc), onClick = { showBcc = true }, minWidth = 0.dp)
+                    Row(Modifier.padding(top = 6.dp)) {
+                        if (!showCc) CompactAction(stringResource(R.string.compose_cc)) { showCc = true }
+                        if (!showBcc) CompactAction(stringResource(R.string.compose_bcc)) { showBcc = true }
                     }
                 },
             )
@@ -226,6 +227,16 @@ private fun HeaderCard(ready: ComposeUiState.Ready, vm: ComposeViewModel, subjec
         readOnly = !editable,
         lineLimits = TextFieldLineLimits.SingleLine,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+    )
+}
+
+/** Small text action beside a field (Cc, Bcc). */
+@Composable
+private fun CompactAction(text: String, onClick: () -> Unit) {
+    Text(
+        text,
+        color = MiuixTheme.colorScheme.primary,
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
     )
 }
 
