@@ -14,3 +14,5 @@ captures/
 *.jks
 *.keystore
 keystore.properties
+# Agent worktrees
+.claude/
