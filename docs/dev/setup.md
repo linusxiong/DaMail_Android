@@ -4,7 +4,7 @@
 - JDK 21+（CI 固定 21）
 - Android SDK：`platforms;android-37.2`、`build-tools;37.0.0`、`platform-tools`；在 `local.properties` 写 `sdk.dir=`（不提交）
 - Docker（测试实例）
-- 可选：模拟器 `emulator` + `system-images;android-37.0;google_apis;x86_64`（需要 KVM）
+- 模拟器 `emulator` + `system-images;android-33;google_apis;x86_64`（Android 13，需要 KVM；见下文「模拟器」）
 
 ## 测试实例
 ```bash
@@ -23,9 +23,18 @@ docker compose -f tools/testenv/docker-compose.yml down -v   # 清空
 GreenMail 与 DaMail 共享网络命名空间：DaMail 只允许对回环地址使用明文 IMAP/SMTP。
 
 ## 模拟器
+所有改动先在模拟器上跑通，再装到真机。标准模拟器是 **Android 13（API 33）**：它是 RuntimeShader（液态玻璃折射）的最低版本，
+也是 minSdk 31 之上最接近低端的常见版本。屏幕尺寸和密度设成与参考真机一致。
+
+选型：twoyi 只能在安卓手机上运行；Redroid、Waydroid 这类容器方案需要宿主内核开启 binder，
+而 WSL2 内核没有（`CONFIG_ANDROID_BINDER_IPC` 未设置）。所以用官方 AVD。
+
 ```bash
-avdmanager create avd -n damail37 -k "system-images;android-37.0;google_apis;x86_64" -d pixel_7
-emulator -avd damail37 -no-window -no-audio -gpu swiftshader_indirect -memory 2048 -cores 2
+sdkmanager "system-images;android-33;google_apis;x86_64"
+avdmanager create avd -n damail33 -k "system-images;android-33;google_apis;x86_64" -d pixel_7
+emulator -avd damail33 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 3072 -cores 3 -no-snapshot-save
+adb -s emulator-5554 shell wm size 1216x2640 && adb -s emulator-5554 shell wm density 560
+adb -s emulator-5554 reverse tcp:18787 tcp:18787
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb exec-out screencap -p > screen.png
 ```
