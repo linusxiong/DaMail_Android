@@ -16,7 +16,7 @@ import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.Navigator
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.feature.assistant.assistantEntries
-import app.damail.android.feature.auth.SignInScreen
+import app.damail.android.feature.auth.AuthHost
 import app.damail.android.feature.compose.composeEntries
 import app.damail.android.feature.home.homeEntries
 import app.damail.android.feature.mail.mailEntries
@@ -31,17 +31,12 @@ import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 
 @Composable
 fun AppRoot(pendingRoute: MutableStateFlow<Route?>) {
-    val graph = LocalAppGraph.current
-    val state by graph.session.state.collectAsStateWithLifecycle()
     // Root scaffold: owns no insets and no chrome. miuix renders every dialog/popup in the
     // outermost Scaffold's host (renderInRootScaffold), so with this one in place an overlay works
     // wherever a screen declares it, even outside its own PageScaffold (docs/mistakes.md).
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
-        when (state) {
-            SessionState.Loading -> Box(Modifier.fillMaxSize())
-            SessionState.SignedOut -> SignInScreen()
-            is SessionState.SignedIn -> SignedInApp(pendingRoute)
-        }
+        // Setup wizard while signed out, the app once signed in, "verify access again" over it (feature:auth).
+        AuthHost { SignedInApp(pendingRoute) }
     }
 }
 
