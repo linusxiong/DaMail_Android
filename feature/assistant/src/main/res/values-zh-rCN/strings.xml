@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">AI 助手</string>
+    <string name="assistant_new_chat">新对话</string>
+    <string name="assistant_empty">还没有会话记录</string>
+    <string name="assistant_rename">重命名</string>
+    <string name="assistant_rename_title">重命名会话</string>
+    <string name="assistant_conversation_title">会话标题</string>
+    <string name="assistant_delete_title">删除这个会话？</string>
+
+    <string name="assistant_input_hint">问点什么</string>
+    <string name="assistant_send">发送</string>
+    <string name="assistant_stop">停止</string>
+    <string name="assistant_stopped">已停止</string>
+    <string name="assistant_thinking">正在思考</string>
+    <string name="assistant_regenerate">重新生成</string>
+    <string name="assistant_detach">不附带当前邮件</string>
+    <string name="assistant_no_subject">（无主题）</string>
+    <string name="assistant_open_email">打开邮件</string>
+    <string name="assistant_email_unavailable">邮件已不可用</string>
+
+    <string name="assistant_model">模型</string>
+    <string name="assistant_model_default">默认（%1$s）</string>
+    <string name="assistant_model_default_plain">默认模型</string>
+    <string name="assistant_effort_default">思考：默认</string>
+    <string name="assistant_effort_default_level">思考：默认（%1$s）</string>
+    <string name="assistant_effort_value">思考：%1$s</string>
+    <string name="assistant_effort_low">低</string>
+    <string name="assistant_effort_medium">中</string>
+    <string name="assistant_effort_high">高</string>
+    <string name="assistant_effort_xhigh">很高</string>
+    <string name="assistant_effort_max">最高</string>
+
+    <plurals name="assistant_steps_done">
+        <item quantity="other">完成了 %1$d 个步骤</item>
+    </plurals>
+    <plurals name="assistant_steps_failed">
+        <item quantity="other">，%1$d 个失败</item>
+    </plurals>
+    <string name="assistant_review_drafts">去审批草稿</string>
+
+    <string name="assistant_suggest_bills">待付账单</string>
+    <string name="assistant_suggest_bills_prompt">最近有哪些账单要付？列出金额和截止日期</string>
+    <string name="assistant_suggest_reply">需要回复</string>
+    <string name="assistant_suggest_reply_prompt">有哪些邮件在等我回复？按重要程度排一下</string>
+    <string name="assistant_suggest_digest">今日摘要</string>
+    <string name="assistant_suggest_digest_prompt">总结一下今天收到的重要邮件</string>
+    <string name="assistant_suggest_draft">起草回复</string>
+    <string name="assistant_suggest_draft_prompt">挑一封最需要我回复的邮件，帮我起草回复</string>
+    <string name="assistant_suggest_draft_this">回复这封邮件</string>
+    <string name="assistant_suggest_draft_this_prompt">帮我起草这封邮件的回复</string>
+</resources>

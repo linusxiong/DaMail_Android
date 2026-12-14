@@ -67,4 +67,6 @@ object DamailIcons {
     val Add: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_add)
     val Sparkle: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_auto_awesome)
     val Draft: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_draft)
+    val Stop: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_stop)
+    val Tune: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_tune)
 }

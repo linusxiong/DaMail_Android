@@ -59,3 +59,50 @@ SSE。事件：`ready`、`ping`（25 秒）、`messages.new {accountId, folderId
 | 其他 | `GET /api/admin/icons/:domain`（发件人图标）、`GET /api/admin/updates` |
 
 > 注意：`/api/admin/*` 只接受会话 Cookie，API Key 访问会 401。
+
+## AI 助手 `/api/admin/assistant`
+
+只接受会话 Cookie。请求体字段为 null 时省略。实现：`AssistantApi`、`AssistantStream`（`core/network/.../api/`），模型 `core/model/.../Assistant.kt`。
+缓存键：`assistant:conversations`、`assistant:conversation:<id>`、`assistant:models`。
+
+| 方法 | 路径 | 请求 → 响应 |
+|---|---|---|
+| GET | `/models` | → `{channels: [{id, name, provider, models: string[]}], default: {channelId, model, provider, effort}}`；`provider` 为 `anthropic`/`openai`/`openai-responses`，`effort` 可空 |
+| GET | `/conversations` | → `{items: [{id, title, updatedAt}]}`，最新在前，最多 200 |
+| GET | `/conversations/:id` | → `{id, title, updatedAt, messages: Message[]}`；不存在 404「会话不存在」 |
+| PATCH | `/conversations/:id` | `{title}`（去空白后 1–60 字）→ `{id, title}` |
+| DELETE | `/conversations/:id` | → `{ok: true}` |
+| POST | `/chat` | 见下，返回 SSE |
+| GET | `/api/v1/messages/:id?format=text` | 引用的邮件，只取 `threadId`（打开 `Route.Thread`） |
+
+`Message`：`{role: user|assistant, content, context?: {threadId, subject}, steps?: Step[], error?, model?, channelName?, thinking?, thinkingMs?, usage?}`；
+`Step`：`{id, label, status: running|ok|error, summary?, draftId?}`；`usage`：`{inputTokens, outputTokens, cacheReadTokens, cost|null, durationMs, rounds, genMs?, ttftMs?}`。
+用户点「停止」时服务端存入的 `error` 与步骤 `summary` 都是固定字符串 `已停止`（不随语言），客户端自行翻译。
+
+### 对话 `POST /chat`
+
+请求体：`{content (1–20000 字), conversationId?, channelId?, model?, effort?: low|medium|high|xhigh|max, context?: {threadId}}`。
+不传 `conversationId` 新建会话；给了 `model` 时 `channelId` 必须是存在的渠道（否则流内 `error`），渠道里没有这个模型则服务端静默用默认配置；不给 `model`/`channelId` 用模型配置里的助手默认；`effort` 不传用模型配置里的值。App 只在用户选了有效的模型/强度时才带这些字段。
+`context.threadId` 必须是当前用户能看到的会话，主题以数据库为准，客户端不必传 `subject`。
+
+响应 `200 text/event-stream`，每个块是一行 `data: <json>`（没有 `event:`、没有心跳），`type` 区分：
+
+| type | 字段 | 说明 |
+|---|---|---|
+| `conversation` | `id`, `title` | 第一个事件；新会话的 id 与占位标题（第一句话前 30 字），已有会话回显当前标题 |
+| `title` | `id`, `title` | 新会话的 AI 标题，回答期间到达 |
+| `model` | `model`, `channelName` | 本次实际使用的模型 |
+| `thinking` | `delta` | 思考摘要增量（App 不显示） |
+| `text` | `delta` | 回答正文增量，含 `\n\n` 分隔与「工具调用次数达到上限」之类的追加文本 |
+| `tool` | `id`, `name`, `label` | 工具调用开始，`label` 已本地化（「搜索邮件：账单」） |
+| `tool_done` | `id`, `ok`, `summary`, `draftId?` | 工具结束；`draftId` 表示已生成待审批草稿（去发件箱审批） |
+| `usage` | `inputTokens`, `outputTokens`, `cacheReadTokens`, `cost`, `durationMs`, `rounds`, `genMs?`, `ttftMs?` | 整个回答的用量（App 只保存不显示） |
+| `error` | `message` | 回答失败（本地化文本，可能很长）；之后流仍正常结束 |
+| `done` | — | 结束；**不保证出现**，流被关闭即结束 |
+
+- 请求本身被拒绝时没有 SSE：400（内容为空等）、404（会话不存在）、401、`{"error": 本地化文本}`。AI 排队已满在这个接口里是流内 `error` 事件；服务端的全局处理器对同类错误返回 503 + `Retry-After: 30`，App 两种都按「一行文字 + 重试」处理，不读 `Retry-After`。
+- 「AI 未启用」（没配模型）：`conversation`，然后 `error`「AI 未启用，请先在「模型配置」里配置模型」，流结束；会话和这条失败的回答都已被服务端保存。
+- 客户端关闭连接 = 停止生成：服务端中止上游请求，把已生成的内容存进会话（没有任何内容也没有步骤时存 `error: 已停止`）。
+- 回答里用 `[#<邮件 id>]` 引用邮件（消息 id，不是会话 id）。
+- 客户端忽略未知 `type`、非 JSON 块和缺必需字段的事件；文本增量约每 50 ms 合并一次再渲染。
+- 空闲读超时放宽到 300 秒：模型长时间思考时服务端不发任何字节。
