@@ -25,6 +25,7 @@
 | 图表 | Vico（compose 模块） | 折线/柱状图；热力图用 Canvas 自绘 |
 | Markdown | multiplatform-markdown-renderer（core） | AI 助手回复 |
 | 测试 | JUnit4、kotlinx-coroutines-test、Turbine、MockWebServer、Robolectric、work-testing | work-testing 仅测试：验证周期任务的参数（ADR 0013） |
+| 模糊与液态玻璃 | io.github.kyant0:backdrop 2.0.2（Apache-2.0） | 顶栏背景模糊、底部标签栏的折射胶囊；`drawBackdrop`/`layerBackdrop`/`lens`/`blur`。miuix 0.9.4 没有这些，0.9.5 才移植；用户要求直接用原库。间接依赖 `io.github.kyant0:shapes`（同作者，Apache-2.0）；Compose 部分走 AndroidX，API 31 起可用，API 33+ 才有透镜折射。参见「主题与液态玻璃」ADR |
 | 格式 | Spotless + ktlint | |
 
 ## 依赖注入：手动

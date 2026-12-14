@@ -42,6 +42,9 @@
 - **`adb shell input text` 在密码框里会丢字符。** 规则：自动化输入后先截图核对字符数，或分段输入。
 - **模拟器里的 App 访问 `10.0.2.2` 会超时**（新版模拟器 App 走 wlan 10.0.2.16，shell 能通 App 不通）。
   规则：联调本地测试实例用 `adb reverse tcp:18787 tcp:18787`，App 里填 `http://127.0.0.1:18787`。
+- **新 worktree 里没有 `local.properties`（被 git 忽略），Gradle 报 `SDK location not found`。** 规则：从主仓库复制一份（不提交、不打印内容）。
+- **多个代理同时构建会把共享模拟器的 CPU 饿死，它的看门狗会杀掉模拟器。** 规则：构建一律走 `tools/gradlew-locked`（已 `nice` 并限制 worker）；
+  模拟器消失时告诉负责人，不要自己重启，也不要碰 adb 里另一台设备（用户的真机）。
 - **Bash 工具实际是 zsh：`$var` 不会按空格拆分。** `cmd $names` 被当成一个超长参数。规则：多词展开用
   `bash -c` 包起来，或用数组。
 
@@ -74,6 +77,16 @@
 - **miuix `DropdownItem.icon` 的类型是 `@Composable ((Modifier) -> Unit)?`，用 `icon?.let { { m -> … } }` 推不出 Composable
   lambda。** 规则：声明带类型的局部变量 `val c: (@Composable (Modifier) -> Unit)? = if (icon == null) null else { m -> … }`。
 
+- **不要安装没有接到可见栏的 nestedScroll 连接。** `PageScaffold` 总是给内容容器装 `scrollBehavior.nestedScrollConnection`，
+  但 `largeTitle = false` 时 `SmallTopAppBar` 没拿到这个 behavior，`heightOffsetLimit` 停在默认的 `-Float.MAX_VALUE`；
+  miuix 的 ExitUntilCollapsed 在 `onPreScroll` 里一直「折叠」不存在的栏，吞掉所有上滑，所有小标题页（阅读页、源码页、写信、表单）的内容都滚不动。
+  规则：连接只在对应的栏真的渲染并接了该 behavior 时才安装（现在是 `if (largeTitle)`）；回归测试在 core:ui `PageScaffoldTest`。
+- **Kyant `rememberLayerBackdrop(onDraw = …)` 的 lambda 必须 `remember`。** 它按 lambda 的身份缓存 `LayerBackdrop`，每次重组都传新 lambda，
+  录制结果就被丢掉重来（顶栏闪烁）。同理，`drawBackdrop` 的 `shape`/`effects` lambda 若捕获会变的值，要提到外面或 `remember`，
+  否则每次重组都重建效果（`ShapeProvider` 没有 `equals`）。
+- **玻璃效果的取样源只录页面内容，不能包含画它的栏。** 把 `layerBackdrop` 套在整页（含顶栏）上，栏会取样到自己上一帧的画面。
+  规则：`layerBackdrop` 只加在内容容器上，栏是它的兄弟；多个栏共用一份录制（`GlassBackdropHost`），不要各录一份。
+
 ## 网络与接口
 
 - **两个模块各自在 `core/model`（同一个包）定义了同名的 `MessageBatchRequest`**，合并后 Redeclaration。
@@ -104,5 +117,8 @@
 - **mockwebserver3 与旧版 API 不同**：`server.close()`（没有 `shutdown`），`RecordedRequest.body` 是 `ByteString`（`.utf8()`）。
 - **Robolectric 的 Compose 测试默认屏幕只有约 470dp 高**，`LazyColumn` 下半部分的行根本不会被组合，`assertIsDisplayed()` 报「not displayed」。
   规则：测试类加 `@Config(qualifiers = "w411dp-h2400dp-xxhdpi")`。
+- **一个测试里 `compose.setContent` 只能调一次**（第二次抛 `IllegalStateException`）。要比较多种主题，把变体并排放进同一个 `Column` 里一起组合。
+- **Robolectric 里文字宽度几乎为 0**：不带 `fillMaxWidth()` 的 `Column` 只有几像素宽，`onRoot().performTouchInput { swipeUp() }` 落在它旁边，
+  列表「滚不动」其实是测试没点到它（几乎被当成产品 bug）。规则：被滚动的容器加 `fillMaxSize()`，并先写一个「裸 Column 能滚」的对照用例。
 - **`performClick()` 之后直接 `waitUntil { 读状态 }` 永远等不到**：点击事件要主线程消息队列处理过才生效，`waitUntil` 不会处理。
   规则：点击后先 `waitForIdle()` 再轮询；读 DataStore 用 `runBlocking(Dispatchers.Default) { … }`，不要在主线程 `runBlocking`。

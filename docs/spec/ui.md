@@ -11,8 +11,31 @@
 - 推入页面用 `PageScaffold(title, onBack = rememberPop())`；标签页根用 `onBack = null` 并传 `bottomInset`。
 - 默认大标题随滚动折叠；表单、对话类页面用 `largeTitle = false`。
 - 列表把 `PageScaffold` 给的 padding 传给 `LazyColumn(contentPadding = …)`，不要用 `Modifier.padding` 包住列表（edge-to-edge 规则）。
+  这也是让内容在模糊顶栏下方滚动的前提：内容铺满整页，顶栏和底部标签栏只是盖在上面。
+- `PageScaffold` 只在大标题（`largeTitle = true`）时给容器装 `nestedScroll`：小标题页没有可折叠的栏，装了连接会吞掉所有上滑。
+- 标签页根传 `bottomInset` = 底部标签栏占用的空间（栏高 + 间距 + 导航栏 inset，已含导航栏，不要再加一次）；
+  列表末项和邮件列表的 FAB 都以它为准，不被栏挡住。
 - 有输入框的页面：`Modifier.consumeWindowInsets(padding).imePadding()` 放在 `verticalScroll` 之前。
 - 对话框和底部弹层用 miuix 的 `OverlayDialog`/`WindowDialog`、`OverlayBottomSheet`、`OverlayListPopup`。
+
+## 主题
+- 默认是 miuix 原生配色（浅色：灰底白卡、miuix 蓝；深色：黑底深灰卡），跟随系统；与 KernelSU 管理器一致。
+- 外观设置（`AppSettings`）：颜色模式（跟随系统/浅色/深色）、莫奈取色（默认关）、主题色（预设种子色，0 = 壁纸取色，仅莫奈开启时可选）、
+  纯黑背景（深色下页面背景为黑，仅莫奈开启时可见）、模糊（默认开）。设置页只有开关和色块，不写说明。
+- 状态栏/导航栏图标对比度跟随**生效的**主题（而不是系统）：`DamailTheme` 里设置 `isAppearanceLightStatusBars`。
+- `DamailTheme(dynamicColor = false) { … }`、`DamailTheme(themeMode = …, dynamicColor = …)` 保持可用；`blur` 参数默认 `false`，
+  所以测试和预览不画任何特效，`MainActivity` 才传入存储的设置。
+
+## 模糊与液态玻璃
+- 依赖 Kyant 的 `io.github.kyant0:backdrop`（Apache-2.0，ADR 见 [adr](../adr/README.md) 的「主题与液态玻璃」）。我们停在 miuix 0.9.4，不用 0.9.5 的移植版。
+- **顶栏**：模糊开启时，`PageScaffold` 把内容录进一个 `layerBackdrop`，顶栏半透明（页面色 72%）叠在其模糊图上；
+  关闭时是不透明页面色。内容在顶栏下方滚动才看得到模糊；用 `Modifier.padding` 包住的内容只会看到页面色。
+  内容很贵、不该画两遍的页面（含 WebView 的阅读页）传 `PageScaffold(blurBar = false)`：顶栏保持不透明，也不录制内容。
+- **底部标签栏**：悬浮胶囊（iOS 26 / Kyant `LiquidBottomTabs` 风格），在导航栏 inset 之上，两侧留边，最大宽度 420dp。图标 + 标签，
+  指示器可点按、可拖动，按下时放大并折射。标签页根把自己内容的录制结果通过 `GlassBackdropHost` 交给标签栏，**同一份录制**同时给顶栏和底栏，不重复录。
+- 降级：API 33+ 为 模糊 + 饱和 + 透镜折射；API 31–32 没有 RuntimeShader，库自己跳过透镜，只剩模糊与着色；
+  设置里关闭模糊则是不透明的扁平胶囊，指示器仍可拖动。
+- 性能：动画值只在 draw/layout lambda 里读，不触发重组；录制只发生在页面内容（一份）和标签栏自身（小块）。
 
 ## 文案
 - 所有文字放 `strings.xml`，英文在 `values/`，简体中文在 `values-zh-rCN/`，两份必须同步。
