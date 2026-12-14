@@ -3,6 +3,7 @@ package app.damail.android.core.network.api
 import app.damail.android.core.model.AccountSummary
 import app.damail.android.core.model.Folder
 import app.damail.android.core.model.Label
+import app.damail.android.core.model.MailCategory
 import app.damail.android.core.model.MailStats
 import app.damail.android.core.model.MailThread
 import app.damail.android.core.model.ThreadPage
@@ -39,4 +40,8 @@ interface MailApi {
 
     @GET("api/v1/threads/{id}")
     suspend fun thread(@Path("id") threadId: String): MailThread
+
+    /** Built-in AI categories; `name` is localized by the server. */
+    @GET("api/v1/categories")
+    suspend fun categories(): List<MailCategory>
 }

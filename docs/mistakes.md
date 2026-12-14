@@ -11,17 +11,32 @@
   `libs` 访问器，所有构建脚本报 Unresolved reference。规则：build-logic 的辅助函数一律 `internal`，换名字（`catalog`）。
 - **`generateLocaleConfig = true` 需要 `res/resources.properties`**（含 `unqualifiedResLocale`），
   否则 `extract*SupportedLocales` 任务失败。
+- **不要在 Gradle 构建或 lint 运行时改源文件。** lint 正在分析时源码被换掉，报 `Unexpected failure during lint analysis … No fir element was found for KtProperty`，
+  看起来像 lint 自己的 bug。规则：等后台构建结束（收到完成通知）再改文件，再重跑。
+- **`:core:data:kspDebugKotlin` 报 `Number of loaded files in snapshots differs`**：构建被打断或并发后 KSP 增量缓存损坏。
+  规则：`rm -rf core/data/build/kspCaches` 后重跑，不用整个 clean。
 
 ## 资源
 
 - **Material Symbols 的 XML 视口不统一（960 或 24），`<vector>` 标签在哪一行闭合也不固定。** 按单一格式写的
   sed 弄坏了 `ic_auto_awesome.xml`。规则：只删除 `android:tint` 属性，并校验每个下载的 XML
   （`tools/icons/fetch.sh` 已经做了这两件事）。
+- **带数量的文案用 `<plurals>`**（「已选 %d 个」），否则 lint 报 PluralsCandidate；读资源用 `LocalResources.current`，
+  不要 `LocalContext.current.resources`（LocalContextResourcesRead：配置变化后可能是旧值）。
 
 ## 工具与环境
 
+- **并行代理的 worktree 默认建在 main 的初始提交上，没有项目骨架。** 规则：开工先 `git merge --ff-only dev`（只动自己的分支）。
 - **Bash 工具实际是 zsh：`$var` 不会按空格拆分。** `cmd $names` 被当成一个超长参数。规则：多词展开用
   `bash -c` 包起来，或用数组。
+
+## Kotlin 与测试
+
+- **注释和 KDoc 里不要写 `/*`**（例如 glob 路径 `/api/admin/*`）：Kotlin 注释可以嵌套，`/*` 会开一个新注释，报 `Unclosed comment`。
+  规则：用文字描述（「admin 接口」），不要把通配符写进注释。
+- **`runTest` 里 `advanceUntilIdle()` 不会推进 `backgroundScope` 里的任务**（只剩后台任务就算空闲）。把被测对象建在 `backgroundScope` 上，
+  它的协程永远不执行，测试全红。规则：要靠 `advanceUntilIdle()` 推进的被测协程用 TestScope 本身（`this`）；`backgroundScope` 只给永不结束的收集器。
+- **ktlint 的 max-line-length 会拦住测试里过长的 JSON 字符串拼接。** 规则：长 JSON 用多行原始字符串加 `trimIndent()`。
 
 ## Compose 性能
 

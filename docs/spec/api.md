@@ -44,6 +44,38 @@ SSE。事件：`ready`、`ping`（25 秒）、`messages.new {accountId, folderId
 
 `view` 取值：`inbox important unread starred waiting risky sent junk all`。
 
+### 会话列表细节（feature:mail）
+
+- `GET /api/v1/threads`：`view` 只在没有 `account`/`folder` 时随请求发送（和网页一致）；有 `q` 且没有 `view` 时服务端按「全部」搜。
+  每页 `limit=50`，`nextCursor` 为 `null` 表示到底。`view=waiting` 不分页（忽略 `limit`/`cursor`，`nextCursor` 恒为 `null`）。
+- 跨邮箱视图（没有 `account`/`folder`）里同一封邮件收到多个邮箱会合成一行：`copyThreadIds` 列出被并入的其他会话，
+  对这一行做批量操作时 `threadIds` 要带上它们（网页的 `withCopies`）。
+- `GET /api/v1/categories` → `[{key, name, description, i18n, color, builtin}]`，`name` 已按 `x-damail-locale` 本地化；
+  `color`（分类、标签）是 Ant Design 预设色名（`blue`、`volcano`…），邮箱的 `color` 是 `#rrggbb`。
+- `GET /api/v1/stats` 的 `labels` 以标签 id（字符串）为键，`categories` 以分类 key 为键，值为 `{total, unread}`。
+
+## 邮件列表操作、AI 搜索与同步（feature:mail，`MailActionsApi`）
+
+| 方法 | 路径 | 请求体 | 响应 |
+|---|---|---|---|
+| POST | `/api/v1/threads/batch` | `{threadIds: string[1..500], action}` | `{updated?, moved?, deleted?, destination?, ids?: number[]}` |
+| POST | `/api/v1/messages/batch` | `{ids: number[], action, folderId?}` | 同上 |
+| POST | `/api/v1/threads/mark-read` | `{view?, account?, folder?, q?}`（和会话列表同一组筛选） | `{updated}` |
+| POST | `/api/v1/search/semantic` | `{q: string(1..500), limit?: 1..50}` | `{intent, filters, keywords: string[][], relaxed: none\|keywords\|filters, candidates, items: SemanticItem[]}` |
+| POST | `/api/admin/accounts/sync` | 无 | `{ok, count}` |
+| POST | `/api/admin/accounts/:id/sync` | 无 | `{ok}` |
+
+- `threads/batch` 的 `action`：`read` `unread` `star` `unstar` `archive` `inbox` `trash` `delete` `dismiss_needs_reply` `restore_needs_reply`。
+  服务端按会话挑选要处理的邮件：已读处理所有未读；标未读、加星标只处理最新一封；`archive` 只移收件箱里的；`inbox` 只移垃圾邮件里的；
+  `trash` 跳过已在垃圾箱的；`delete`（彻底删除）只删垃圾箱里的；需回复的两个动作只处理对应状态的邮件。没有可处理的邮件时返回 `{updated:0,moved:0,ids:[]}`。
+- App 里的「删除」用 `trash`（可恢复），只有在「已删除」文件夹里才用 `delete`，并先确认。
+- 会话接口没有 `junk`；「移到垃圾邮件」先 `GET /api/v1/threads/:id` 取每个会话里不在垃圾邮件文件夹的邮件 id，再 `messages/batch {ids, action:"junk"}`。
+  邮箱没有垃圾邮件文件夹时返回 400 `This mailbox has no "Junk" folder`（已本地化）。
+- 同步：服务端 `SYNC_ENABLED=false` 时 409。同步是异步的，结果以 `messages.new`、`account.status` 事件到达。
+- `semantic` 每次调用两次模型：只在用户明确点「AI 搜索」时调用；没启用 AI 返回 400 `AI search failed: AI is not enabled`。
+  `SemanticItem`：`{id, threadId, accountId, accountEmail, folder, subject, fromName, fromAddress, date, snippet, seen, flagged, hasAttachments, category, priority, summary, reason}`。
+- 失败的邮件服务器操作返回 502（文本是服务端本地化的），如 `Mail server operation failed: …`；列表据此回滚乐观更新。
+
 ## 其余接口（由各功能负责人补充完整的请求/响应说明）
 
 | 区域 | 接口 |
