@@ -6,6 +6,17 @@
 - 不记录请求/响应正文；debug 日志只记录方法、路径、状态码。
 - 代码、文档、测试中不得出现真实凭证或实例地址。本地只读验证用的凭证放仓库根目录 `.env`（已忽略，权限 600）。
 
+## 访问网关凭证（Cloudflare Access 等，见 ADR XXXX）
+- **只发给服务器源**：服务令牌（`CF-Access-Client-Id/Secret`）只加到协议、主机、端口与服务器完全一致的请求上，令牌记着自己属于哪个源；
+  网关的回答（跨主机重定向）在**第一跳就停下**，不跟随，所以令牌和 Cookie 不会到达登录主机。调用方自己设置的同名请求头会被删除。
+- **Cookie 按主机限定**：`SessionCookieJar` 只为服务器主机保存和发送 Cookie；浏览器登录取回的网关 Cookie 重建为 host-only、路径 `/`、https 时 `Secure`，不导入 `dm_session`。
+- **存储**：服务令牌与网关 Cookie 和会话一样存应用私有 DataStore（`allowBackup=false`）。显式退出登录清除它们；会话被服务端结束时保留（网关仍认），换服务器地址时清除。
+  日志与 `toString` 不含令牌（`ServiceToken.toString()` 只写源）；debug 日志仍只有方法、路径、状态码。
+- **网关 WebView**（`GateBrowser`）：只用于登录这一个流程；开 JavaScript 与 DOM Storage（身份提供商需要）；`allowFileAccess=false`、`allowContentAccess=false`、
+  地理位置关闭、不开新窗口；`shouldOverrideUrlLoading` 只放行 http(s)，其他 scheme 一律拦下；不使用 JS 桥。取到 Cookie 或取消/离开后立即清空 Cookie、Web Storage、缓存、历史与表单数据。
+  与邮件正文的 WebView（禁 JS、拦截所有远程资源）是两套，互不共用配置。
+- 网关的判断（`GateDetector`）只看状态码、`Location` 主机、`Content-Type`；不读响应正文。
+
 ## 邮件 HTML 渲染（feature:reader）
 - 系统 WebView：`javaScriptEnabled=false`、`allowFileAccess=false`、`allowContentAccess=false`、
   `domStorageEnabled=false`、`setGeolocationEnabled(false)`、禁止表单自动填充与保存密码。
@@ -25,4 +36,4 @@
 
 ## 网络
 - 见 ADR 0008：允许 http（界面提示）、信任用户证书。
-- 不跟随跨主机重定向到非 http(s) scheme。
+- 不跟随跨主机重定向到非 http(s) scheme；服务器主机的跨主机重定向按「访问网关」处理（上节）：不跟随，作为 `Gated` 失败。

@@ -15,6 +15,23 @@
 | 兼容性 | 客户端忽略未知字段，未知枚举值回退默认值（`DamailJson`） |
 | 地址改写 | Retrofit baseUrl 是占位的 `http://damail.invalid/`，拦截器改写到当前实例（含子路径前缀） |
 
+## 访问网关（Cloudflare Access、SSO 代理）
+
+服务器前面可能还有一层网关，它的回答不是 DaMail 的回答。App 的约定（实现与理由见 [ADR](../adr/XXXX-access-gate-and-onboarding.md)）：
+
+| 网关的回答 | 判断 |
+|---|---|
+| 重定向到**另一个主机**（Cloudflare：`<team>.cloudflareaccess.com/cdn-cgi/access/login/…`） | 网关；**不跟随**，抛 `DamailException.Gated` |
+| 401/403 且 `Content-Type` 不是 JSON（DaMail 的错误永远是 `{"error"}`） | 网关 |
+| `/api/` 下 2xx 的 `text/html`（附件、`/raw`、`/api/auth/status` 除外） | 网关（登录页冒充 API） |
+| 同主机的重定向（http→https、斜杠） | 普通重定向，照常跟随 |
+
+- 服务令牌：每个请求带 `CF-Access-Client-Id` 与 `CF-Access-Client-Secret`，**只发给与服务器协议、主机、端口完全一致的请求**；网关仍然拒绝则是「令牌被拒绝」。
+- 网关 Cookie（`CF_Authorization`、`CF_Binding`、`CF_AppSession` 等）与 `dm_session` 存在同一个 Cookie 罐里，只对服务器主机保存和发送（host-only）。
+- `DamailException.Gated` 是 `Unauthorized` 的子类：只关心「没授权」的调用方（后台检查、SSE 重连）自动安静；会话不会因它退出登录。需要区分时先判断 `Gated`。
+- SSE（`LiveEventSource`）、助手流（`AssistantStream`）、Coil、阅读页内嵌图与附件都走同一个客户端，遇到网关同样失败为 `Gated`（流式的在 `onFailure` 里映射）。
+- 恢复访问后 `AccessGate.epoch` 递增；`LiveEvents` 重连并补发一组未限定账号的 `MessagesUpdated`/`DraftsUpdated`/`FollowUpsUpdated`（账号 id 为 0）。
+
 ## 认证 `/api/auth`
 
 | 方法 | 路径 | 说明 |

@@ -22,6 +22,23 @@ docker compose -f tools/testenv/docker-compose.yml down -v   # 清空
 
 GreenMail 与 DaMail 共享网络命名空间：DaMail 只允许对回环地址使用明文 IMAP/SMTP。
 
+## 访问网关测试桩（Cloudflare Access）
+`tools/testenv/access_stub.py`（只用 Python 标准库，数据全是合成的）在测试实例前面模拟 Cloudflare Access，用来试向导的网关步骤与会话中过期：
+```bash
+python3 tools/testenv/access_stub.py                 # 应用源 :18788（网关 + 反向代理），登录源 http://localhost:18789
+adb -s emulator-5554 reverse tcp:18788 tcp:18788 && adb -s emulator-5554 reverse tcp:18789 tcp:18789   # 模拟器重启后要重新执行
+# App 里服务器填 http://127.0.0.1:18788
+curl http://localhost:18789/__stub/expire            # 让已发的 Cookie 全部失效（会话中过期）
+curl http://localhost:18789/__stub/revoke-token      # 服务令牌失效；restore-token 恢复；state 看计数
+```
+| 项 | 值 |
+|---|---|
+| 登录页 | 邮箱 → 一次性 PIN（预填 `424242`），按钮靠 JS 启用（没开 JS 点不了） |
+| 服务令牌 | Client ID `stub-client-id.access`，Secret `stub-client-secret-0123456789abcdef`（`--token-id/--token-secret` 可改） |
+| 选项 | `--strict` 无效请求回 403 HTML（strict 模式）；`--binding` 同时要求 `CF_Binding`；`--lifetime 60` 让 Cookie 60 秒后自然过期 |
+
+两个源用不同的主机名（`127.0.0.1` 与 `localhost`），Cookie 不会串。SSE 原样透传（分块转发，不缓冲）。用完 Ctrl-C，不要常驻。
+
 ## 模拟器
 ```bash
 avdmanager create avd -n damail37 -k "system-images;android-37.0;google_apis;x86_64" -d pixel_7

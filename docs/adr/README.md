@@ -19,6 +19,7 @@
 | [0015](0015-overview-analytics-people.md) | 概览、统计、联系人与订阅的实现取舍 | Accepted |
 | [0016](0016-compose-draft-sync.md) | 写信：草稿保存、发送与撤销 | Accepted |
 | [0017](0017-reader-rendering.md) | 阅读页：邮件正文渲染边界与附件分享 | Accepted |
+| [XXXX](XXXX-access-gate-and-onboarding.md) | 访问网关（Cloudflare Access 等）与首次引导向导 | Accepted |
 
 ## 模板
 
