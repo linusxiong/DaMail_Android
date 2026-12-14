@@ -40,10 +40,10 @@ data class ServiceToken(val origin: String, val clientId: String, val clientSecr
 /** Persists the [ServiceToken]. Implemented in core:data next to the session. */
 interface ServiceTokenPersistence {
     /** Called once, off the main thread, before the first request. */
-    fun load(): ServiceToken?
+    fun loadToken(): ServiceToken?
 
     /** Called whenever the token changes (null clears it). Must not block. */
-    fun save(token: ServiceToken?)
+    fun saveToken(token: ServiceToken?)
 }
 
 /** `scheme://host:port`: the unit the gate credentials are scoped to. */
@@ -75,7 +75,7 @@ class AccessGate(private val persistence: ServiceTokenPersistence? = null, priva
         if (!loaded) {
             synchronized(lock) {
                 if (!loaded) {
-                    token = persistence?.load()
+                    token = persistence?.loadToken()
                     loaded = true
                 }
             }
@@ -88,7 +88,7 @@ class AccessGate(private val persistence: ServiceTokenPersistence? = null, priva
             token = value
             loaded = true
         }
-        persistence?.save(value)
+        persistence?.saveToken(value)
     }
 
     /** Called by the network layer for every request a gate stopped. */

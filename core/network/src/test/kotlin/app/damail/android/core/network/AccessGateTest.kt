@@ -40,12 +40,12 @@ class AccessGateTest {
         val gate =
             AccessGate(
                 object : ServiceTokenPersistence {
-                    override fun load(): ServiceToken? {
+                    override fun loadToken(): ServiceToken? {
                         loads++
                         return token
                     }
 
-                    override fun save(token: ServiceToken?) {
+                    override fun saveToken(token: ServiceToken?) {
                         saved += token
                     }
                 },

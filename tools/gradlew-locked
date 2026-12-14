@@ -5,4 +5,6 @@ set -euo pipefail
 root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 lock="${DAMAIL_GRADLE_LOCK:-${TMPDIR:-/tmp}/damail-gradle.lock}"
 cd "$root"
-exec flock -w 3600 "$lock" ./gradlew "$@"
+# Low priority and capped workers: the shared emulator must keep getting CPU, or its hang
+# watchdog kills it (docs/mistakes.md).
+exec flock -w 3600 "$lock" nice -n 10 ./gradlew --max-workers=8 "$@"
