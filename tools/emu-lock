@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# One shared emulator, many parallel agents: hold this lock while you drive the screen.
+#   tools/emu-lock acquire <name>   waits until free (a lock older than 20 min is treated as stale)
+#   tools/emu-lock release <name>
+#   tools/emu-lock status
+# Each worktree installs its own package (-Pdamail.idSuffix=.<name>), so app data never collides;
+# only the screen is shared. Release as soon as the screenshots are taken.
+set -euo pipefail
+dir="${DAMAIL_EMU_LOCK:-${TMPDIR:-/tmp}/damail-emu.lock}"
+stale=$((20 * 60))
+cmd="${1:-status}"
+name="${2:-unknown}"
+case "$cmd" in
+acquire)
+  while ! mkdir "$dir" 2>/dev/null; do
+    if [ -f "$dir/owner" ]; then
+      age=$(($(date +%s) - $(stat -c %Y "$dir/owner")))
+      if [ "$age" -gt "$stale" ]; then
+        echo "breaking stale lock held by $(cat "$dir/owner")" >&2
+        rm -rf "$dir"
+        continue
+      fi
+    fi
+    sleep 5
+  done
+  echo "$name" >"$dir/owner"
+  echo "emulator locked by $name"
+  ;;
+release)
+  if [ -f "$dir/owner" ] && [ "$(cat "$dir/owner")" != "$name" ]; then
+    echo "lock is held by $(cat "$dir/owner"), not $name" >&2
+    exit 1
+  fi
+  rm -rf "$dir"
+  echo "emulator released"
+  ;;
+status)
+  if [ -f "$dir/owner" ]; then echo "held by $(cat "$dir/owner")"; else echo "free"; fi
+  ;;
+*)
+  echo "usage: tools/emu-lock acquire|release|status <name>" >&2
+  exit 2
+  ;;
+esac

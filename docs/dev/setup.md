@@ -35,5 +35,14 @@ adb exec-out screencap -p > screen.png
 多个 worktree 同时开发时用 `tools/gradlew-locked <tasks>`：通过 `flock` 让构建串行执行，并复用同一个 Gradle 守护进程。
 内存紧张的机器上不要同时起多个守护进程。
 
+多个 worktree 共用一台模拟器时：
+- 每个 worktree 装自己的包：`tools/gradlew-locked :app:assembleDebug -Pdamail.idSuffix=.<名字>`，
+  包名变成 `app.damail.android.debug.<名字>`，各自的登录状态和缓存互不影响。
+- 操作屏幕前 `tools/emu-lock acquire <名字>`，截完图立刻 `tools/emu-lock release <名字>`。超过 20 分钟的锁视为失效。
+
+## 真机
+- 无线调试走 Tailscale：`adb pair <手机 Tailscale IP>:<配对端口> <配对码>`，再 `adb connect <IP>:<连接端口>`。
+- 真机上登录的是真实账号：只做只读操作（切页面、滚动、截图），不打开未读邮件、不发信、不改服务器设置。
+
 ## 图标
 `tools/icons/fetch.sh <material-symbol-name>...`，然后在 `DamailIcons` 加 getter。

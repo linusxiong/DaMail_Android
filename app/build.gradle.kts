@@ -40,7 +40,8 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".debug"
+            // -Pdamail.idSuffix=.x installs a parallel worktree's build next to the others (tools/emu-lock).
+            applicationIdSuffix = ".debug" + providers.gradleProperty("damail.idSuffix").getOrElse("")
             versionNameSuffix = "-debug"
         }
         release {
