@@ -57,7 +57,11 @@ internal fun ComposeScreen(route: Route.Compose) {
     // created instead of creating another one.
     var knownId by rememberSaveable { mutableStateOf(route.draftId) }
     val vm = graphViewModel { graph ->
-        ComposeViewModel(graph.draftRepository(), ComposeArgs(knownId, route.mode, route.sourceMessageId, route.to), graph.appScope)
+        ComposeViewModel(
+            graph.draftRepository(),
+            ComposeArgs(knownId, route.mode, route.sourceMessageId, route.to, route.cc, route.bcc, route.subject, route.body),
+            graph.appScope,
+        )
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val draftId by vm.draftId.collectAsStateWithLifecycle()

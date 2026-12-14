@@ -94,8 +94,9 @@ internal fun ComposeForm(
     var showLink by rememberSaveable { mutableStateOf(false) }
     var showSwitchToRich by rememberSaveable { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+    // The page padding goes inside the scroller (its top: the form scrolls behind the top bar), not around it.
+    Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()).consumeWindowInsets(padding).imePadding()) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = padding.calculateTopPadding())) {
             Notices(ready, vm)
             if (!editable && ready.send !is SendPhase.Queued) StatusCard(ready, onCancel = vm::cancelQueued, onOpenThread = onOpenThread)
             HeaderCard(ready, vm, subject)

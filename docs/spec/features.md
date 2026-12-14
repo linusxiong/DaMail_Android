@@ -47,7 +47,7 @@
 | 富文本编辑（ADR 0010）与 HTML 源码模式；签名、引用开关（签名内容在网页中编辑） | `GET /api/admin/accounts`（只读签名） | ✅ |
 | 附件上传（系统选择器、流式上传、进度）/删除 | `POST/DELETE /api/v1/drafts/:id/attachments` | ✅ |
 | 发送（写信页内倒计时撤销条；离开页面后到发件箱撤销）、定时发送（预设 + 滚轮选择）、跟进天数 | `POST /api/v1/drafts/:id/send`、`/cancel` | ✅ |
-| mailto: 打开写信（只带收件人，不解析 subject/body/cc 参数） | `Route.Compose(to)` | 🟨 |
+| mailto: 打开写信（RFC 6068：收件人、`cc`、`bcc`、`subject`、`body`；Intent 附加项作补充） | `Route.Compose`、`POST /api/v1/drafts` | ✅ 见 [XXXX](../adr/XXXX-polish-mailto.md)；浏览器的 `ACTION_VIEW` 需要清单再加一个过滤器 |
 
 ## 发件箱（feature:outbox）
 

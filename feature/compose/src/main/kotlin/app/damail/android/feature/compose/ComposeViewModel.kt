@@ -126,6 +126,11 @@ internal class ComposeViewModel(
                 sourceMessageId = args.sourceMessageId.takeIf { args.mode != ComposeMode.New },
                 accountId = if (args.mode == ComposeMode.New) defaultAccount(accounts)?.id else null,
                 to = initialRecipients(args.to),
+                cc = initialRecipients(args.cc),
+                bcc = initialRecipients(args.bcc),
+                // Only a new mail takes link text; a reply or forward starts from the server's quote and subject.
+                subject = args.subject?.takeIf { args.mode == ComposeMode.New },
+                body = args.body?.takeIf { args.mode == ComposeMode.New },
             )
             repo.create(request).also {
                 created = true
@@ -496,8 +501,9 @@ internal class ComposeViewModel(
     }
 
     /** The `to` of a `mailto:` link is untrusted text; one bad address would make the server refuse the new draft. */
-    private fun initialRecipients(text: String?): String? =
-        text?.let { Recipients.parse(it).addresses.joinToString(", ", transform = Recipients::display) }?.takeIf { it.isNotEmpty() }
+    private fun initialRecipients(text: String?): String? = text
+        ?.let { Recipients.parse(it).addresses.take(MAX_LINK_RECIPIENTS).joinToString(", ", transform = Recipients::display) }
+        ?.takeIf { it.isNotEmpty() }
 
     private fun defaultAccount(accounts: List<AccountSummary>): AccountSummary? =
         accounts.firstOrNull { it.enabled && it.status != AccountStatus.Disabled } ?: accounts.firstOrNull()
@@ -505,6 +511,7 @@ internal class ComposeViewModel(
     companion object {
         const val AUTOSAVE_DEBOUNCE_MS = 1_000L
         const val DEFAULT_SEND_DELAY_SEC = 10
+        private const val MAX_LINK_RECIPIENTS = 50
         private const val PROGRESS_INTERVAL_NS = 100_000_000L
     }
 }
