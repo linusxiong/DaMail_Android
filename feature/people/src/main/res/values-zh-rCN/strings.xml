@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_pull_down">下拉刷新</string>
+    <string name="people_pull_release">松开刷新</string>
+    <string name="people_pull_refreshing">正在刷新…</string>
+    <string name="people_pull_done">刷新完成</string>
+    <string name="people_contacts_title">通讯录</string>
+    <string name="people_contacts_search">搜索名字或地址</string>
+    <string name="people_sort_count">按往来</string>
+    <string name="people_sort_recent">按最近</string>
+    <string name="people_not_analyzed">不分析</string>
+    <string name="people_contacts_no_match">没有找到匹配的联系人</string>
+    <string name="people_contacts_no_ignored">没有忽略的联系人</string>
+    <string name="people_contacts_empty">还没有邮件往来</string>
+    <string name="people_contact_counts">收到 %1$d · 发出 %2$d</string>
+    <string name="people_write">写邮件</string>
+    <string name="people_their_mail">来信</string>
+    <string name="people_alias">备注名</string>
+    <string name="people_alias_clear">去掉备注</string>
+    <string name="people_ignored_added">已忽略 %1$s</string>
+    <string name="people_ignored_added_removed">已忽略 %1$s，删除了已有的 %2$d 条 AI 分析</string>
+    <string name="people_ignored_removed">%1$s 的新邮件会恢复分析</string>
+    <string name="people_subscriptions_title">订阅管理</string>
+    <string name="people_filter_all">全部 %1$d</string>
+    <string name="people_filter_rarely">很少打开 %1$d</string>
+    <string name="people_filter_unsubscribed">已退订 %1$d</string>
+    <string name="people_subs_empty_all">近 90 天没有收到带退订信息的邮件</string>
+    <string name="people_subs_empty">没有符合条件的订阅</string>
+    <string name="people_method_one_click">一键退订</string>
+    <string name="people_method_mailto">退订邮件</string>
+    <string name="people_method_link">退订网页</string>
+    <string name="people_method_body_link">正文链接</string>
+    <string name="people_sub_detail">%1$s · 近 90 天 %2$d 封 · 打开率 %3$d%% · 最近 %4$s</string>
+    <string name="people_status_done">已退订</string>
+    <string name="people_status_requested">已请求退订</string>
+    <string name="people_status_opened">已打开退订网页</string>
+    <string name="people_unsubscribe">退订</string>
+    <string name="people_confirm_title">退订 %1$s？</string>
+    <string name="people_will_open">将打开 %1$s</string>
+    <string name="people_open_page">打开退订网页</string>
+    <string name="people_outbox">发件箱</string>
+</resources>

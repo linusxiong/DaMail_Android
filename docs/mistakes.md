@@ -27,14 +27,16 @@
 
 ## 工具与环境
 
+- **不要把真实实例的响应存成文件，哪怕放在临时目录。** 为了批量检查模型能否解码，我写了脚本把真实实例的 GET 响应落盘，被权限系统拦下。
+  规则：真实实例只打印字段名和类型（`shape` 脚本）；要做解码验证就用本地测试实例（合成数据）的响应。
 - **用脚本做字符串替换时，原文匹配不上会静默跳过。** 修 401 时用 Python `str.replace`，但 Spotless 已经重排过
   那段代码，替换没生效，错题本却记成了「已修复」，直到另一个代理发现。规则：修改代码用 Edit 工具（匹配失败会报错）；
   脚本替换必须先 `assert old in s`；修复后用测试或 grep 验证，再写进错题本。
 - **共享网络命名空间的容器（`network_mode: service:app`）在 app 重启后会断网。** 测试实例 app 容器崩溃重启后，
   GreenMail 连不上。规则：app 设 `restart: unless-stopped`；app 重启后执行 `docker restart damail-testenv-greenmail-1`
-  并重新灌数据（`tools/testenv/up.sh` 已处理）。
+  并重新灌数据（`tools/testenv/up.sh` 已处理）。并行代理不要自己重启共享实例，告诉负责人。
 - **worktree 可能从 `main` 而不是 `dev` 切出**：开工时只有 LICENSE 和 README，缺 docs 与全部代码。规则：开工第一步
-  `git log --oneline` 加 `ls` 确认基线含 `dev` 的提交；不对且自己分支还没有提交时 `git merge --ff-only dev`。（三个代理都遇到）
+  `git log --oneline` 加 `ls` 确认基线含 `dev` 的提交；不对且自己分支还没有提交时 `git merge --ff-only dev`。（四个代理都遇到）
 - **`adb shell input text` 在密码框里会丢字符。** 规则：自动化输入后先截图核对字符数，或分段输入。
 - **Bash 工具实际是 zsh：`$var` 不会按空格拆分。** `cmd $names` 被当成一个超长参数。规则：多词展开用
   `bash -c` 包起来，或用数组。
@@ -48,6 +50,8 @@
 
 ## 网络与接口
 
+- **接口文档里的路径要对着服务端路由核对。** `api.md` 写过 `PUT /api/v1/contacts/:address/alias` 和 `DELETE /api/v1/reports/:id`，
+  服务端只在 `/api/admin` 下有它们（只认会话 Cookie）。规则：新接口一律先在 `server/src/app.ts` 找挂载前缀，再在 `api/*.ts` 看路由和 zod 模式，最后用本地实例发一次请求。
 - **401 也带服务端的本地化 `error` 文本，不能丢。** `apiCall` 最初把 401 直接映射成不带消息的
   `Unauthorized`，登录时「用户名或密码错误」变成了通用的「登录失败」。规则：所有错误状态都先解析 `error` 字段再分类。
 - **模拟器里的 App 访问 `10.0.2.2` 会超时**（新版模拟器 App 走 wlan 10.0.2.16，shell 能通 App 不通）。

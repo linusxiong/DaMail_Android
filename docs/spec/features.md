@@ -62,16 +62,16 @@
 
 | 功能 | 接口 | 状态 |
 |---|---|---|
-| 概览：今日收件、重要未读、需回复、到期跟进、风险邮件、最新报告摘要、快捷入口 | `GET /api/v1/stats`、`/threads`、`/reports` | ⬜ |
-| 统计：时间范围、收发趋势、星期×小时热力图、分类、发件人、域名、邮箱、积压 | `GET /api/v1/analytics` | ⬜ |
-| 日报/周报：列表、详情（重要、需回复、账单、统计、AI 摘要）、手动生成、删除 | `/api/v1/reports`、`POST /api/admin/reports/generate` | ⬜ |
+| 概览：今日收件、重要未读、需回复、到期跟进、风险邮件、最新报告摘要、快捷入口 | `GET /api/v1/stats`、`/threads`、`/reports` | ✅ 计数卡片点开对应列表；缓存优先，收到实时事件后自动刷新 |
+| 统计：时间范围、收发趋势、星期×小时热力图、分类、发件人、域名、邮箱、积压 | `GET /api/v1/analytics` | ✅ 趋势用 Vico 折线图，热力图用 Canvas 自绘 |
+| 日报/周报：列表、详情（重要、需回复、账单、统计、AI 摘要）、手动生成、删除 | `/api/v1/reports`、`POST /api/admin/reports/generate` | 🟨 生成只提供「上一期/当前期」，指定任意日期、重新生成和定时设置留在网页 |
 
 ## 联系人与订阅（feature:people）
 
 | 功能 | 接口 | 状态 |
 |---|---|---|
-| 联系人：搜索、收发计数、最近往来、备注名、忽略发件人 | `/api/admin/contacts`、`/api/admin/ignored-senders` | ⬜ |
-| 订阅：按打开率排序，全部/已忽略/已退订，一键退订 | `GET /api/v1/subscriptions`、`POST /api/v1/messages/:id/unsubscribe` | ⬜ |
+| 联系人：搜索、收发计数、最近往来、备注名、忽略发件人 | `/api/admin/contacts`、`/api/admin/ignored-senders` | ✅ 点开后可写信、看来信、改备注、开关「不分析」；按域名新增忽略留在网页 |
+| 订阅：按打开率排序，全部/已忽略/已退订，一键退订 | `GET /api/v1/subscriptions`、`POST /api/v1/messages/:id/unsubscribe` | 🟨 筛选、计数、分页、退订（一键/邮件/网页）已做；列表固定近 90 天、按数量排序，没有打开率排序切换 |
 
 ## AI 助手（feature:assistant）
 
