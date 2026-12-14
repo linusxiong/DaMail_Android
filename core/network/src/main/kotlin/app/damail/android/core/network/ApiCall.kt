@@ -29,9 +29,10 @@ suspend fun <T> apiCall(block: suspend () -> T): T = try {
 } catch (e: CancellationException) {
     throw e
 } catch (e: HttpException) {
-    if (e.code() == 401) throw DamailException.Unauthorized()
     val raw = runCatching { e.response()?.errorBody()?.string() }.getOrNull()
     val text = raw?.let { runCatching { DamailJson.decodeFromString(ErrorBody.serializer(), it).error }.getOrNull() }
+    // 401 also carries localized text (e.g. wrong password on sign-in); "unauthorized" is the bare default.
+    if (e.code() == 401) throw DamailException.Unauthorized(text?.takeIf { it != "unauthorized" })
     throw DamailException.Http(e.code(), text)
 } catch (e: IOException) {
     throw DamailException.Network(e)
