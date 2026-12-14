@@ -41,7 +41,7 @@
 | 翻译 / 显示原文 | `POST /api/v1/messages/:id/translate` | ✅ 503 按 `Retry-After` 暂停 |
 | 安全提示（可疑/危险、信号、SPF/DKIM/DMARC），风险链接打开前确认 | message `security` | ✅ |
 | 退订（一键 / 邮件 / 链接） | `POST /api/v1/messages/:id/unsubscribe` | ✅ |
-| 跟进提醒：设置/取消 | `PUT/DELETE /api/v1/messages/:id/follow-up` | 🟨 预设 1/3/7/14 天；没有自选日期时间 |
+| 跟进提醒：设置/取消 | `PUT/DELETE /api/v1/messages/:id/follow-up` | ✅ 预设 1/3/7/14 天，或「选择日期和时间…」（滚轮选择，5 分钟后到 364 天内） |
 | 标签：查看与编辑 | `PUT /api/v1/messages/:id/labels`、`POST /api/v1/threads/labels` | ✅ 按邮件加减；不用会话级接口 |
 | 需回复：忽略/恢复 | `dismiss_needs_reply` / `restore_needs_reply` | ✅ |
 | 回复/全部回复/转发 → 写信 | `Route.Compose` | ✅ |

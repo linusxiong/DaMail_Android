@@ -30,6 +30,19 @@ class HtmlPreparerTest {
     }
 
     @Test
+    fun `the viewport does not pin the zoom, so wide mail is fitted to the screen`() {
+        val doc = HtmlPreparer.prepare(
+            "<table width=720><tr><td>wide</td></tr></table>",
+            7,
+            emptyList(),
+            allowRemoteImages = false,
+        ).document
+        assertTrue("""<meta name="viewport" content="width=device-width">""" in doc)
+        // initial-scale=1 made Chromium report document heights that kept growing for mail with a wide table (ADR XXXX).
+        assertFalse("initial-scale" in doc)
+    }
+
+    @Test
     fun `allowing remote images only widens img-src`() {
         val csp = HtmlPreparer.contentSecurityPolicy(allowRemoteImages = true)
         assertTrue("img-src data: cid: https://damail.invalid https: http:;" in csp)

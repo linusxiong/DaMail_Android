@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -98,13 +99,10 @@ private fun HtmlBody(
     }
 }
 
+/** "Images blocked" with an eye to show them: the label says what happened, the icon is the action. */
 @Composable
 private fun RemoteImagesBar(onShow: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(
             DamailIcons.Image,
             contentDescription = null,
@@ -117,6 +115,13 @@ private fun RemoteImagesBar(onShow: () -> Unit) {
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.weight(1f),
         )
-        CompactButton(stringResource(R.string.reader_show_images), onShow)
+        ActionIcon(
+            DamailIcons.Visibility,
+            stringResource(R.string.reader_show_images),
+            onShow,
+            tint = MiuixTheme.colorScheme.primary,
+            size = 36.dp,
+            modifier = Modifier.offset(x = 8.dp),
+        )
     }
 }
