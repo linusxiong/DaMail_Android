@@ -3,8 +3,8 @@ package app.damail.android.core.data.drafts
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody
-import okio.BufferedSink
 import okio.Buffer
+import okio.BufferedSink
 import okio.Source
 
 /**
@@ -23,10 +23,7 @@ interface UploadSource {
 }
 
 /** Streams an [UploadSource] and reports bytes written so far as OkHttp sends them. */
-internal class StreamingBody(
-    private val source: UploadSource,
-    private val onProgress: (sent: Long, total: Long) -> Unit,
-) : RequestBody() {
+internal class StreamingBody(private val source: UploadSource, private val onProgress: (sent: Long, total: Long) -> Unit) : RequestBody() {
     override fun contentType() = source.mimeType.toMediaTypeOrNull() ?: DEFAULT_TYPE
 
     override fun contentLength(): Long = source.size

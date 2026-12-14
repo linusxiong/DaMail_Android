@@ -215,11 +215,7 @@ data class DraftCreateRequest(
 
 /** POST /api/v1/drafts/:id/send. [sendAt] is ISO-8601 UTC; [revision] must match what the user reviewed. */
 @Serializable
-data class SendRequest(
-    val delaySec: Int? = null,
-    val sendAt: String? = null,
-    val revision: Int? = null,
-)
+data class SendRequest(val delaySec: Int? = null, val sendAt: String? = null, val revision: Int? = null)
 
 /** POST /api/v1/drafts/:id/reject */
 @Serializable

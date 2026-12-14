@@ -25,11 +25,23 @@ internal object OutboxGroups {
 
     fun rowState(draft: DraftSummary, nowMillis: Long): RowState = when (draft.status) {
         DraftStatus.Pending -> RowState.Pending
-        DraftStatus.Queued -> if (sendAtMillis(draft)?.let { it - nowMillis > SCHEDULED_AFTER_MS } == true) RowState.Scheduled else RowState.Queued
+
+        DraftStatus.Queued -> if (sendAtMillis(draft)?.let { it - nowMillis > SCHEDULED_AFTER_MS } ==
+            true
+        ) {
+            RowState.Scheduled
+        } else {
+            RowState.Queued
+        }
+
         DraftStatus.Sending -> RowState.Sending
+
         DraftStatus.Failed -> RowState.Failed
+
         DraftStatus.Rejected -> RowState.Rejected
+
         DraftStatus.Sent -> RowState.Sent
+
         DraftStatus.Draft, DraftStatus.Unknown -> RowState.Draft
     }
 

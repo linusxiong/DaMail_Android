@@ -146,7 +146,8 @@ class OutboxViewModelTest {
 
         override suspend fun stats() = MailStats()
 
-        override suspend fun threads(view: String?, accountId: Long?, folderId: Long?, query: String?, cursor: String?, limit: Int?) = ThreadPage()
+        override suspend fun threads(view: String?, accountId: Long?, folderId: Long?, query: String?, cursor: String?, limit: Int?) =
+            ThreadPage()
 
         override suspend fun thread(threadId: String): MailThread = error("unused")
     }
@@ -155,7 +156,9 @@ class OutboxViewModelTest {
         DraftSummary(id = id, accountId = 1, accountEmail = "alice@local.test", status = status, updatedAt = updatedAt)
 
     private fun viewModel(server: Server, dao: MemoryDao = MemoryDao(), events: Flow<LiveEvent> = kotlinx.coroutines.flow.emptyFlow()) =
-        OutboxViewModel(DraftRepository(server, NoMail(), JsonCache(dao, DamailJson), conflictRetryDelayMs = 0), events, now = { 0L }, computeDispatcher = dispatcher)
+        OutboxViewModel(DraftRepository(server, NoMail(), JsonCache(dao, DamailJson), conflictRetryDelayMs = 0), events, now = {
+            0L
+        }, computeDispatcher = dispatcher)
 
     @Test
     fun `the first answer is grouped into sections`() = runTest(dispatcher) {
@@ -175,7 +178,10 @@ class OutboxViewModelTest {
         viewModel(first, dao)
         advanceUntilIdle()
 
-        val offline = Server().apply { failList = HttpException(Response.error<Any>(500, "{}".toResponseBody("application/json".toMediaType()))) }
+        val offline = Server().apply {
+            failList =
+                HttpException(Response.error<Any>(500, "{}".toResponseBody("application/json".toMediaType())))
+        }
         val vm = viewModel(offline, dao)
         advanceUntilIdle()
         assertEquals(listOf(1L), vm.state.value.sections.single().rows.map { it.id })
@@ -184,7 +190,10 @@ class OutboxViewModelTest {
 
     @Test
     fun `a failing first load without cache reports the error`() = runTest(dispatcher) {
-        val server = Server().apply { failList = HttpException(Response.error<Any>(500, "{}".toResponseBody("application/json".toMediaType()))) }
+        val server = Server().apply {
+            failList =
+                HttpException(Response.error<Any>(500, "{}".toResponseBody("application/json".toMediaType())))
+        }
         val vm = viewModel(server)
         advanceUntilIdle()
         assertTrue(vm.state.value.loaded)
@@ -226,7 +235,8 @@ class OutboxViewModelTest {
         val server = Server().apply { rows = mutableListOf(summary(1, DraftStatus.Pending)) }
         val vm = viewModel(server)
         advanceUntilIdle()
-        server.failAction = HttpException(Response.error<Any>(409, """{"error":"changed"}""".toResponseBody("application/json".toMediaType())))
+        server.failAction =
+            HttpException(Response.error<Any>(409, """{"error":"changed"}""".toResponseBody("application/json".toMediaType())))
         vm.reject(1, null)
         advanceUntilIdle()
         assertTrue(vm.state.value.actionError != null)

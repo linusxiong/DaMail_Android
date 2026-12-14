@@ -5,12 +5,15 @@ package app.damail.android.feature.compose
  * `textToHtml`, `htmlToText` and `prettyHtml` (web/src/components/RichEditor.tsx, web/src/lib/htmlText.ts).
  */
 internal object HtmlText {
-    private val SCRIPTS = Regex("<(script|style|head|title)\\b[^>]*>.*?</\\1\\s*>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-    private val LINKS = Regex("<a\\s[^>]*?href\\s*=\\s*([\"'])(.*?)\\1[^>]*>(.*?)</a\\s*>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val SCRIPTS =
+        Regex("<(script|style|head|title)\\b[^>]*>.*?</\\1\\s*>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val LINKS =
+        Regex("<a\\s[^>]*?href\\s*=\\s*([\"'])(.*?)\\1[^>]*>(.*?)</a\\s*>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
     private val BREAK = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
     private val LIST_ITEM = Regex("<li\\b[^>]*>", RegexOption.IGNORE_CASE)
     private val CELL_END = Regex("</t[dh]\\s*>", RegexOption.IGNORE_CASE)
-    private val BLOCK = Regex("</?(p|div|h[1-6]|tr|table|blockquote|section|article|header|footer|ul|ol|pre)\\b[^>]*>", RegexOption.IGNORE_CASE)
+    private val BLOCK =
+        Regex("</?(p|div|h[1-6]|tr|table|blockquote|section|article|header|footer|ul|ol|pre)\\b[^>]*>", RegexOption.IGNORE_CASE)
     private val TAG = Regex("<[^>]*>")
     private val ENTITY = Regex("&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);")
     private val LAYOUT_ONLY = Regex("<\\s*(table|img|style|svg|iframe|video|form|html|head|body|!doctype)\\b", RegexOption.IGNORE_CASE)

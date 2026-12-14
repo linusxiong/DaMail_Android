@@ -23,9 +23,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.damail.android.core.data.drafts.draftRepository
 import app.damail.android.core.model.ComposeMode
 import app.damail.android.core.model.DraftStatus
-import app.damail.android.core.data.drafts.draftRepository
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.PageScaffold
@@ -35,7 +35,6 @@ import app.damail.android.core.ui.navigation.rememberPop
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.Dates
 import app.damail.android.core.ui.util.userMessage
-import app.damail.android.core.ui.R as CoreR
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,6 +47,7 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import java.time.Instant
 import java.time.ZoneId
+import app.damail.android.core.ui.R as CoreR
 
 /** The composer page: loads or creates the draft, then shows the form for the draft's current state. */
 @Composable
@@ -86,11 +86,19 @@ internal fun ComposeScreen(route: Route.Compose) {
         subtitle = ready?.takeIf { it.editable }?.let { saveLabel(it.save) }.orEmpty(),
         onBack = pop,
         largeTitle = false,
-        actions = { if (ready != null && ready.editable) EditActions(ready, vm, onAttach = { picker.launch(arrayOf("*/*")) }, onSchedule = { showSchedule = true }) },
+        actions = {
+            if (ready != null &&
+                ready.editable
+            ) {
+                EditActions(ready, vm, onAttach = { picker.launch(arrayOf("*/*")) }, onSchedule = { showSchedule = true })
+            }
+        },
     ) { padding ->
         when (val s = state) {
             ComposeUiState.Loading, ComposeUiState.Done -> LoadingState(Modifier.padding(padding))
+
             is ComposeUiState.Failed -> ErrorState(s.error.userMessage(), onRetry = vm::load, modifier = Modifier.padding(padding))
+
             is ComposeUiState.Ready -> key(s.generation) {
                 ComposeForm(
                     ready = s,
@@ -101,25 +109,34 @@ internal fun ComposeScreen(route: Route.Compose) {
                 )
             }
         }
-    }
-
-    if (ready != null) {
-        ScheduleSheet(
-            show = showSchedule && ready.editable,
-            onDismiss = { showSchedule = false },
-            onPick = { at ->
-                showSchedule = false
-                vm.send(at)
-            },
-        )
-        DeleteDialog(show = showDelete, sent = ready.status == DraftStatus.Sent, onDismiss = { showDelete = false }, onConfirm = {
-            showDelete = false
-            vm.delete()
-        })
-        RejectDialog(show = showReject, onDismiss = { showReject = false }, onConfirm = { note ->
-            showReject = false
-            vm.reject(note)
-        })
+        // Overlays live inside the scaffold: that is where miuix hosts popups, sheets and dialogs.
+        if (ready != null) {
+            ScheduleSheet(
+                show = showSchedule && ready.editable,
+                onDismiss = { showSchedule = false },
+                onPick = { at ->
+                    showSchedule = false
+                    vm.send(at)
+                },
+            )
+            DeleteDialog(
+                show = showDelete,
+                sent = ready.status == DraftStatus.Sent,
+                onDismiss = { showDelete = false },
+                onConfirm = {
+                    showDelete = false
+                    vm.delete()
+                },
+            )
+            RejectDialog(
+                show = showReject,
+                onDismiss = { showReject = false },
+                onConfirm = { note ->
+                    showReject = false
+                    vm.reject(note)
+                },
+            )
+        }
     }
 }
 

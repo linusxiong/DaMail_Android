@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.damail.android.core.data.drafts.draftRepository
 import app.damail.android.core.ui.LocalAppGraph
 import app.damail.android.core.ui.component.EmptyState
 import app.damail.android.core.ui.component.ErrorState
@@ -32,8 +33,6 @@ import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.navigation.rememberPop
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.userMessage
-import app.damail.android.core.data.drafts.draftRepository
-import app.damail.android.core.ui.R as CoreR
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -43,6 +42,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import app.damail.android.core.ui.R as CoreR
 
 private const val HEADER_TYPE = 0
 private const val ROW_TYPE = 1
@@ -68,8 +68,13 @@ internal fun OutboxScreen() {
     ) { padding ->
         when {
             !state.loaded && state.error == null -> LoadingState(Modifier.padding(padding))
-            state.sections.isEmpty() && state.error != null -> ErrorState(state.error!!.userMessage(), onRetry = { vm.refresh() }, modifier = Modifier.padding(padding))
+
+            state.sections.isEmpty() && state.error != null -> ErrorState(state.error!!.userMessage(), onRetry = {
+                vm.refresh()
+            }, modifier = Modifier.padding(padding))
+
             state.sections.isEmpty() -> EmptyState(stringResource(CoreR.string.common_empty), Modifier.padding(padding))
+
             else -> OutboxList(
                 state = state,
                 padding = padding,
@@ -81,16 +86,25 @@ internal fun OutboxScreen() {
                 onDismissError = vm::dismissError,
             )
         }
+        // Dialogs live inside the scaffold: that is where miuix hosts them.
+        DeleteDialog(
+            id = deleting,
+            sent = state.sections.any { s -> s.kind == SectionKind.Sent && s.rows.any { it.id == deleting } },
+            onDismiss = { deleting = null },
+            onConfirm = {
+                deleting?.let(vm::delete)
+                deleting = null
+            },
+        )
+        RejectDialog(
+            id = rejecting,
+            onDismiss = { rejecting = null },
+            onConfirm = { note ->
+                rejecting?.let { vm.reject(it, note) }
+                rejecting = null
+            },
+        )
     }
-
-    DeleteDialog(id = deleting, sent = state.sections.any { s -> s.kind == SectionKind.Sent && s.rows.any { it.id == deleting } }, onDismiss = { deleting = null }, onConfirm = {
-        deleting?.let(vm::delete)
-        deleting = null
-    })
-    RejectDialog(id = rejecting, onDismiss = { rejecting = null }, onConfirm = { note ->
-        rejecting?.let { vm.reject(it, note) }
-        rejecting = null
-    })
 }
 
 @Composable
@@ -106,10 +120,21 @@ private fun OutboxList(
 ) {
     // Texts are resolved once here: list items must not read composition locals.
     val labels = rememberOutboxLabels()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp)) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            top = padding.calculateTopPadding(),
+            bottom =
+            padding.calculateBottomPadding() + 16.dp,
+        ),
+    ) {
         state.actionError?.let { error ->
             item(key = ERROR_KEY, contentType = HEADER_TYPE) {
-                Text(error.userMessage(), color = MiuixTheme.colorScheme.error, modifier = Modifier.fillMaxWidth().clickable(onClick = onDismissError).padding(horizontal = 16.dp, vertical = 8.dp))
+                Text(
+                    error.userMessage(),
+                    color = MiuixTheme.colorScheme.error,
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onDismissError).padding(horizontal = 16.dp, vertical = 8.dp),
+                )
             }
         }
         state.sections.forEach { section ->

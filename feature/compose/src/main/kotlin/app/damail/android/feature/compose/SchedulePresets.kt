@@ -33,8 +33,7 @@ internal object SchedulePresets {
     /** Default for the custom picker: the next full hour after now plus one. */
     fun defaultCustom(now: ZonedDateTime): ZonedDateTime = now.plusHours(1).withMinute(0).withSecond(0).withNano(0)
 
-    fun isValid(at: ZonedDateTime, now: ZonedDateTime): Boolean =
-        at.isAfter(now.plus(MIN_LEAD)) && at.isBefore(now.plusYears(1))
+    fun isValid(at: ZonedDateTime, now: ZonedDateTime): Boolean = at.isAfter(now.plus(MIN_LEAD)) && at.isBefore(now.plusYears(1))
 
     fun isScheduled(sendAt: ZonedDateTime, now: ZonedDateTime): Boolean = Duration.between(now, sendAt) > SCHEDULED_AFTER
 }

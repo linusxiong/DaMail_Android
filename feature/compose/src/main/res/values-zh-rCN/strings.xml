@@ -36,6 +36,7 @@
     <string name="compose_include_forward">附带转发内容</string>
     <string name="compose_view_quote">查看原文</string>
     <string name="compose_view_forward">查看转发内容</string>
+    <string name="compose_html_placeholder">在这里粘贴或编写 HTML…</string>
     <string name="compose_html_source">HTML 源码</string>
     <string name="compose_follow_up">没回复时提醒</string>
     <string name="compose_follow_up_none">不提醒跟进</string>

@@ -11,9 +11,9 @@ import app.damail.android.core.model.DraftSummary
 import app.damail.android.core.model.RejectRequest
 import app.damail.android.core.model.SendRequest
 import app.damail.android.core.network.DamailException
-import app.damail.android.core.network.apiCall
 import app.damail.android.core.network.api.DraftsApi
 import app.damail.android.core.network.api.MailApi
+import app.damail.android.core.network.apiCall
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -73,7 +73,9 @@ class DraftRepository(
     /** Undo for a queued mail, also cancels a scheduled one. The draft goes back to `draft`. */
     suspend fun cancel(id: Long): Draft = apiCall { api.cancel(id) }
 
-    suspend fun reject(id: Long, reason: String?): Draft = apiCall { api.reject(id, RejectRequest(reason?.trim()?.takeIf { it.isNotEmpty() })) }
+    suspend fun reject(id: Long, reason: String?): Draft = apiCall {
+        api.reject(id, RejectRequest(reason?.trim()?.takeIf { it.isNotEmpty() }))
+    }
 
     // ---- outbox ----
 

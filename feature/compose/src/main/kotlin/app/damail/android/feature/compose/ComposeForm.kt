@@ -38,12 +38,12 @@ import app.damail.android.core.model.AccountSummary
 import app.damail.android.core.model.ComposeMode
 import app.damail.android.core.model.DraftStatus
 import app.damail.android.core.ui.util.userMessage
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -157,7 +157,9 @@ private fun Notices(ready: ComposeUiState.Ready, vm: ComposeViewModel) {
             )
         }
         if (ready.status == DraftStatus.Failed || ready.status == DraftStatus.Rejected) {
-            ready.failure?.takeIf { it.isNotBlank() }?.let { Text(it, color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(vertical = 6.dp)) }
+            ready.failure?.takeIf {
+                it.isNotBlank()
+            }?.let { Text(it, color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(vertical = 6.dp)) }
         }
     }
 }
@@ -232,7 +234,8 @@ private data class FromOption(val accountId: Long, val alias: String?, val email
 
 @Composable
 private fun FromRow(ready: ComposeUiState.Ready, vm: ComposeViewModel) {
-    val options = remember(ready.accounts, ready.accountId, ready.fromAddress) { fromOptions(ready.accounts, ready.accountId, ready.fromAddress) }
+    val options =
+        remember(ready.accounts, ready.accountId, ready.fromAddress) { fromOptions(ready.accounts, ready.accountId, ready.fromAddress) }
     val selected = options.indexOfFirst { it.accountId == ready.accountId && it.alias.equals(ready.fromAddress, ignoreCase = true) }
     val entry = remember(options, selected, vm) {
         DropdownEntry(
@@ -249,7 +252,11 @@ private fun FromRow(ready: ComposeUiState.Ready, vm: ComposeViewModel) {
     if (ready.editable && options.size > 1) {
         OverlayDropdownPreference(entry = entry, title = stringResource(R.string.compose_from))
     } else {
-        BasicComponent(title = stringResource(R.string.compose_from), summary = options.getOrNull(selected)?.email ?: ready.fromAddress.orEmpty())
+        BasicComponent(
+            title = stringResource(R.string.compose_from),
+            summary =
+            options.getOrNull(selected)?.email ?: ready.fromAddress.orEmpty(),
+        )
     }
 }
 
@@ -340,7 +347,15 @@ private fun Actions(ready: ComposeUiState.Ready, onDelete: () -> Unit, onReject:
         }
         if (removable) {
             ArrowPreference(
-                title = stringResource(if (ready.status == DraftStatus.Sent) R.string.compose_delete_record else R.string.compose_delete_draft),
+                title = stringResource(
+                    if (ready.status ==
+                        DraftStatus.Sent
+                    ) {
+                        R.string.compose_delete_record
+                    } else {
+                        R.string.compose_delete_draft
+                    },
+                ),
                 titleColor = destructive,
                 onClick = onDelete,
             )

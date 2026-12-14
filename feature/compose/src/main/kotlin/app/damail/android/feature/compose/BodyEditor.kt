@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.damail.android.core.ui.theme.DamailIcons
 import com.mohamedrejeb.richeditor.model.RichTextState
-import com.mohamedrejeb.richeditor.model.rememberRichTextState
 import com.mohamedrejeb.richeditor.ui.BasicRichTextEditor
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
@@ -86,23 +86,22 @@ internal class BodyEditor(val rich: RichTextState, val source: TextFieldState, p
 @OptIn(FlowPreview::class)
 @Composable
 internal fun rememberBodyEditor(ready: ComposeUiState.Ready, vm: ComposeViewModel): BodyEditor {
-    val rich = rememberRichTextState()
+    // The editor's own saver restores what the user had typed after rotation or process death; only a brand new
+    // editor is filled from the server's copy.
+    var created = false
+    val rich = rememberSaveable(saver = RichTextState.Saver) {
+        created = true
+        RichTextState().also { if (!ready.sourceView) it.setHtml(ready.initialBodyHtml) }
+    }
     val source = rememberTextFieldState(if (ready.sourceView) ready.initialBodyHtml else "")
     val editor = remember(rich, source, vm) { BodyEditor(rich, source, vm) }
-    // Set once per draft copy. A booleanArray is saved with the screen, so after rotation or process death the
-    // editor keeps what the user had typed instead of being reset to the server's text.
-    val initialized = rememberSaveable { booleanArrayOf(false) }
     val linkColor = MiuixTheme.colorScheme.primary
-    remember(rich, linkColor) {
+    SideEffect {
         rich.config.linkColor = linkColor
         rich.config.linkTextDecoration = TextDecoration.Underline
     }
-    val firstTime = remember { !initialized[0] }
-    remember(rich) {
-        if (firstTime && !ready.sourceView) rich.setHtml(ready.initialBodyHtml)
-        initialized[0] = true
-    }
-    LaunchedEffect(rich, firstTime) {
+    val firstTime = created
+    LaunchedEffect(rich) {
         if (firstTime && !ready.sourceView) {
             val text = rich.toText()
             vm.setBodyBaseline(if (text.isBlank()) null else rich.toHtml())
@@ -150,6 +149,7 @@ internal fun RichBody(editor: BodyEditor, editable: Boolean, onFocus: (Boolean) 
 @Composable
 internal fun SourceBody(editor: BodyEditor, editable: Boolean, modifier: Modifier = Modifier) {
     val source = editor.source
+    val placeholder = stringResource(R.string.compose_html_placeholder)
     BasicTextField(
         state = source,
         modifier = modifier
@@ -166,7 +166,7 @@ internal fun SourceBody(editor: BodyEditor, editable: Boolean, modifier: Modifie
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
         decorator = { inner ->
             Box {
-                if (editable && source.text.isEmpty()) Text("<p>…</p>", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                if (editable && source.text.isEmpty()) Text(placeholder, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 inner()
             }
         },
@@ -190,10 +190,18 @@ internal fun FormatToolbar(rich: RichTextState, onLink: () -> Unit, modifier: Mo
         ToolButton(DamailIcons.FormatItalic, R.string.compose_format_italic, span.fontStyle == FontStyle.Italic) {
             rich.toggleSpanStyle(SpanStyle(fontStyle = FontStyle.Italic))
         }
-        ToolButton(DamailIcons.FormatUnderlined, R.string.compose_format_underline, decoration?.contains(TextDecoration.Underline) == true) {
+        ToolButton(
+            DamailIcons.FormatUnderlined,
+            R.string.compose_format_underline,
+            decoration?.contains(TextDecoration.Underline) == true,
+        ) {
             rich.toggleSpanStyle(SpanStyle(textDecoration = TextDecoration.Underline))
         }
-        ToolButton(DamailIcons.FormatStrikethrough, R.string.compose_format_strike, decoration?.contains(TextDecoration.LineThrough) == true) {
+        ToolButton(
+            DamailIcons.FormatStrikethrough,
+            R.string.compose_format_strike,
+            decoration?.contains(TextDecoration.LineThrough) == true,
+        ) {
             rich.toggleSpanStyle(SpanStyle(textDecoration = TextDecoration.LineThrough))
         }
         ToolButton(DamailIcons.FormatListBulleted, R.string.compose_format_bullets, rich.isUnorderedList) { rich.toggleUnorderedList() }

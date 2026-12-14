@@ -2,8 +2,8 @@ package app.damail.android.feature.compose
 
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import app.damail.android.core.data.drafts.UploadSource
 import app.damail.android.core.model.Address
 import app.damail.android.core.model.BodyFormat
@@ -55,13 +55,18 @@ class ComposeViewModelTest {
         val ready get() = vm.state.value as ComposeUiState.Ready
     }
 
-    private fun TestScope.open(
-        api: FakeDraftsApi = FakeDraftsApi(),
-        args: ComposeArgs = ComposeArgs(),
-    ): Fixture = Fixture(api, this, args, now).also { runCurrent() }
+    private fun TestScope.open(api: FakeDraftsApi = FakeDraftsApi(), args: ComposeArgs = ComposeArgs()): Fixture =
+        Fixture(api, this, args, now).also { runCurrent() }
 
-    private fun existing(id: Long = 7, block: Draft.() -> Draft = { this }) =
-        Draft(id = id, accountId = 1, to = listOf(Address(address = "bob@local.test")), subject = "Hello", body = "Hi", revision = 3, status = DraftStatus.Draft).block()
+    private fun existing(id: Long = 7, block: Draft.() -> Draft = { this }) = Draft(
+        id = id,
+        accountId = 1,
+        to = listOf(Address(address = "bob@local.test")),
+        subject = "Hello",
+        body = "Hi",
+        revision = 3,
+        status = DraftStatus.Draft,
+    ).block()
 
     @Test
     fun `a new mail creates a draft in the first enabled mailbox`() = runTest(dispatcher) {
@@ -70,6 +75,14 @@ class ComposeViewModelTest {
         assertEquals("bob@local.test", f.api.createRequests.single().to)
         assertEquals(100L, f.vm.draftId.value)
         assertTrue(f.vm.state.value is ComposeUiState.Ready)
+    }
+
+    @Test
+    fun `a mailto recipient list is cleaned before it reaches the server`() = runTest(dispatcher) {
+        val f = open(args = ComposeArgs(mode = ComposeMode.New, to = "Ann <ann@example.com>, junk, bob@local.test"))
+        assertEquals("Ann <ann@example.com>, bob@local.test", f.api.createRequests.single().to)
+        val none = open(args = ComposeArgs(mode = ComposeMode.New, to = "junk"))
+        assertNull(none.api.createRequests.single().to)
     }
 
     @Test
@@ -411,7 +424,11 @@ class ComposeViewModelTest {
     fun `signatures load after the form and apply per mailbox`() = runTest(dispatcher) {
         val api = FakeDraftsApi().apply {
             put(existing())
-            signatures = listOf(app.damail.android.core.model.AccountSignature(1, "<p>Sig</p>"), app.damail.android.core.model.AccountSignature(2, " "))
+            signatures =
+                listOf(
+                    app.damail.android.core.model.AccountSignature(1, "<p>Sig</p>"),
+                    app.damail.android.core.model.AccountSignature(2, " "),
+                )
         }
         val f = open(api, ComposeArgs(draftId = 7))
         advanceUntilIdle()

@@ -93,9 +93,21 @@ internal fun DraftRow(
     val first = remember(d) { (d.to + d.cc + d.bcc).firstOrNull() }
     val note = remember(d.note) { OutboxGroups.displayNote(d.note) }
     val time = remember(d.sentAt, d.sendAt, d.updatedAt, row.state) {
-        Dates.short(if (row.state == RowState.Sent) d.sentAt ?: d.updatedAt else if (row.state == RowState.Scheduled) d.sendAt else d.updatedAt)
+        Dates.short(
+            if (row.state ==
+                RowState.Sent
+            ) {
+                d.sentAt ?: d.updatedAt
+            } else if (row.state == RowState.Scheduled) {
+                d.sendAt
+            } else {
+                d.updatedAt
+            },
+        )
     }
-    Card(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth(), insideMargin = PaddingValues(16.dp), onClick = { open(d.id) }) {
+    Card(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth(), insideMargin = PaddingValues(16.dp), onClick = {
+        open(d.id)
+    }) {
         Row(verticalAlignment = Alignment.Top) {
             SenderAvatar(first?.name, first?.address ?: d.accountEmail, size = 36.dp)
             Spacer(Modifier.width(12.dp))
@@ -107,7 +119,14 @@ internal fun DraftRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(d.subject.ifBlank { labels.noSubject }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    d.subject.ifBlank {
+                        labels.noSubject
+                    },
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 val detail = note ?: d.snippet.takeIf { it.isNotBlank() }
                 if (detail != null) {
                     Text(
@@ -121,7 +140,13 @@ internal fun DraftRow(
                 d.error?.takeIf { it.isNotBlank() }?.let {
                     Text(
                         it,
-                        color = if (row.state == RowState.Sent) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.error,
+                        color = if (row.state ==
+                            RowState.Sent
+                        ) {
+                            MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        } else {
+                            MiuixTheme.colorScheme.error
+                        },
                         fontSize = MiuixTheme.textStyles.footnote1.fontSize,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
@@ -158,7 +183,11 @@ private fun Actions(
 ) {
     val id = row.id
     if (row.state == RowState.Sending) return
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         when (row.state) {
             RowState.Pending -> {
                 TextButton(text = labels.reject, onClick = { onReject(id) }, enabled = !busy)
@@ -173,7 +202,9 @@ private fun Actions(
             RowState.Failed -> {
                 DeleteButton(labels, busy) { onDelete(id) }
                 Spacer(Modifier.width(8.dp))
-                TextButton(text = labels.retry, onClick = { onRetry(id) }, enabled = !busy, colors = ButtonDefaults.textButtonColorsPrimary())
+                TextButton(text = labels.retry, onClick = {
+                    onRetry(id)
+                }, enabled = !busy, colors = ButtonDefaults.textButtonColorsPrimary())
             }
 
             else -> DeleteButton(labels, busy) { onDelete(id) }

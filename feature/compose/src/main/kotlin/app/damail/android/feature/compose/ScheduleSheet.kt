@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,7 +32,6 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import app.damail.android.core.ui.R as CoreR
 
 /**
@@ -49,7 +49,11 @@ internal fun ScheduleSheet(show: Boolean, onDismiss: () -> Unit, onPick: (Instan
     var hour by remember(show) { mutableIntStateOf(start.hour) }
     var minuteStep by remember(show) { mutableIntStateOf(start.minute / MINUTE_STEP) }
     val dayOffset = (start.toLocalDate().toEpochDay() - now.toLocalDate().toEpochDay()).toInt()
-    val chosen = ZonedDateTime.of(now.toLocalDate().plusDays((dayOffset + day).toLong()), LocalTime.of(hour, minuteStep * MINUTE_STEP), zone)
+    val chosen = ZonedDateTime.of(
+        now.toLocalDate().plusDays((dayOffset + day).toLong()),
+        LocalTime.of(hour, minuteStep * MINUTE_STEP),
+        zone,
+    )
     val valid = SchedulePresets.isValid(chosen, now)
 
     OverlayBottomSheet(
@@ -59,13 +63,22 @@ internal fun ScheduleSheet(show: Boolean, onDismiss: () -> Unit, onPick: (Instan
         onDismissFinished = { custom = false },
         startAction = { IconButton(onClick = onDismiss) { Icon(DamailIcons.Close, stringResource(CoreR.string.common_cancel)) } },
         endAction = if (custom) {
-            { IconButton(onClick = { onPick(chosen.toInstant()) }, enabled = valid) { Icon(DamailIcons.Check, stringResource(CoreR.string.common_confirm)) } }
+            {
+                IconButton(onClick = {
+                    onPick(chosen.toInstant())
+                }, enabled = valid) { Icon(DamailIcons.Check, stringResource(CoreR.string.common_confirm)) }
+            }
         } else {
             null
         },
     ) {
         if (custom) {
-            CustomTime(now = now, dayOffset = dayOffset, day = day, onDay = { day = it }, hour = hour, onHour = { hour = it }, minuteStep = minuteStep, onMinute = { minuteStep = it }, chosen = chosen, valid = valid)
+            CustomTime(now = now, dayOffset = dayOffset, day = day, onDay = {
+                day = it
+            }, hour = hour, onHour = { hour = it }, minuteStep = minuteStep, onMinute = {
+                minuteStep =
+                    it
+            }, chosen = chosen, valid = valid)
         } else {
             Presets(now, onPick = { onPick(it.toInstant()) }, onCustom = { custom = true })
         }
@@ -74,7 +87,7 @@ internal fun ScheduleSheet(show: Boolean, onDismiss: () -> Unit, onPick: (Instan
 
 @Composable
 private fun Presets(now: ZonedDateTime, onPick: (ZonedDateTime) -> Unit, onCustom: () -> Unit) {
-    val locale = Locale.getDefault()
+    val locale = LocalLocale.current.platformLocale
     val monthDay = remember(locale) { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMd"), locale) }
     val presets = remember(now) { SchedulePresets.presets(now) }
     Card(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -104,7 +117,7 @@ private fun CustomTime(
     chosen: ZonedDateTime,
     valid: Boolean,
 ) {
-    val locale = Locale.getDefault()
+    val locale = LocalLocale.current.platformLocale
     val dayFormat = remember(locale) { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEMMMd"), locale) }
     Card(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(
@@ -119,7 +132,9 @@ private fun CustomTime(
                 label = { dayFormat.format(now.toLocalDate().plusDays((dayOffset + it).toLong())) },
                 modifier = Modifier.weight(DAY_WEIGHT),
             )
-            NumberPicker(value = hour, onValueChange = onHour, range = 0..23, label = { it.toString().padStart(2, '0') }, wrapAround = true, modifier = Modifier.weight(1f))
+            NumberPicker(value = hour, onValueChange = onHour, range = 0..23, label = {
+                it.toString().padStart(2, '0')
+            }, wrapAround = true, modifier = Modifier.weight(1f))
             Text(":", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             NumberPicker(
                 value = minuteStep,
@@ -131,7 +146,10 @@ private fun CustomTime(
             )
         }
         Text(
-            DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM, java.time.format.FormatStyle.SHORT).withLocale(locale).format(chosen),
+            DateTimeFormatter.ofLocalizedDateTime(
+                java.time.format.FormatStyle.MEDIUM,
+                java.time.format.FormatStyle.SHORT,
+            ).withLocale(locale).format(chosen),
             color = if (valid) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.error,
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
         )

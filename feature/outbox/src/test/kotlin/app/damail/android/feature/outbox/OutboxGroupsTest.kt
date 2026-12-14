@@ -10,8 +10,13 @@ import java.time.Instant
 class OutboxGroupsTest {
     private val now = Instant.parse("2026-12-14T10:00:00Z").toEpochMilli()
 
-    private fun draft(id: Long, status: DraftStatus, updatedAt: String = "2026-12-14T09:00:00.000Z", sendAt: String? = null, sentAt: String? = null) =
-        DraftSummary(id = id, accountId = 1, status = status, updatedAt = updatedAt, sendAt = sendAt, sentAt = sentAt)
+    private fun draft(
+        id: Long,
+        status: DraftStatus,
+        updatedAt: String = "2026-12-14T09:00:00.000Z",
+        sendAt: String? = null,
+        sentAt: String? = null,
+    ) = DraftSummary(id = id, accountId = 1, status = status, updatedAt = updatedAt, sendAt = sendAt, sentAt = sentAt)
 
     @Test
     fun `sections come in a fixed order and empty ones are dropped`() {

@@ -77,7 +77,8 @@ internal class FakeMailApi(var accounts: List<AccountSummary> = emptyList()) : M
 
     override suspend fun stats() = MailStats()
 
-    override suspend fun threads(view: String?, accountId: Long?, folderId: Long?, query: String?, cursor: String?, limit: Int?) = ThreadPage()
+    override suspend fun threads(view: String?, accountId: Long?, folderId: Long?, query: String?, cursor: String?, limit: Int?) =
+        ThreadPage()
 
     override suspend fun thread(threadId: String): MailThread = error("unused")
 }
@@ -204,5 +205,7 @@ internal class FakeDraftsApi : DraftsApi {
     override suspend fun accountSignatures(): List<AccountSignature> = signatures
 }
 
-internal fun repository(api: FakeDraftsApi, mail: FakeMailApi = FakeMailApi(listOf(account(1, "alice@local.test"), account(2, "bob@local.test")))) =
-    DraftRepository(api, mail, JsonCache(MemoryCacheDao(), DamailJson), conflictRetryDelayMs = 0)
+internal fun repository(
+    api: FakeDraftsApi,
+    mail: FakeMailApi = FakeMailApi(listOf(account(1, "alice@local.test"), account(2, "bob@local.test"))),
+) = DraftRepository(api, mail, JsonCache(MemoryCacheDao(), DamailJson), conflictRetryDelayMs = 0)

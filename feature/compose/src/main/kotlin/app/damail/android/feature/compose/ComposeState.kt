@@ -19,13 +19,7 @@ internal data class ComposeArgs(
 internal enum class RecipientField { To, Cc, Bcc }
 
 /** One file being uploaded, or that failed to upload. */
-internal data class UploadItem(
-    val id: Long,
-    val name: String,
-    val size: Long,
-    val sent: Long = 0,
-    val error: Throwable? = null,
-) {
+internal data class UploadItem(val id: Long, val name: String, val size: Long, val sent: Long = 0, val error: Throwable? = null) {
     val fraction: Float get() = if (size > 0) (sent.toFloat() / size).coerceIn(0f, 1f) else 0f
 }
 

@@ -36,6 +36,7 @@
     <string name="compose_include_forward">Include forwarded message</string>
     <string name="compose_view_quote">Show original message</string>
     <string name="compose_view_forward">Show forwarded message</string>
+    <string name="compose_html_placeholder">Paste or write HTML here…</string>
     <string name="compose_html_source">HTML source</string>
     <string name="compose_follow_up">Remind if no reply</string>
     <string name="compose_follow_up_none">No follow-up</string>

@@ -57,13 +57,15 @@ class DraftRepositoryTest {
             locale = { "en" },
             userAgent = "test",
         )
-        repo = DraftRepository(network.service<DraftsApi>(), network.service<MailApi>(), JsonCache(dao, DamailJson), conflictRetryDelayMs = 0)
+        repo =
+            DraftRepository(network.service<DraftsApi>(), network.service<MailApi>(), JsonCache(dao, DamailJson), conflictRetryDelayMs = 0)
     }
 
     @After
     fun tearDown() = server.close()
 
-    private fun json(body: String, code: Int = 200) = MockResponse.Builder().code(code).addHeader("content-type", "application/json").body(body).build()
+    private fun json(body: String, code: Int = 200) =
+        MockResponse.Builder().code(code).addHeader("content-type", "application/json").body(body).build()
 
     private val draftJson = """{"id":5,"accountId":1,"status":"draft","revision":2,"to":[{"address":"a@example.com"}],"attachments":[]}"""
 
@@ -98,7 +100,10 @@ class DraftRepositoryTest {
     @Test
     fun `an html source body and a sending alias are written as given`() = runTest {
         server.enqueue(json(draftJson))
-        repo.update(5, fields.copy(bodyHtml = "<b>x</b>", bodyFormat = BodyFormat.Html, fromAddress = "alias@example.com", followUpDays = 3))
+        repo.update(
+            5,
+            fields.copy(bodyHtml = "<b>x</b>", bodyFormat = BodyFormat.Html, fromAddress = "alias@example.com", followUpDays = 3),
+        )
         val body = Json.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
         assertEquals("<b>x</b>", body["bodyHtml"].toString().trim('"'))
         assertEquals("html", body["bodyFormat"].toString().trim('"'))
@@ -126,7 +131,11 @@ class DraftRepositoryTest {
 
     @Test
     fun `an upload is a multipart request with a file part streamed from the source`() = runTest {
-        server.enqueue(json("""{"id":5,"accountId":1,"status":"draft","revision":3,"attachments":[{"path":"5/x-a.txt","filename":"a.txt","contentType":"text/plain","size":11}]}"""))
+        server.enqueue(
+            json(
+                """{"id":5,"accountId":1,"status":"draft","revision":3,"attachments":[{"path":"5/x-a.txt","filename":"a.txt","contentType":"text/plain","size":11}]}""",
+            ),
+        )
         val progress = mutableListOf<Pair<Long, Long>>()
         val draft = repo.upload(5, TextSource("a.txt", "text/plain", "hello world")) { sent, total -> progress += sent to total }
         val request = server.takeRequest()
@@ -174,7 +183,15 @@ class DraftRepositoryTest {
         repo.send(5, revision = 4, sendAtIso = "2026-12-15T08:00:00Z")
         val request = server.takeRequest()
         assertEquals("/api/v1/drafts/5/send", request.url.encodedPath)
-        assertEquals(JsonObject(mapOf("sendAt" to kotlinx.serialization.json.JsonPrimitive("2026-12-15T08:00:00Z"), "revision" to kotlinx.serialization.json.JsonPrimitive(4))), Json.parseToJsonElement(request.body!!.utf8()))
+        assertEquals(
+            JsonObject(
+                mapOf(
+                    "sendAt" to kotlinx.serialization.json.JsonPrimitive("2026-12-15T08:00:00Z"),
+                    "revision" to kotlinx.serialization.json.JsonPrimitive(4),
+                ),
+            ),
+            Json.parseToJsonElement(request.body!!.utf8()),
+        )
     }
 
     @Test
@@ -195,7 +212,12 @@ class DraftRepositoryTest {
     @Test
     fun `creating a reply sends the mode and the source message`() = runTest {
         server.enqueue(json(draftJson, 201))
-        repo.create(app.damail.android.core.model.DraftCreateRequest(mode = app.damail.android.core.model.ComposeMode.ReplyAll, sourceMessageId = 12))
+        repo.create(
+            app.damail.android.core.model.DraftCreateRequest(
+                mode = app.damail.android.core.model.ComposeMode.ReplyAll,
+                sourceMessageId = 12,
+            ),
+        )
         val body = Json.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
         assertEquals("replyAll", body["mode"].toString().trim('"'))
         assertEquals("12", body["sourceMessageId"].toString())
@@ -204,7 +226,11 @@ class DraftRepositoryTest {
 
     @Test
     fun `the outbox is two requests merged newest first and cached`() = runTest {
-        server.enqueue(json("""[{"id":1,"accountId":1,"status":"pending","updatedAt":"2026-12-14T10:00:00.000Z"},{"id":2,"accountId":1,"status":"draft","updatedAt":"2026-12-14T12:00:00.000Z"}]"""))
+        server.enqueue(
+            json(
+                """[{"id":1,"accountId":1,"status":"pending","updatedAt":"2026-12-14T10:00:00.000Z"},{"id":2,"accountId":1,"status":"draft","updatedAt":"2026-12-14T12:00:00.000Z"}]""",
+            ),
+        )
         server.enqueue(json("""[{"id":3,"accountId":1,"status":"sent","updatedAt":"2026-12-14T11:00:00.000Z"}]"""))
         val list = repo.refreshOutbox()
         assertEquals(listOf(2L, 3L, 1L), list.map { it.id })
@@ -213,7 +239,12 @@ class DraftRepositoryTest {
         assertEquals("200", paths[0].queryParameter("limit"))
         assertEquals("sent", paths[1].queryParameter("status"))
         assertEquals("20", paths[1].queryParameter("limit"))
-        assertEquals(listOf(2L, 3L, 1L), dao.get("drafts")?.let { DamailJson.decodeFromString<List<app.damail.android.core.model.DraftSummary>>(it.json) }?.map { it.id })
+        assertEquals(
+            listOf(2L, 3L, 1L),
+            dao.get("drafts")?.let {
+                DamailJson.decodeFromString<List<app.damail.android.core.model.DraftSummary>>(it.json)
+            }?.map { it.id },
+        )
     }
 
     @Test
@@ -227,7 +258,9 @@ class DraftRepositoryTest {
 
     @Test
     fun `signatures keep only mailboxes that have one`() = runTest {
-        server.enqueue(json("""[{"id":1,"signatureHtml":"<p>S</p>","imapHost":"x"},{"id":2,"signatureHtml":null},{"id":3,"signatureHtml":"  "}]"""))
+        server.enqueue(
+            json("""[{"id":1,"signatureHtml":"<p>S</p>","imapHost":"x"},{"id":2,"signatureHtml":null},{"id":3,"signatureHtml":"  "}]"""),
+        )
         assertEquals(mapOf(1L to "<p>S</p>"), repo.signatures())
     }
 

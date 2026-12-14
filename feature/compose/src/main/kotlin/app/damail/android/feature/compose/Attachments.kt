@@ -24,7 +24,9 @@ internal fun AttachmentRow(attachment: DraftAttachment, editable: Boolean, onRem
     BasicComponent(
         title = attachment.filename,
         summary = Formatter.formatShortFileSize(context, attachment.size),
-        startAction = { Icon(DamailIcons.Attach, null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(end = 12.dp)) },
+        startAction = {
+            Icon(DamailIcons.Attach, null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(end = 12.dp))
+        },
         endActions = {
             if (editable) IconButton(onClick = onRemove) { Icon(DamailIcons.Close, stringResource(R.string.compose_remove)) }
         },
@@ -44,12 +46,21 @@ internal fun UploadRow(item: UploadItem, onDismiss: () -> Unit) {
         } else {
             BasicComponentDefaults.summaryColor()
         },
-        startAction = { Icon(DamailIcons.Attach, null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(end = 12.dp)) },
+        startAction = {
+            Icon(DamailIcons.Attach, null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(end = 12.dp))
+        },
         endActions = {
             if (item.error != null) IconButton(onClick = onDismiss) { Icon(DamailIcons.Close, stringResource(R.string.compose_remove)) }
         },
         bottomAction = if (item.error == null) {
-            { LinearProgressIndicator(progress = item.fraction.takeIf { item.size > 0 }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
+            {
+                LinearProgressIndicator(
+                    progress = item.fraction.takeIf {
+                        item.size > 0
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+            }
         } else {
             null
         },

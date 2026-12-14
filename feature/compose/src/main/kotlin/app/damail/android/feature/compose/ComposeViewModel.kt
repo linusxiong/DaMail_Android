@@ -105,7 +105,7 @@ internal class ComposeViewModel(
                 mode = args.mode,
                 sourceMessageId = args.sourceMessageId.takeIf { args.mode != ComposeMode.New },
                 accountId = if (args.mode == ComposeMode.New) defaultAccount(accounts)?.id else null,
-                to = args.to?.takeIf { it.isNotBlank() },
+                to = initialRecipients(args.to),
             )
             repo.create(request).also {
                 created = true
@@ -293,7 +293,10 @@ internal class ComposeViewModel(
         val text = editor.value
         when {
             s.to.isEmpty() && s.cc.isEmpty() && s.bcc.isEmpty() -> return updateReady { copy(message = ComposeMessage.NeedRecipients) }
-            text.subject.isBlank() && text.body.isBlank() && s.attachments.isEmpty() -> return updateReady { copy(message = ComposeMessage.EmptyMail) }
+
+            text.subject.isBlank() && text.body.isBlank() && s.attachments.isEmpty() -> return updateReady {
+                copy(message = ComposeMessage.EmptyMail)
+            }
         }
         updateReady { copy(send = SendPhase.Sending, message = null) }
         appScope.launch {
@@ -413,7 +416,8 @@ internal class ComposeViewModel(
 
     private fun isEmpty(s: ComposeUiState.Ready): Boolean {
         val text = editor.value
-        return s.to.isEmpty() && s.cc.isEmpty() && s.bcc.isEmpty() && text.subject.isBlank() && text.body.isBlank() && s.attachments.isEmpty()
+        return s.to.isEmpty() && s.cc.isEmpty() && s.bcc.isEmpty() && text.subject.isBlank() && text.body.isBlank() &&
+            s.attachments.isEmpty()
     }
 
     private fun ready(): ComposeUiState.Ready? = _state.value as? ComposeUiState.Ready
@@ -464,10 +468,20 @@ internal class ComposeViewModel(
             if (draft.revision < revision) {
                 this
             } else {
-                copy(revision = draft.revision, attachments = draft.attachments, status = draft.status, failure = draft.error, sendAt = draft.sendAt)
+                copy(
+                    revision = draft.revision,
+                    attachments = draft.attachments,
+                    status = draft.status,
+                    failure = draft.error,
+                    sendAt = draft.sendAt,
+                )
             }
         }
     }
+
+    /** The `to` of a `mailto:` link is untrusted text; one bad address would make the server refuse the new draft. */
+    private fun initialRecipients(text: String?): String? =
+        text?.let { Recipients.parse(it).addresses.joinToString(", ", transform = Recipients::display) }?.takeIf { it.isNotEmpty() }
 
     private fun defaultAccount(accounts: List<AccountSummary>): AccountSummary? =
         accounts.firstOrNull { it.enabled && it.status != AccountStatus.Disabled } ?: accounts.firstOrNull()

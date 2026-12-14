@@ -47,12 +47,26 @@ internal fun UndoBar(phase: SendPhase.Queued, onUndo: () -> Unit, onFinish: () -
         finish()
     }
     Card(modifier.fillMaxWidth().padding(12.dp)) {
-        Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(
+            Modifier.padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
             Text(
-                if (phase.scheduled) stringResource(R.string.compose_scheduled_for, Dates.full(phase.sendAt)) else stringResource(R.string.compose_sending_in, left),
+                if (phase.scheduled) {
+                    stringResource(
+                        R.string.compose_scheduled_for,
+                        Dates.full(phase.sendAt),
+                    )
+                } else {
+                    stringResource(R.string.compose_sending_in, left)
+                },
                 modifier = Modifier.weight(1f),
             )
-            TextButton(text = stringResource(if (phase.scheduled) R.string.compose_cancel_schedule else R.string.compose_undo), onClick = onUndo)
+            TextButton(
+                text = stringResource(if (phase.scheduled) R.string.compose_cancel_schedule else R.string.compose_undo),
+                onClick = onUndo,
+            )
         }
     }
 }
@@ -63,10 +77,19 @@ internal fun StatusCard(ready: ComposeUiState.Ready, onCancel: () -> Unit, modif
     val scheduled = remember(ready.sendAt) { isScheduled(ready.sendAt) }
     val text = when (ready.status) {
         DraftStatus.Queued ->
-            if (scheduled) stringResource(R.string.compose_will_send_at, Dates.full(ready.sendAt)) else stringResource(R.string.compose_sending_soon)
+            if (scheduled) {
+                stringResource(
+                    R.string.compose_will_send_at,
+                    Dates.full(ready.sendAt),
+                )
+            } else {
+                stringResource(R.string.compose_sending_soon)
+            }
 
         DraftStatus.Sending -> stringResource(R.string.compose_sending_now)
+
         DraftStatus.Sent -> stringResource(R.string.compose_sent_on, Dates.full(ready.sentAt ?: ready.sendAt))
+
         else -> return
     }
     val navigator = LocalNavigator.current
@@ -75,13 +98,22 @@ internal fun StatusCard(ready: ComposeUiState.Ready, onCancel: () -> Unit, modif
             Text(text, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
             when {
                 ready.status == DraftStatus.Queued ->
-                    TextButton(text = stringResource(if (scheduled) R.string.compose_cancel_schedule else R.string.compose_undo_send), onClick = onCancel)
+                    TextButton(
+                        text = stringResource(if (scheduled) R.string.compose_cancel_schedule else R.string.compose_undo_send),
+                        onClick = onCancel,
+                    )
 
                 ready.status == DraftStatus.Sent && ready.threadId != null ->
-                    TextButton(text = stringResource(R.string.compose_view_thread), onClick = { navigator.push(Route.Thread(ready.threadId)) })
+                    TextButton(text = stringResource(R.string.compose_view_thread), onClick = {
+                        navigator.push(Route.Thread(ready.threadId))
+                    })
             }
         }
-        if (ready.status == DraftStatus.Sending) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp))
+        if (ready.status ==
+            DraftStatus.Sending
+        ) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp))
+        }
         ready.failure?.takeIf { ready.status == DraftStatus.Sent }?.let {
             Text(it, color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp))
         }

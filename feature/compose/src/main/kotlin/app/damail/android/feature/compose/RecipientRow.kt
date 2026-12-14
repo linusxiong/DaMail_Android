@@ -12,12 +12,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,10 +68,15 @@ internal fun RecipientRow(
     val current by rememberUpdatedState(recipients)
     val change by rememberUpdatedState(onChange)
 
+    // The text this row wrote itself; its echo through the text state is not something the user typed.
+    val ownWrite = remember { arrayOfNulls<String>(1) }
+
     /** Turns what parsed into chips; tokens that are not addresses and the unfinished [rest] stay in the field. */
     fun add(parsed: Recipients.Parsed, rest: String) {
         change(Recipients.merge(current, parsed.addresses))
-        input.setTextAndPlaceCursorAtEnd((parsed.rejected + rest.trim()).filter { it.isNotEmpty() }.joinToString(", "))
+        val text = (parsed.rejected + rest.trim()).filter { it.isNotEmpty() }.joinToString(", ")
+        ownWrite[0] = text.takeIf { it != input.text.toString() }
+        input.setTextAndPlaceCursorAtEnd(text)
         invalid = parsed.rejected.isNotEmpty()
     }
 
@@ -83,10 +88,18 @@ internal fun RecipientRow(
     LaunchedEffect(input) {
         var previousLength = 0
         snapshotFlow { input.text.toString() }.collect { next ->
+            if (next == ownWrite[0]) {
+                ownWrite[0] = null
+                previousLength = next.length
+                return@collect
+            }
+            // A jump of more than one character is a paste or a keyboard suggestion; it only becomes chips when
+            // it contains addresses, so completing a word while typing does not turn it red.
             val pasted = next.length - previousLength > 1
+            val parsed = if (pasted) Recipients.parse(next) else null
             val split = Recipients.split(next)
             when {
-                pasted && next.isNotBlank() -> add(Recipients.parse(next), "")
+                parsed != null && parsed.addresses.isNotEmpty() -> add(parsed, "")
                 split != null -> add(Recipients.parse(split.committed), split.rest)
                 else -> invalid = false
             }
@@ -129,9 +142,15 @@ internal fun RecipientRow(
                 BasicTextField(
                     state = input,
                     lineLimits = TextFieldLineLimits.SingleLine,
-                    textStyle = MiuixTheme.textStyles.main.copy(color = if (invalid) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurface),
+                    textStyle = MiuixTheme.textStyles.main.copy(
+                        color = if (invalid) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurface,
+                    ),
                     cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Next,
+                        autoCorrectEnabled = false,
+                    ),
                     onKeyboardAction = KeyboardActionHandler { performDefaultAction ->
                         commit()
                         performDefaultAction()
@@ -183,7 +202,12 @@ private fun RecipientChip(address: Address, onRemove: () -> Unit) {
             color = MiuixTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.widthIn(max = 220.dp),
         )
-        Icon(DamailIcons.Close, stringResource(R.string.compose_remove), Modifier.padding(start = 4.dp).size(16.dp), tint = MiuixTheme.colorScheme.onSecondaryContainer)
+        Icon(
+            DamailIcons.Close,
+            stringResource(R.string.compose_remove),
+            Modifier.padding(start = 4.dp).size(16.dp),
+            tint = MiuixTheme.colorScheme.onSecondaryContainer,
+        )
     }
 }
 
