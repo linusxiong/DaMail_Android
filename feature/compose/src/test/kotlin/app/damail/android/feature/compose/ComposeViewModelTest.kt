@@ -329,6 +329,18 @@ class ComposeViewModelTest {
     }
 
     @Test
+    fun `a draft that was still being created when the screen closed is deleted afterwards`() = runTest(dispatcher) {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val api = FakeDraftsApi().apply { beforeCreate = { gate.await() } }
+        val f = open(api, ComposeArgs(mode = ComposeMode.New))
+        assertTrue(f.vm.state.value is ComposeUiState.Loading)
+        f.store.clear()
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(api.drafts.isEmpty())
+    }
+
+    @Test
     fun `leaving a draft with text saves it and keeps it`() = runTest(dispatcher) {
         val api = FakeDraftsApi()
         val f = open(api, ComposeArgs(mode = ComposeMode.New))

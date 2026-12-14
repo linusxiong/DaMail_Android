@@ -60,6 +60,8 @@ internal class ComposeViewModel(
     private var created = false
     private var generation = 0
     private var lastSaveError: Throwable? = null
+
+    @Volatile private var cleared = false
     private var uploadSeq = 0L
     private val attachmentLock = Mutex()
 
@@ -82,14 +84,32 @@ internal class ComposeViewModel(
 
     fun load() {
         _state.value = ComposeUiState.Loading
-        viewModelScope.launch {
+        // App scope: a create request already on the wire must finish, so a draft made for a screen that was
+        // closed meanwhile can still be cleaned up below.
+        appScope.launch {
             try {
-                _state.value = open()
-                refreshSideData()
+                val ready = open()
+                if (cleared) {
+                    discardIfCreated()
+                } else {
+                    _state.value = ready
+                    refreshSideData()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = ComposeUiState.Failed(e)
+                if (!cleared) _state.value = ComposeUiState.Failed(e)
+            }
+        }
+    }
+
+    private suspend fun discardIfCreated() {
+        val id = _draftId.value
+        if (created && id != null) {
+            try {
+                repo.delete(id)
+            } catch (_: Exception) {
+                // Nothing to do: it stays in the outbox as an empty draft.
             }
         }
     }
@@ -394,18 +414,14 @@ internal class ComposeViewModel(
     }
 
     override fun onCleared() {
+        cleared = true
         val s = ready() ?: return
-        val id = _draftId.value ?: return
         if (!s.editable) return
         appScope.launch {
             if (created && (!touched || isEmpty(s))) {
                 // A draft opened and left untouched (or emptied) is not kept.
                 saver.discard()
-                try {
-                    repo.delete(id)
-                } catch (_: Exception) {
-                    // Nothing to do: it stays in the outbox as an empty draft.
-                }
+                discardIfCreated()
             } else {
                 saver.flush()
             }

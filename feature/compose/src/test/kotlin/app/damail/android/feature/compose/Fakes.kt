@@ -96,6 +96,7 @@ internal class FakeDraftsApi : DraftsApi {
     var failSend: Throwable? = null
     var failUpdate: Throwable? = null
     var onUpload: suspend (Draft) -> Draft = { it }
+    var beforeCreate: suspend () -> Unit = {}
 
     fun put(draft: Draft) {
         drafts[draft.id] = draft
@@ -112,6 +113,7 @@ internal class FakeDraftsApi : DraftsApi {
 
     override suspend fun create(body: DraftCreateRequest): Draft {
         calls += "POST"
+        beforeCreate()
         createRequests += body
         val id = nextId++
         val draft = Draft(

@@ -44,6 +44,39 @@ SSE。事件：`ready`、`ping`（25 秒）、`messages.new {accountId, folderId
 
 `view` 取值：`inbox important unread starred waiting risky sent junk all`。
 
+## 草稿与发件箱（`DraftsApi`，由 `DraftRepository` 使用）
+
+写信与发件箱共用。服务端：`server/src/api/v1.ts`、`services/drafts.ts`；非 GET 都要 `x-damail: 1`。
+草稿的状态：`draft`（可编辑）→ `pending`（Agent 提交，待用户审批）→ `queued`（已排队，`sendAt` 前可撤销）→ `sending` → `sent`；
+`failed`、`rejected` 可编辑，保存后回到 `draft`。可编辑状态：`draft pending failed rejected`，其余 409。
+
+| 方法 | 路径 | 请求 | 响应 / 说明 |
+|---|---|---|---|
+| GET | `/api/v1/drafts` | `status=a,b`（逗号分隔）`thread=` `limit=`（最多 200，默认 100） | `DraftSummary[]`（含 `accountEmail` `snippet` `attachmentCount`），按 `updatedAt` 倒序。发件箱发两个请求：`status=draft,pending,queued,sending,failed,rejected&limit=200` 与 `status=sent&limit=20`，避免已发送把旧的待审批挤出结果 |
+| GET | `/api/v1/drafts/:id` | | `Draft` + `preview` + **`sendDelaySec`**（撤销窗口，默认 10） |
+| POST | `/api/v1/drafts` | `{mode: new\|reply\|replyAll\|forward, sourceMessageId?, accountId?, to?}` | 201 `Draft`。回复/转发由服务端填收件人、主题（`Re:`/`Fwd:`）、引用 `quoteText`、发件别名；`accountId` 只有新邮件且有多个邮箱时必填。`to` 可写成 `"Name <a@b>, c@d"`，任何一个地址不合法整个请求 400 |
+| PATCH | `/api/v1/drafts/:id` | 见下 | `Draft`（`revision` +1）。**不带** `revision`，服务端在读写之间检查，撞上并发修改返回 409 |
+| DELETE | `/api/v1/drafts/:id` | | `{ok:true}`；`queued`/`sending` 返回 409（先撤销） |
+| POST | `/api/v1/drafts/:id/attachments` | multipart，字段 `file` | `Draft`（含新 `attachments[]`：`path filename contentType size`）。请求体上限 = 附件上限 + 1 MB，超过 413 `{"error": …}`；单文件或总大小超限 400 |
+| DELETE | `/api/v1/drafts/:id/attachments/:index` | | `Draft`；按下标，同样可能 409 |
+| POST | `/api/v1/drafts/:id/send` | `{sendAt?, delaySec?, revision?}` | `Draft`（`status: queued`，`sendAt` = 发送时刻）。**`pending` 草稿批准时必须带 `revision`**（缺少 400），与服务端当前版本不符 409「草稿内容已被修改」；`sendAt` 为 ISO 时间，最多一年后，已过去则按正常延迟发 |
+| POST | `/api/v1/drafts/:id/cancel` | 无请求体 | `Draft`（回到 `draft`，`sendAt: null`）；已开始发送 409 |
+| POST | `/api/v1/drafts/:id/reject` | `{reason?}`（≤ 500） | `Draft`（`rejected`，`error` = 原因）；只有会话登录可用，只能拒绝 `pending` |
+| GET | `/api/v1/contacts` | `q=`（空返回 `[]`） | `[{name?, address, alias?}]`，最多 10 个；`alias` 是本地备注名，只用于显示，收件人仍用 `name` |
+| GET | `/api/admin/accounts` | | 邮箱配置，写信只读 `id` 和 `signatureHtml`；只接受会话 Cookie |
+
+PATCH 的请求体：**每次发送全部可编辑字段**（`DraftFields.toPatchJson`）——服务端对缺少的字段保持原值，会留住用户没看到的改动（比如 Agent 后来加的密送），清空收件人必须发 `[]`。
+`fromAddress`（回到主地址）、`bodyHtml`（没有 HTML）、`followUpDays`（不提醒）要显式发 JSON `null`，`DamailJson` 默认省略 null，所以请求体手工构造成 `JsonObject`。
+
+```json
+{"accountId": 1, "fromAddress": null,
+ "to": [{"name": "Ann", "address": "ann@example.com"}], "cc": [], "bcc": [],
+ "subject": "…", "body": "<纯文本>", "bodyHtml": "<p>…</p>", "bodyFormat": "rich",
+ "includeSignature": true, "includeQuote": true, "followUpDays": null}
+```
+`bodyFormat`：`rich` 是编辑器输出（发送时服务端补内联样式），`html` 是用户写的源码（原样发出）。只改 `body` 不带 `bodyHtml` 会清掉 `bodyHtml`。
+`revision` 每次改收件人、正文、附件都加一（取消/发送不加）；客户端取各响应里最大的，发送时带上。
+
 ## 其余接口（由各功能负责人补充完整的请求/响应说明）
 
 | 区域 | 接口 |

@@ -29,9 +29,23 @@
   把整个 core.model 声明为稳定，并引入了 kotlinx-collections-immutable。android/skills 的
   jetpack-compose-performance 明确反对：强跳过模式下按实例（`===`）比较，强制稳定会对列表做 O(n) 的 `equals()`。
   规则：先读该技能再做性能相关的决定；ViewModel 只在数据真正变化时发出新实例。
+- **lint 把 composable 里的 `remember { 改外部对象 }`（返回 Unit）和 `Locale.getDefault()` 当错误。** 初始化外部对象用
+  `rememberSaveable(saver) { … }`（或 `SideEffect`），取语言用 `LocalLocale.current.platformLocale`。
+  `BasicTextField(value: String, …)` 已弃用，新代码用 `TextFieldState` 的重载（监听变化用 `snapshotFlow`）。
+- **对话框、底部弹层要放在 `PageScaffold` 的内容里。** miuix 的 Overlay 组件挂在祖先 Scaffold 的弹层宿主上，
+  放在 Scaffold 外面（兄弟位置）没有宿主。
+
+## 测试
+
+- **`advanceUntilIdle()` 不会运行 `backgroundScope` 里的任务。** ViewModel 用 `appScope.launch` 做网络请求时，测试里把
+  `TestScope` 本身当 `appScope`，`backgroundScope` 只给永不结束的收集。ViewModel 里 `flowOn(Dispatchers.Default)` 同理：
+  构造函数注入 dispatcher，测试传测试调度器。
+- **mockwebserver3 与旧版 API 不同**：`server.close()`（没有 `shutdown`），`RecordedRequest.body` 是 `ByteString`（`.utf8()`）。
 
 ## 网络与接口
 
+- **`DamailJson` 省略 null，PATCH 会把省略读成「不变」。** 要清空的字段（草稿的 `fromAddress`、`bodyHtml`、`followUpDays`）必须显式发 JSON `null`，
+  清空列表要发 `[]`。这类请求体手工构造 `JsonObject`，并在单元测试里断言。
 - **401 也带服务端的本地化 `error` 文本，不能丢。** `apiCall` 最初把 401 直接映射成不带消息的
   `Unauthorized`，登录时「用户名或密码错误」变成了通用的「登录失败」。规则：所有错误状态都先解析 `error` 字段再分类。
 - **模拟器里的 App 访问 `10.0.2.2` 会超时**（新版模拟器 App 走 wlan 10.0.2.16，shell 能通 App 不通）。
