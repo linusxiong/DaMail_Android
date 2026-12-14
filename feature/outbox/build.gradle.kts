@@ -5,4 +5,5 @@ plugins {
 android { namespace = "app.damail.android.feature.outbox" }
 
 dependencies {
+    testImplementation(libs.retrofit)
 }

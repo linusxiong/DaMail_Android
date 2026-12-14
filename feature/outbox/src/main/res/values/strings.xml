@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="outbox_title">Outbox</string>
+
+    <string name="outbox_section_pending">Awaiting approval</string>
+    <string name="outbox_section_queued">Outbox</string>
+    <string name="outbox_section_failed">Failed</string>
+    <string name="outbox_section_drafts">Drafts</string>
+    <string name="outbox_section_rejected">Rejected</string>
+    <string name="outbox_section_sent">Sent</string>
+
+    <string name="outbox_state_queued">Queued</string>
+    <string name="outbox_state_scheduled">Scheduled</string>
+    <string name="outbox_state_sending">Sending</string>
+
+    <string name="outbox_source_web">Web</string>
+    <string name="outbox_source_api">API</string>
+    <string name="outbox_source_mcp">MCP</string>
+    <string name="outbox_source_rule">Rule</string>
+    <string name="outbox_source_assistant">AI assistant</string>
+
+    <string name="outbox_no_recipients">(no recipients)</string>
+    <string name="outbox_no_subject">(no subject)</string>
+
+    <string name="outbox_review">Review</string>
+    <string name="outbox_reject">Reject</string>
+    <string name="outbox_undo">Undo</string>
+    <string name="outbox_cancel_schedule">Cancel schedule</string>
+
+    <string name="outbox_reject_title">Reject this email?</string>
+    <string name="outbox_reject_note">Note (optional)</string>
+    <string name="outbox_delete_title">Delete this draft?</string>
+    <string name="outbox_delete_sent_title">Delete this sent record?</string>
+    <string name="outbox_delete_sent_message">Only the record in DaMail is deleted. The sent email is not affected</string>
+</resources>

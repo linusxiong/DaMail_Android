@@ -150,6 +150,7 @@ internal class ComposeViewModel(
             threadId = draft.threadId,
             revision = draft.revision,
             sendAt = draft.sendAt,
+            sentAt = draft.sentAt,
             sendDelaySec = draft.sendDelaySec ?: DEFAULT_SEND_DELAY_SEC,
             save = SaveState.Idle,
             send = SendPhase.Idle,
@@ -179,7 +180,7 @@ internal class ComposeViewModel(
     // ---- edits reported by the text fields ----
 
     fun onSubject(value: String) {
-        if (editor.value.subject == value) return
+        if (ready()?.editable != true || editor.value.subject == value) return
         editor.update { it.copy(subject = value) }
         edited()
     }
@@ -192,6 +193,7 @@ internal class ComposeViewModel(
 
     /** [html] null means an empty body. Plain [text] is the text/plain alternative sent along. */
     fun onBody(text: String, html: String?) {
+        if (ready()?.editable != true) return
         val current = editor.value
         // First report of an editor showing the loaded body: its own HTML formatting, not an edit by the user.
         // The rich editor reformats HTML, so it is compared with its own baseline; the source editor shows the original.
@@ -224,6 +226,9 @@ internal class ComposeViewModel(
     fun setSourceView(source: Boolean) = edit { copy(sourceView = source, bodyFormat = if (source) BodyFormat.Html else BodyFormat.Rich) }
 
     fun dismissMessage() = updateReady { copy(message = null) }
+
+    /** Contact suggestions for the recipient fields. */
+    suspend fun contacts(query: String): List<Address> = repo.contacts(query)
 
     fun retrySave() {
         saver.markDirty()

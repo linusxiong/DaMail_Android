@@ -96,6 +96,7 @@ internal sealed interface ComposeUiState {
         val threadId: String?,
         val revision: Int,
         val sendAt: String?,
+        val sentAt: String?,
         val sendDelaySec: Int,
         val save: SaveState,
         val send: SendPhase,

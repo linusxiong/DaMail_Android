@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compose_title_new">写邮件</string>
+    <string name="compose_title_reply">回复</string>
+    <string name="compose_title_reply_all">全部回复</string>
+    <string name="compose_title_forward">转发</string>
+
+    <string name="compose_status_pending">待审批</string>
+    <string name="compose_status_rejected">已拒绝</string>
+    <string name="compose_status_failed">发送失败</string>
+    <string name="compose_status_scheduled">定时发送</string>
+    <string name="compose_status_queued">待发送</string>
+    <string name="compose_status_sending">正在发送</string>
+    <string name="compose_status_sent">已发送</string>
+
+    <string name="compose_from">发件人</string>
+    <string name="compose_to">收件人</string>
+    <string name="compose_cc">抄送</string>
+    <string name="compose_bcc">密送</string>
+    <string name="compose_subject">主题</string>
+    <string name="compose_body">正文</string>
+    <string name="compose_remove">移除</string>
+
+    <string name="compose_send">发送</string>
+    <string name="compose_approve">批准并发送</string>
+    <string name="compose_resend">重新发送</string>
+    <string name="compose_schedule">定时发送</string>
+    <string name="compose_attach">附件</string>
+
+    <string name="compose_saving">正在保存…</string>
+    <string name="compose_saved">草稿已保存</string>
+    <string name="compose_save_failed">保存失败</string>
+
+    <string name="compose_include_signature">附带签名</string>
+    <string name="compose_include_quote">附带原文</string>
+    <string name="compose_include_forward">附带转发内容</string>
+    <string name="compose_view_quote">查看原文</string>
+    <string name="compose_view_forward">查看转发内容</string>
+    <string name="compose_html_source">HTML 源码</string>
+    <string name="compose_follow_up">没回复时提醒</string>
+    <string name="compose_follow_up_none">不提醒跟进</string>
+    <plurals name="compose_days">
+        <item quantity="other">%d 天</item>
+    </plurals>
+
+    <string name="compose_switch_rich_title">切回可视化编辑？</string>
+    <string name="compose_switch_rich_message">编辑器不支持的样式会被去掉</string>
+
+    <string name="compose_delete_draft">删除草稿</string>
+    <string name="compose_delete_record">删除记录</string>
+    <string name="compose_delete_title">删除这份草稿？</string>
+    <string name="compose_delete_sent_title">删除这条发送记录？</string>
+    <string name="compose_delete_sent_message">只删除 DaMail 里的记录，已发出的邮件不受影响</string>
+    <string name="compose_reject">拒绝</string>
+    <string name="compose_reject_title">拒绝这封邮件？</string>
+    <string name="compose_reject_note">说明（可选）</string>
+
+    <string name="compose_need_recipients">请填写收件人</string>
+    <string name="compose_empty_mail">主题和正文都是空的</string>
+    <string name="compose_draft_changed">草稿在你审阅期间被修改过，请检查最新内容后再发送</string>
+
+    <string name="compose_source_web">网页</string>
+    <string name="compose_source_api">API</string>
+    <string name="compose_source_mcp">MCP</string>
+    <string name="compose_source_rule">收信规则</string>
+    <string name="compose_source_assistant">AI 助手</string>
+
+    <string name="compose_format_bold">加粗</string>
+    <string name="compose_format_italic">斜体</string>
+    <string name="compose_format_underline">下划线</string>
+    <string name="compose_format_strike">删除线</string>
+    <string name="compose_format_bullets">项目符号列表</string>
+    <string name="compose_format_numbers">编号列表</string>
+    <string name="compose_format_link">链接</string>
+    <string name="compose_link_insert">插入链接</string>
+    <string name="compose_link_url">链接地址</string>
+    <string name="compose_link_text">文字</string>
+    <string name="compose_link_remove">移除链接</string>
+
+    <string name="compose_preset_evening">今天 18:00</string>
+    <string name="compose_preset_tomorrow_am">明天 08:00</string>
+    <string name="compose_preset_tomorrow_pm">明天 14:00</string>
+    <string name="compose_preset_monday">下周一 09:00（%1$s）</string>
+    <string name="compose_pick_datetime">选择日期和时间…</string>
+
+    <string name="compose_sending_in">%1$d 秒后发出</string>
+    <string name="compose_scheduled_for">已定时，将在 %1$s 发送</string>
+    <string name="compose_undo">撤销</string>
+    <string name="compose_undo_send">撤销发送</string>
+    <string name="compose_cancel_schedule">取消定时</string>
+    <string name="compose_will_send_at">将在 %1$s 发送</string>
+    <string name="compose_sending_soon">马上发出</string>
+    <string name="compose_sending_now">正在发送…</string>
+    <string name="compose_sent_on">发送时间 %1$s</string>
+    <string name="compose_view_thread">在会话中查看</string>
+</resources>
