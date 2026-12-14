@@ -49,7 +49,7 @@ object HtmlPreparer {
                 append("<meta http-equiv=\"Content-Security-Policy\" content=\"")
                 append(contentSecurityPolicy(allowRemoteImages))
                 append("\">")
-                append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
+                append("<meta name=\"viewport\" content=\"width=device-width\">")
                 append("<style>").append(BASE_CSS).append("</style></head><body>")
                 append(cleaned)
                 append("</body></html>")
