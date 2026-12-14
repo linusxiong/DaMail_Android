@@ -40,7 +40,6 @@
     <string name="home_greeting_afternoon">Good afternoon</string>
     <string name="home_greeting_evening">Good evening</string>
     <string name="home_heat_cell">%1$s %2$d:00–%3$d:00 · received %4$d</string>
-    <string name="home_hello">%1$s, %2$s</string>
     <string name="home_hours">When mail arrives</string>
     <string name="home_important">Important</string>
     <string name="home_important_card">Important</string>
@@ -79,7 +78,7 @@
     <string name="home_senders">Senders</string>
     <string name="home_sent">Sent</string>
     <string name="home_stats_title">Stats</string>
-    <string name="home_subtitle">%1$s · Received today %2$d</string>
+    <string name="home_subtitle">%1$s · %2$s</string>
     <string name="home_sync_error">Sync failed for %1$s</string>
     <string name="home_tile_follow_ups">Follow-ups due</string>
     <string name="home_tile_risky">Risky unread</string>

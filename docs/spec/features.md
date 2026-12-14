@@ -13,7 +13,7 @@
 | 列表行：发件人头像、主题、摘要、时间、未读、星标、附件、标签、分类、风险、需回复、等回复信息 | | ✅ |
 | 滑动操作（归档、删除）与长按多选批量：已读/未读/星标/归档/移到收件箱/删除/垃圾/取消需回复 | `POST /api/v1/threads/batch` | ✅ 乐观更新，失败回滚；「移到垃圾邮件」服务端的会话接口没有，改走 `POST /api/v1/messages/batch` |
 | 全部标为已读 | `POST /api/v1/threads/mark-read` | ✅ 按当前列表范围，需确认 |
-| 手动同步（单个/全部邮箱） | `POST /api/admin/accounts/:id/sync`、`/accounts/sync` | ✅ 菜单项，范围随当前列表 |
+| 手动同步（单个/全部邮箱） | `POST /api/admin/accounts/:id/sync`、`/accounts/sync` | ✅ 菜单项，范围随当前列表；请求期间禁用菜单项，不显示顶栏转圈（见 [XXXX](../adr/XXXX-polish-mail-sync-indicator.md)） |
 | 搜索：关键词与搜索语法（中文写法转换同网页） | `GET /api/v1/threads?q=` | ✅ 快捷筛选、最近搜索、条件补全；发件人/收件人的联系人补全未做 |
 | AI 语义搜索结果 | `POST /api/v1/search/semantic` | ✅ |
 | 实时刷新（SSE `messages.*`、`account.status`） | `GET /api/v1/events` | ✅ 同时处理 `followups.updated`，事件突发合并为一次刷新 |
@@ -71,7 +71,7 @@
 | 功能 | 接口 | 状态 |
 |---|---|---|
 | 联系人：搜索、收发计数、最近往来、备注名、忽略发件人 | `/api/admin/contacts`、`/api/admin/ignored-senders` | ✅ 点开后可写信、看来信、改备注、开关「不分析」；按域名新增忽略留在网页 |
-| 订阅：按打开率排序，全部/已忽略/已退订，一键退订 | `GET /api/v1/subscriptions`、`POST /api/v1/messages/:id/unsubscribe` | 🟨 筛选、计数、分页、退订（一键/邮件/网页）已做；列表固定近 90 天、按数量排序，没有打开率排序切换 |
+| 订阅：按邮件数/打开率/最近排序（升降序），全部/已忽略/已退订，一键退订 | `GET /api/v1/subscriptions`、`POST /api/v1/messages/:id/unsubscribe` | ✅ 顶栏排序菜单（默认邮件数降序，只缓存默认顺序）；筛选、计数、分页、退订（一键/邮件/网页）已做；列表固定近 90 天 |
 
 ## AI 助手（feature:assistant）
 
@@ -80,6 +80,7 @@
 | 会话列表（缓存优先）、新对话、重命名、删除（长按菜单，乐观更新） | `/api/admin/assistant/conversations` | ✅ |
 | 对话：流式回答（SSE）、工具步骤一行显示、引用来源（`[#id]` 行内链接与芯片）跳转会话、Markdown 渲染、停止生成、失败重试 | `POST /api/admin/assistant/chat` | ✅ |
 | 模型与推理强度选择（顶栏菜单，只在有可选项时出现，选择记住） | `GET /api/admin/assistant/models` | ✅ |
+| 对话页顶栏：标题、副标题（当前模型与强度）、模型菜单、更多菜单（重命名、删除；新对话在有 id 之前不出现） | `PATCH/DELETE /api/admin/assistant/conversations/:id` | ✅ |
 | 以邮件为上下文提问（可移除的主题芯片） | `context.threadId` | ✅ |
 
 说明：界面尚未在设备上验证（并行开发期间不使用模拟器）；思考过程文字与用量信息只解析、不显示；入口 `Route.AssistantChat(contextThreadId)` 由 reader 的「问 AI」调用。

@@ -97,12 +97,11 @@ internal fun OverviewScreen(
             DayPart.Afternoon -> stringResource(R.string.home_greeting_afternoon)
             DayPart.Evening -> stringResource(R.string.home_greeting_evening)
         }
-    val title = if (state.username.isBlank()) greeting else stringResource(R.string.home_hello, greeting, state.username)
     val today = remember { LocalDate.now() }
     val date = remember(today) { dateLine(today) }
-    val received = state.stats?.receivedToday
-    val subtitle = if (received != null) stringResource(R.string.home_subtitle, date, received) else date
-    PageScaffold(title = title, subtitle = subtitle, onBack = null, bottomInset = bottomInset) { padding ->
+    // The greeting alone is the large title (greeting plus a long user name wrapped onto two lines); who and when go below it.
+    val subtitle = if (state.username.isBlank()) date else stringResource(R.string.home_subtitle, state.username, date)
+    PageScaffold(title = greeting, subtitle = subtitle, onBack = null, bottomInset = bottomInset) { padding ->
         when {
             !state.hasData && state.error != null -> ErrorState(state.error.userMessage(), onRetry, Modifier.padding(padding))
 

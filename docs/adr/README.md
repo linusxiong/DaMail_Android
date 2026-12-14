@@ -19,6 +19,8 @@
 | [0015](0015-overview-analytics-people.md) | 概览、统计、联系人与订阅的实现取舍 | Accepted |
 | [0016](0016-compose-draft-sync.md) | 写信：草稿保存、发送与撤销 | Accepted |
 | [0017](0017-reader-rendering.md) | 阅读页：邮件正文渲染边界与附件分享 | Accepted |
+| [XXXX](XXXX-polish-mailto.md) | mailto: 链接带主题、正文、抄送、密送 | Accepted |
+| [XXXX](XXXX-polish-mail-sync-indicator.md) | 邮件列表：不再用顶栏转圈表示「正在同步」 | Accepted |
 
 ## 模板
 
