@@ -74,6 +74,12 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object About : Route
+
+    @Serializable
+    data object WebPages : Route
+
+    @Serializable
+    data object Licenses : Route
 }
 
 /** What a thread list shows. Maps 1:1 to GET /api/v1/threads query parameters. */

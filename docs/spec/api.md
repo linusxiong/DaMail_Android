@@ -106,3 +106,15 @@ SSE。事件：`ready`、`ping`（25 秒）、`messages.new {accountId, folderId
 - 回答里用 `[#<邮件 id>]` 引用邮件（消息 id，不是会话 id）。
 - 客户端忽略未知 `type`、非 JSON 块和缺必需字段的事件；文本增量约每 50 ms 合并一次再渲染。
 - 空闲读超时放宽到 300 秒：模型长时间思考时服务端不发任何字节。
+
+## 设置与后台通知（feature:settings）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/admin/accounts/:id/sync` | 无请求体；开始同步该邮箱并立即返回 `{ok:true}`，进度通过 SSE `account.status`（`syncing` → `idle`/`error`）到达。同步被服务端关闭（`SYNC_ENABLED=false`）时 409 |
+| POST | `/api/admin/accounts/sync` | 无请求体；轮询所有邮箱，**全部完成后**才返回 `{ok:true, count}`（可能较久，客户端读超时 60 秒） |
+| GET | `/api/admin/updates[?refresh=1]` | `{enabled, repo, latest: {tag, name, url, publishedAt, body} \| null, checkedAt, error}`。服务端缓存 GitHub 查询（成功 6 小时、失败 30 分钟），`refresh=1` 立即重查（最短间隔 1 分钟）。`enabled=false` 表示运维关闭了检查。不含服务端自身版本号 |
+| PUT | `/api/auth/locale` | `{locale: "zh-CN" \| "en"}`；App 只在用户**主动**切换语言时调用（选「跟随系统」时发设备语言对应的值），不在启动时自动同步，避免与网页端互相覆盖 |
+| GET | `/api/v1/threads?view=inbox&limit=50` | 后台检查用：按时间倒序的收件箱会话。判断新邮件用 `unread`、`latestMessageId`（全局递增，作水位线）、`lastDate`、`threadId`/`copyThreadIds`（同一封邮件被多个邮箱收到时服务端合并成一行，其余会话 id 列在 `copyThreadIds`） |
+
+后台新邮件检查的行为见 [ADR 0013](../adr/0013-settings-and-background-notifications.md)；通知点击进入会话的 Intent 形状见 [security.md](security.md)。

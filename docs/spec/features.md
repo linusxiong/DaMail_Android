@@ -88,13 +88,13 @@
 
 | 功能 | 接口 | 状态 |
 |---|---|---|
-| 外观：跟随系统/浅色/深色，动态取色 | 本地 | ⬜ |
-| 语言：系统单应用语言；同步服务端语言 | `PUT /api/auth/locale` | ⬜ |
-| 通知：开关、权限请求、后台检查（WorkManager） | 本地 + `GET /api/v1/stats`、`/threads` | ⬜ |
-| 邮箱状态：同步状态、错误、上次同步、手动同步 | `GET /api/v1/accounts`、`POST /api/admin/accounts/:id/sync` | ⬜ |
-| 关于：App 版本、服务端更新状态、开源许可 | `GET /api/admin/updates` | ⬜ |
-| 在网页中打开（各网页配置页的入口） | Custom Tab | ⬜ |
-| 退出登录（仅本机） | 本地 | ⬜ |
+| 外观：跟随系统/浅色/深色，动态取色 | 本地 | ✅ |
+| 语言：系统单应用语言；同步服务端语言 | `PUT /api/auth/locale` | ✅ Android 13+ 在 App 内选（跟随系统/简体中文/English）；12/12L 没有单应用语言，点击打开系统语言设置（[ADR 0013](../adr/0013-settings-and-background-notifications.md)） |
+| 通知：开关、权限请求、后台检查（WorkManager） | 本地 + `GET /api/v1/threads?view=inbox` | 🟨 逻辑与单元测试完成（基线、去重、跨邮箱副本、前台不通知、调度）；真机后台投递待验证 |
+| 邮箱状态：同步状态、错误、上次同步、手动同步 | `GET /api/v1/accounts`、`POST /api/admin/accounts/:id/sync`、`/accounts/sync`、SSE `account.status` | ✅ |
+| 关于：App 版本、服务端更新状态、开源许可 | `GET /api/admin/updates` | ✅ 服务端不暴露自身版本，只显示 GitHub 最新版本与检查时间；许可为静态列表（带目录覆盖测试） |
+| 在网页中打开（各网页配置页的入口） | Custom Tab | ✅ 邮箱管理页内有「添加邮箱」直达；其余入口在「在网页中打开」列表 |
+| 退出登录（仅本机） | 本地 | ✅ 确认框；会话变为未登录时自动取消后台任务、清通知和基线 |
 
 ## 留在网页（不在 App 实现）
 

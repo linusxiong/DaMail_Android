@@ -14,6 +14,7 @@
 | [0010](0010-rich-text-editor.md) | 写信编辑器：compose-rich-editor | Accepted |
 | [0011](0011-modules.md) | 多模块结构与并行开发的文件归属 | Accepted |
 | [0012](0012-assistant-streaming.md) | AI 助手：流式对话、会话路由与引用 | Accepted |
+| [0013](0013-settings-and-background-notifications.md) | 设置页与后台新邮件通知的具体做法 | Accepted |
 
 ## 模板
 

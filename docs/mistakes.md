@@ -51,11 +51,25 @@
 - **SSE 里 `callbackFlow` 默认缓冲只有 64，`trySend` 满了只返回失败、不报错，事件被静默丢掉。** 文本增量不能丢。
   规则：不能丢的流在 `callbackFlow { … }` 后加 `.buffer(Channel.UNLIMITED)`（`AssistantStream` 已这样做；`LiveEventSource` 没有，它的刷新类事件可丢）。
 
-## Kotlin 与测试
+## Kotlin 与 Lint
 
-- **Kotlin 的块注释会嵌套，KDoc 里写路径通配符 `/api/admin/*` 里的 `/*` 会再开一层注释**，整个文件报 `Unclosed comment`，
-  位置指向文件末尾。规则：KDoc 里不写 `/*`，用「`/api/admin` 下的路由」之类的写法。
-- **协程边界会复制异常（栈追踪恢复）**：Turbine 的 `awaitError()` 拿到的不是原来的异常对象，`assertSame(原异常, …)` 失败。
-  规则：断言类型和 message。
+- **Kotlin 的块注释会嵌套：KDoc 里写 `/api/admin/*` 里的 `/*` 会再开一层注释**，文件末尾报 `Unclosed comment`，
+  错误位置离原因很远。规则：注释里不写 `/*`，改写成文字（「`/api/admin` 下的路由」）或用 `:id` 之类的占位。（两个代理各踩了一次）
+- **ktlint 要求 `const val` 用 SCREAMING_SNAKE_CASE**（`ProjectUrl`、`MaxAge` 会被 spotless 拒绝）。规则：一开始就按大写下划线写。
+- **在 Composable 里读 `Locale.getDefault()` 是 lint 错误（`NonObservableLocale`），会让 `lintDebug` 失败。**
+  规则：用 `LocalLocale.current.platformLocale`。
 - **没有源码时别猜第三方库的参数名**：`markdownAlertColors(isDark = …)` 编译失败（实际叫 `darkTheme`）；aar 里 `javap` 看不到参数名。
   规则：到上游仓库看源码（raw.githubusercontent.com），或只用位置参数。
+
+## 测试
+
+- **协程边界会复制异常（栈追踪恢复）**：Turbine 的 `awaitError()` 拿到的不是原来的异常对象，`assertSame(原异常, …)` 失败。
+  规则：断言类型和 message。
+- **DataStore 的文件读写不在测试调度器上，`advanceUntilIdle()` 等不到它。** 用 `StandardTestDispatcher` 改了设置后立刻
+  `expectMostRecentItem()` 拿到的还是旧值。规则：涉及 DataStore 的 ViewModel 测试用 `UnconfinedTestDispatcher`，
+  并用 Turbine 的 `awaitItem()` 循环等到目标状态。
+- **Robolectric 的 Compose 测试默认屏幕只有约 470dp 高**，`LazyColumn` 下半部分的行根本不会被组合，`assertIsDisplayed()` 报「not displayed」。
+  规则：测试类加 `@Config(qualifiers = "w411dp-h2400dp-xxhdpi")`。
+- **`performClick()` 之后直接 `waitUntil { 读状态 }` 永远等不到**：点击事件要主线程消息队列处理过才生效，`waitUntil` 不会处理。
+  规则：点击后先 `waitForIdle()` 再轮询；读 DataStore 用 `runBlocking(Dispatchers.Default) { … }`，不要在主线程 `runBlocking`。
+- **`OverlayDialog` 默认渲染在最外层 miuix `Scaffold` 里**，没有它对话框根本不出现（MainScreen 有，测试里要自己套一层 `Scaffold`）。

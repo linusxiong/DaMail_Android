@@ -14,6 +14,7 @@ import app.damail.android.core.data.settings.AppSettings
 import app.damail.android.core.ui.LocalAppGraph
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.theme.DamailTheme
+import app.damail.android.feature.settings.notifications.NotificationIntents
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
@@ -24,7 +25,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val graph = (application as DamailApplication).graph
-        handleIntent(intent)
+        // Only the launch intent: a recreated activity (rotation, language change) must not replay it.
+        if (savedInstanceState == null) handleIntent(intent)
 
         // Keep the system splash until the stored session is known (no sign-in screen flash).
         val content = findViewById<android.view.View>(android.R.id.content)
@@ -57,9 +59,15 @@ class MainActivity : ComponentActivity() {
     /**
      * The activity is exported (launcher, mailto:), so every intent is untrusted input
      * (docs/spec/security.md): only known shapes are accepted, values are length-checked.
+     * Known shapes: `mailto:` (compose) and the notification tap (open a thread).
      */
     private fun handleIntent(intent: Intent?) {
-        val data = intent?.data ?: return
+        if (intent == null) return
+        NotificationIntents.threadIdOf(intent)?.let {
+            pendingRoute.value = Route.Thread(it)
+            return
+        }
+        val data = intent.data ?: return
         if (intent.action == Intent.ACTION_SENDTO && data.scheme == "mailto") {
             val to = data.schemeSpecificPart?.substringBefore('?')?.take(MAX_ADDRESS_LENGTH)
             pendingRoute.value = Route.Compose(to = to?.takeIf { it.isNotBlank() })

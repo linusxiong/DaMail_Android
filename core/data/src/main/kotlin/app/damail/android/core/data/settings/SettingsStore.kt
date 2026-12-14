@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 enum class ThemeMode { System, Light, Dark }
@@ -28,6 +29,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val dynamic = booleanPreferencesKey("dynamic_color")
         val notifications = booleanPreferencesKey("notifications")
         val remoteImages = booleanPreferencesKey("load_remote_images")
+        val notificationPrompted = booleanPreferencesKey("notification_prompted")
     }
 
     val settings: Flow<AppSettings> =
@@ -49,4 +51,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     suspend fun setNotifications(value: Boolean) = store.edit { it[Keys.notifications] = value }
 
     suspend fun setLoadRemoteImages(value: Boolean) = store.edit { it[Keys.remoteImages] = value }
+
+    /** Whether the one-time POST_NOTIFICATIONS prompt after sign-in was already shown (never nag). */
+    suspend fun notificationPromptShown(): Boolean = store.data.first()[Keys.notificationPrompted] ?: false
+
+    suspend fun markNotificationPromptShown() = store.edit { it[Keys.notificationPrompted] = true }
 }
