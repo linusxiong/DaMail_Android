@@ -36,7 +36,8 @@
   那段代码，替换没生效，错题本却记成了「已修复」，直到另一个代理发现。规则：修改代码用 Edit 工具（匹配失败会报错）；
   脚本替换必须先 `assert old in s`；修复后用测试或 grep 验证，再写进错题本。
 - **共享网络命名空间的容器（`network_mode: service:app`）在 app 重启后会断网。** 测试实例 app 容器崩溃重启后，
-  GreenMail 连不上（宿主机 `13025` 能连但立刻断开）。规则：app 设 `restart: unless-stopped`；app 重启后执行
+  GreenMail 连不上（宿主机 `13025` 能连但立刻断开）。另外 db 曾经没设重启策略，WSL 重启后只有 app 自动起来，连不上 db 一直崩溃重启。
+  规则：compose 里每个服务都设 `restart: unless-stopped`；app 重启后执行
   `docker restart damail-testenv-greenmail-1` 并重新灌数据（`tools/testenv/up.sh` 已处理）。并行代理不要自己重启共享实例，告诉负责人。
 - **worktree 可能从 `main` 而不是 `dev` 切出**：开工时只有 LICENSE 和 README，缺 docs 与全部代码（五个代理都遇到）。
   规则：开工第一步 `git log --oneline` 加 `ls` 确认基线含 `dev` 的提交；不对且自己分支还没有提交时 `git merge --ff-only dev`。

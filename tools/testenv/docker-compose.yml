@@ -5,6 +5,8 @@ name: damail-testenv
 services:
   db:
     image: pgvector/pgvector:pg17
+    # Without it a WSL/Docker restart brings the app back but not its database (crash loop).
+    restart: unless-stopped
     environment:
       POSTGRES_USER: damail
       POSTGRES_PASSWORD: damail
