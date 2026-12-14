@@ -44,10 +44,11 @@
   规则：联调本地测试实例用 `adb reverse tcp:18787 tcp:18787`，App 里填 `http://127.0.0.1:18787`。
 - **Bash 工具实际是 zsh：`$var` 不会按空格拆分。** `cmd $names` 被当成一个超长参数；`ADB="adb -s X"; $ADB ...`
   会被当成一个不存在的命令名（犯过两次）。规则：多词展开用 `bash -c` 包起来或用数组；adb 设备用 `ANDROID_SERIAL` 环境变量指定。
-- **并行编译把共享模拟器「饿死」了。** 四个代理同时编译时，宿主负载冲到 78（20 核），模拟器 CPU 线程超过 15 秒没响应，
-  被模拟器自己的卡死检测结束，所有代理的截图都中断了。规则：`tools/gradlew-locked` 以 `nice -n 10` 运行并限制
-  `--max-workers=8`；模拟器用 `nice -n -5` 启动；模拟器从 `adb devices` 消失时，先看 `emulator.log` 里有没有
-  `hanging thread`，再按 `docs/dev/setup.md` 重启，用户数据会保留。
+- **共享模拟器在宿主过载时被自己的卡死检测结束（一小时内两次）。** 第一次是四个代理同时编译，负载 78（20 核）；
+  第二次是内存：宿主没有 swap，内存 PSI full 达到 61%，模拟器 CPU 线程超过 15 秒没响应。测试实例的 app 容器也跟着重启。
+  规则：`tools/gradlew-locked` 以 `nice -n 10` 运行并限制 `--max-workers=8`；模拟器以 `nice -n -5`、`-memory 2048`
+  启动，并由守护脚本在消失后自动拉起（用户数据保留，`adb reverse` 要重做）；看到 `hanging thread` 先查
+  `/proc/pressure/memory`；测试实例重启后执行 `tools/testenv/up.sh` 并重新灌数据。
 
 ## Kotlin 与 Lint
 

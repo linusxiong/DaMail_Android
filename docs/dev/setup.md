@@ -32,13 +32,14 @@ GreenMail 与 DaMail 共享网络命名空间：DaMail 只允许对回环地址�
 ```bash
 sdkmanager "system-images;android-33;google_apis;x86_64"
 avdmanager create avd -n damail33 -k "system-images;android-33;google_apis;x86_64" -d pixel_7
-nice -n -5 emulator -avd damail33 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 3072 -cores 4 -no-snapshot-save
+nice -n -5 emulator -avd damail33 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 2048 -cores 4 -no-snapshot-save
 adb -s emulator-5554 shell wm size 1216x2640 && adb -s emulator-5554 shell wm density 560
 adb -s emulator-5554 reverse tcp:18787 tcp:18787
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb exec-out screencap -p > screen.png
 ```
-机器负载高时减少 `-cores`、`-memory`，并先 `./gradlew --stop` 释放 Gradle 守护进程。
+机器负载高时减少 `-cores`、`-memory`。宿主内存紧张（没有 swap）时，模拟器会被自己的卡死检测结束：
+用一个循环检查 `pgrep -f qemu-system.*damail33`，消失就按上面的命令重启，并重新执行 `wm` 和 `adb reverse`。
 
 ## 并行构建
 多个 worktree 同时开发时用 `tools/gradlew-locked <tasks>`：通过 `flock` 让构建串行执行，并复用同一个 Gradle 守护进程。
