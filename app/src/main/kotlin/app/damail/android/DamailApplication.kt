@@ -1,11 +1,15 @@
 package app.damail.android
 
 import android.app.Application
+import android.content.ComponentName
 import android.os.StrictMode
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.work.Configuration
 import app.damail.android.core.data.AppGraph
+import app.damail.android.feature.settings.notifications.NewMailBackground
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
@@ -14,9 +18,23 @@ import java.util.concurrent.TimeUnit
 
 class DamailApplication :
     Application(),
-    SingletonImageLoader.Factory {
+    SingletonImageLoader.Factory,
+    Configuration.Provider {
     lateinit var graph: AppGraph
         private set
+
+    /** Background new-mail check (ADR 0007): scheduling follows the session and the notification switch. */
+    private val newMail by lazy {
+        NewMailBackground(
+            graph = graph,
+            activity = ComponentName(this, MainActivity::class.java),
+            isForeground = { ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) },
+        )
+    }
+
+    /** On-demand WorkManager setup (the default initializer is removed in the manifest) so workers can reach the graph. */
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(newMail.workerFactory).build()
 
     override fun onCreate() {
         super.onCreate()
@@ -35,6 +53,7 @@ class DamailApplication :
             },
         )
         graph.appScope.launch { graph.cache.trim(TimeUnit.DAYS.toMillis(30)) }
+        newMail.start()
     }
 
     /** Images (sender icons, inline attachments) go through the authenticated client. */

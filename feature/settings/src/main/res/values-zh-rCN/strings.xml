@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 设置标签页 -->
+    <string name="settings_title">设置</string>
+    <string name="settings_mailboxes">邮箱管理</string>
+    <string name="settings_appearance">外观设置</string>
+    <string name="settings_language">语言设置</string>
+    <string name="settings_notifications">通知</string>
+    <string name="settings_about">关于 DaMail</string>
+    <string name="settings_sign_out">退出登录</string>
+    <string name="settings_on">已开启</string>
+    <string name="settings_off">已关闭</string>
+    <string name="settings_follow_system">跟随系统</string>
+
+    <!-- 外观 -->
+    <string name="settings_theme_mode">模式</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_dynamic_color">动态取色</string>
+
+    <!-- 语言 -->
+    <string name="settings_locale_save_failed">语言没能保存到账号，只在这台设备上生效</string>
+
+    <!-- 通知 -->
+    <string name="settings_new_mail_notifications">新邮件</string>
+    <string name="settings_blocked_in_system">系统通知已关闭</string>
+    <string name="settings_system_notification_settings">系统通知设置</string>
+    <string name="settings_last_checked">上次检查 %1$s</string>
+    <string name="settings_channel_new_mail">新邮件</string>
+    <string name="settings_unknown_sender">(未知发件人)</string>
+    <string name="settings_no_subject">(无主题)</string>
+    <plurals name="settings_new_messages">
+        <item quantity="other">收到 %1$d 封新邮件</item>
+    </plurals>
+
+    <!-- 邮箱 -->
+    <string name="settings_status_idle">正常</string>
+    <string name="settings_status_syncing">同步中</string>
+    <string name="settings_status_connecting">连接中</string>
+    <string name="settings_status_error">异常</string>
+    <string name="settings_status_disabled">已停用</string>
+    <string name="settings_last_sync">最后同步 %1$s</string>
+    <string name="settings_never">从未</string>
+    <plurals name="settings_unread_count">
+        <item quantity="other">未读 %1$d 封</item>
+    </plurals>
+    <string name="settings_sync_now">立即同步</string>
+    <string name="settings_sync_all">全部同步</string>
+    <string name="settings_sync_started">已开始同步</string>
+    <string name="settings_no_accounts">暂无邮箱</string>
+    <string name="settings_add_account">添加邮箱</string>
+
+    <!-- 关于 -->
+    <string name="settings_version">版本 %1$s</string>
+    <string name="settings_latest_is">GitHub 上的最新版本是 %1$s</string>
+    <string name="settings_no_remote_release">GitHub 上还没有发布版本</string>
+    <string name="settings_check_failed">检查失败：%1$s</string>
+    <string name="settings_check_disabled">已关闭检查更新</string>
+    <string name="settings_check_updates">检查更新</string>
+    <string name="settings_view_changes">查看更新内容</string>
+    <string name="settings_github">GitHub</string>
+    <string name="settings_feedback">反馈问题</string>
+    <string name="settings_licenses">开源许可</string>
+
+    <!-- 在网页中打开：分组与页面（与网页端同名） -->
+    <string name="settings_web_group_accounts">邮箱接入</string>
+    <string name="settings_web_group_api">开放接口</string>
+    <string name="settings_web_group_ai">智能</string>
+    <string name="settings_web_group_security">安全</string>
+    <string name="settings_web_group_notify">通知</string>
+    <string name="settings_web_group_other">其他</string>
+    <string name="settings_web_accounts">邮箱管理</string>
+    <string name="settings_web_oauth_apps">授权应用</string>
+    <string name="settings_web_proxies">代理设置</string>
+    <string name="settings_web_mcp">接入方式</string>
+    <string name="settings_web_api_keys">API Key</string>
+    <string name="settings_web_oauth_settings">OAuth 设置</string>
+    <string name="settings_web_oauth_grants">OAuth 授权</string>
+    <string name="settings_web_ai_models">模型配置</string>
+    <string name="settings_web_ai_analysis">邮件分析</string>
+    <string name="settings_web_ai_labels">分类与标签</string>
+    <string name="settings_web_ai_prompts">提示词</string>
+    <string name="settings_web_ai_rules">收信规则</string>
+    <string name="settings_web_ai_requests">请求记录</string>
+    <string name="settings_web_ai_stats">用量统计</string>
+    <string name="settings_web_security_mode">检测方式</string>
+    <string name="settings_web_security_rules">检测规则</string>
+    <string name="settings_web_security_brands">品牌规则</string>
+    <string name="settings_web_security_trusted">信任名单</string>
+    <string name="settings_web_notify_channels">通知渠道</string>
+    <string name="settings_web_notify_deliveries">推送记录</string>
+    <string name="settings_web_reports">报告设置</string>
+    <string name="settings_web_audit">审计日志</string>
+</resources>

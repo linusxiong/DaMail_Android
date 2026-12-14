@@ -15,6 +15,7 @@ import app.damail.android.feature.assistant.AssistantTab
 import app.damail.android.feature.home.HomeTab
 import app.damail.android.feature.mail.MailTab
 import app.damail.android.feature.settings.SettingsTab
+import app.damail.android.feature.settings.notifications.NotificationPermissionPrompt
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -50,6 +51,8 @@ fun MainScreen() {
             }
         },
     ) { padding ->
+        // One-time notification permission request after sign-in (Android 13+).
+        NotificationPermissionPrompt()
         Box(Modifier.fillMaxSize()) {
             val inset = padding.calculateBottomPadding().takeIf { it > 0.dp } ?: BottomBarInset
             holder.SaveableStateProvider(navigator.tab) {

@@ -37,3 +37,22 @@
 - **模拟器里的 App 访问 `10.0.2.2` 会超时**（新版模拟器 App 走 wlan 10.0.2.16，shell 能通 App 不通）。
   规则：联调本地测试实例用 `adb reverse tcp:18787 tcp:18787`，App 里填 `http://127.0.0.1:18787`。
 - **`adb shell input text` 在密码框里会丢字符。** 规则：自动化输入后先截图核对字符数，或分段输入。
+
+## Kotlin 与 Lint
+
+- **Kotlin 的块注释可以嵌套：KDoc 里写 `/api/admin/*` 里的 `/*` 会开启一层新注释**，文件末尾报 `Unclosed comment`，
+  错误位置离原因很远。规则：注释里写路径通配符时改写成文字（「admin 接口」）或用 `:id` 之类的占位。
+- **ktlint 要求 `const val` 用 SCREAMING_SNAKE_CASE**（`ProjectUrl`、`MaxAge` 会被 spotless 拒绝）。规则：一开始就按大写下划线写。
+- **在 Composable 里读 `Locale.getDefault()` 是 lint 错误（`NonObservableLocale`），会让 `lintDebug` 失败。**
+  规则：用 `LocalLocale.current.platformLocale`。
+
+## 测试
+
+- **DataStore 的文件读写不在测试调度器上，`advanceUntilIdle()` 等不到它。** 用 `StandardTestDispatcher` 改了设置后立刻
+  `expectMostRecentItem()` 拿到的还是旧值。规则：涉及 DataStore 的 ViewModel 测试用 `UnconfinedTestDispatcher`，
+  并用 Turbine 的 `awaitItem()` 循环等到目标状态。
+- **Robolectric 的 Compose 测试默认屏幕只有约 470dp 高**，`LazyColumn` 下半部分的行根本不会被组合，`assertIsDisplayed()` 报「not displayed」。
+  规则：测试类加 `@Config(qualifiers = "w411dp-h2400dp-xxhdpi")`。
+- **`performClick()` 之后直接 `waitUntil { 读状态 }` 永远等不到**：点击事件要主线程消息队列处理过才生效，`waitUntil` 不会处理。
+  规则：点击后先 `waitForIdle()` 再轮询；读 DataStore 用 `runBlocking(Dispatchers.Default) { … }`，不要在主线程 `runBlocking`。
+- **`OverlayDialog` 默认渲染在最外层 miuix `Scaffold` 里**，没有它对话框根本不出现（MainScreen 有，测试里要自己套一层 `Scaffold`）。
