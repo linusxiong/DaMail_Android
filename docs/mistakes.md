@@ -49,14 +49,15 @@
 
 - **Kotlin 的块注释会嵌套：KDoc 里写 `/api/admin/*` 里的 `/*` 会再开一层注释**，文件末尾报 `Unclosed comment`，
   错误位置离原因很远（三个代理各踩了一次）。规则：注释里不写 `/*`，改写成文字（「`/api/admin` 下的路由」）或用 `:id` 之类的占位。
-- **ktlint 要求 `const val` 用 SCREAMING_SNAKE_CASE**（`ProjectUrl`、`MaxAge` 会被 spotless 拒绝）。规则：一开始就按大写下划线写。
-- **ktlint 的 max-line-length 会拦住测试里过长的 JSON 字符串拼接。** 规则：长 JSON 用多行原始字符串加 `trimIndent()`。
+- **ktlint 的命名与行宽**：`const val` 用 SCREAMING_SNAKE_CASE（`ProjectUrl`、`MaxAge` 会被拒绝）；只有 `@Composable` 函数可以大驼峰；
+  行宽上限 140（长 CSS/正则拆成多段拼接，测试里的长 JSON 用多行原始字符串加 `trimIndent()`）。规则：写完先跑 `spotlessApply`。
 - **Compose lint 的几条硬错误**（会让 `lintDebug` 失败）：composable 里读 `Locale.getDefault()`（`NonObservableLocale`）→ 用
   `LocalLocale.current.platformLocale`；`remember { 改外部对象 }`（返回 Unit）→ 用 `rememberSaveable(saver) { … }` 或 `SideEffect`。
   另外 `BasicTextField(value: String, …)` 已弃用，新代码用 `TextFieldState` 的重载（监听变化用 `snapshotFlow`）。
 - **没有源码时别猜第三方库的参数名**：`markdownAlertColors(isDark = …)` 编译失败（实际叫 `darkTheme`）；aar 里 `javap` 看不到参数名。
   规则：到上游仓库看源码（raw.githubusercontent.com），或只用位置参数。
-
+- **lint 的 `NewApi` 按 minSdk 31 检查 JDK 方法**：`InputStream.readNBytes` 要 API 33，单元测试通过但 `lintDebug` 失败。
+  规则：用平台通用的写法（手写读循环）；改完先跑 `:feature:<x>:lintDebug`，别留到最后。
 ## Compose 与 miuix
 
 - **不要把含集合的模型声明为稳定，也不要用 ImmutableList。** 骨架最初加了 `compose-stability.conf`
@@ -65,6 +66,12 @@
   规则：先读该技能再做性能相关的决定；ViewModel 只在数据真正变化时发出新实例。
 - **miuix 的对话框、底部弹层要放在 Scaffold 的内容里。** `OverlayDialog`/`OverlayBottomSheet` 挂在祖先 miuix `Scaffold`
   的弹层宿主上：放在 `PageScaffold` 外面（兄弟位置）或测试里没有外层 `Scaffold` 时，根本不出现。
+
+- **`DamailIcons.X` 是 `@Composable` getter，不能在 `remember { }`、`DropdownItem` 的 lambda 等非 Composable
+  lambda 里读。** 一个菜单项列表放进 `remember` 就编译失败。规则：菜单条目直接在 Composable 里构建（条目少，
+  不值得 `remember`），或先把图标取到局部变量再捕获。
+- **miuix `DropdownItem.icon` 的类型是 `@Composable ((Modifier) -> Unit)?`，用 `icon?.let { { m -> … } }` 推不出 Composable
+  lambda。** 规则：声明带类型的局部变量 `val c: (@Composable (Modifier) -> Unit)? = if (icon == null) null else { m -> … }`。
 
 ## 网络与接口
 
@@ -79,7 +86,8 @@
   `Unauthorized`，登录时「用户名或密码错误」变成了通用的「登录失败」。规则：所有错误状态都先解析 `error` 字段再分类（`ApiCallTest` 覆盖）。
 - **SSE 里 `callbackFlow` 默认缓冲只有 64，`trySend` 满了只返回失败、不报错，事件被静默丢掉。** 文本增量不能丢。
   规则：不能丢的流在 `callbackFlow { … }` 后加 `.buffer(Channel.UNLIMITED)`（`AssistantStream` 已这样做；`LiveEventSource` 没有，它的刷新类事件可丢）。
-
+- **`apiCall` 拿不到响应头**（`DamailException.Http` 没有 `Retry-After`），翻译排队已满时无法按服务端给的秒数暂停。
+  规则：需要响应头的接口返回 `retrofit2.Response<T>`，在 core:network 里包一个只暴露自家类型的扩展，功能模块不依赖 Retrofit 类型。
 ## 测试
 
 - **`runTest` 里 `advanceUntilIdle()` 不会推进 `backgroundScope` 里的任务**（只剩后台任务就算空闲），被测协程永远不执行（两个代理都遇到）。

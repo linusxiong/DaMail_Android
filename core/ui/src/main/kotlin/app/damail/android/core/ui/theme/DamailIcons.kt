@@ -81,4 +81,6 @@ object DamailIcons {
     val FormatListBulleted: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_format_list_bulleted)
     val FormatListNumbered: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_format_list_numbered)
     val Code: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_code)
+    val Share: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_share)
+    val ExpandLess: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_expand_less)
 }

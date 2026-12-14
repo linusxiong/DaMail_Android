@@ -80,6 +80,10 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object Licenses : Route
+
+    // feature:reader (continued): original RFC 822 source of one message
+    @Serializable
+    data class MessageSource(val messageId: Long) : Route
 }
 
 /** What a thread list shows. Maps 1:1 to GET /api/v1/threads query parameters. */

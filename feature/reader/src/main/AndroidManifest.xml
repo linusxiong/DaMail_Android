@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!--
+            Hands downloaded attachments to other apps (open / share). Not exported; access is granted
+            per URI for the one intent, and only files under cache/attachments/ are reachable.
+        -->
+        <provider
+            android:name=".share.ReaderFileProvider"
+            android:authorities="${applicationId}.reader.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/reader_file_paths" />
+        </provider>
+    </application>
+</manifest>

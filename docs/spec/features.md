@@ -22,20 +22,20 @@
 
 | 功能 | 接口 | 状态 |
 |---|---|---|
-| 会话详情：多封邮件折叠/展开，收件人详情 | `GET /api/v1/threads/:id` | ⬜ |
-| HTML 正文（WebView，禁 JS，默认拦截远程图片，可单次加载），纯文本正文 | | ⬜ |
-| 内嵌图片（cid）与附件列表：预览、下载、分享 | `GET /api/v1/messages/:id/attachments/:index` | ⬜ |
-| 打开时标为已读；星标、已读/未读、归档、删除、移动 | `POST /api/v1/messages/batch` | ⬜ |
-| AI 洞察：摘要、分类、优先级、验证码（一键复制）、金额、截止日期、快递单号、待办；重新分析 | `POST /api/v1/messages/:id/reanalyze` | ⬜ |
-| 翻译 / 显示原文 | `POST /api/v1/messages/:id/translate` | ⬜ |
-| 安全提示（可疑/危险、信号、SPF/DKIM/DMARC），风险链接打开前确认 | message `security` | ⬜ |
-| 退订（一键 / 邮件 / 链接） | `POST /api/v1/messages/:id/unsubscribe` | ⬜ |
-| 跟进提醒：设置/取消 | `PUT/DELETE /api/v1/messages/:id/follow-up` | ⬜ |
-| 标签：查看与编辑 | `PUT /api/v1/messages/:id/labels`、`POST /api/v1/threads/labels` | ⬜ |
-| 需回复：忽略/恢复 | `dismiss_needs_reply` / `restore_needs_reply` | ⬜ |
-| 回复/全部回复/转发 → 写信 | `Route.Compose` | ⬜ |
-| 查看原始邮件（源码） | `GET /api/v1/messages/:id/raw` | ⬜ |
-| 「问 AI」：以本会话为上下文打开助手 | `Route.AssistantChat(contextThreadId)` | ⬜ |
+| 会话详情：多封邮件折叠/展开（最新、未读、定位的那封默认展开），收件人详情，邮箱与文件夹；地址点开：复制、TA 发来/发给 TA 的邮件、写信 | `GET /api/v1/threads/:id` | ✅ 不处理合并副本（`copyThreadIds`，路由里没有「合并视图」标记） |
+| HTML 正文（WebView，禁 JS，默认拦截远程图片，可单次加载），纯文本正文（可选择、链接可点） | | ✅ 见 ADR 0017 |
+| 内嵌图片（cid）与附件列表：预览、下载、分享 | `GET /api/v1/messages/:id/attachments/:index` | ✅ 预览交给系统应用（FileProvider + 选择器）；保存到「下载」 |
+| 打开时标为已读；星标、已读/未读、归档、删除、移动、垃圾 | `POST /api/v1/messages/batch` | ✅ |
+| AI 洞察：摘要、分类、优先级、验证码（一键复制）、金额、截止日期、快递单号、待办；重新分析 | `POST /api/v1/messages/:id/reanalyze` | ✅ |
+| 翻译 / 显示原文 | `POST /api/v1/messages/:id/translate` | ✅ 503 按 `Retry-After` 暂停 |
+| 安全提示（可疑/危险、信号、SPF/DKIM/DMARC），风险链接打开前确认 | message `security` | ✅ |
+| 退订（一键 / 邮件 / 链接） | `POST /api/v1/messages/:id/unsubscribe` | ✅ |
+| 跟进提醒：设置/取消 | `PUT/DELETE /api/v1/messages/:id/follow-up` | 🟨 预设 1/3/7/14 天；没有自选日期时间 |
+| 标签：查看与编辑 | `PUT /api/v1/messages/:id/labels`、`POST /api/v1/threads/labels` | ✅ 按邮件加减；不用会话级接口 |
+| 需回复：忽略/恢复 | `dismiss_needs_reply` / `restore_needs_reply` | ✅ |
+| 回复/全部回复/转发 → 写信 | `Route.Compose` | ✅ |
+| 查看原始邮件（源码） | `GET /api/v1/messages/:id/raw` | ✅ 显示前 256 KB；分享/保存完整 `.eml` |
+| 「问 AI」：以本会话为上下文打开助手 | `Route.AssistantChat(contextThreadId)` | ✅ |
 
 ## 写信（feature:compose）
 
