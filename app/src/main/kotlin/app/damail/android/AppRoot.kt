@@ -1,6 +1,7 @@
 package app.damail.android
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -24,6 +25,7 @@ import app.damail.android.feature.people.peopleEntries
 import app.damail.android.feature.reader.readerEntries
 import app.damail.android.feature.settings.settingsEntries
 import kotlinx.coroutines.flow.MutableStateFlow
+import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 
@@ -31,10 +33,15 @@ import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 fun AppRoot(pendingRoute: MutableStateFlow<Route?>) {
     val graph = LocalAppGraph.current
     val state by graph.session.state.collectAsStateWithLifecycle()
-    when (state) {
-        SessionState.Loading -> Box(Modifier.fillMaxSize())
-        SessionState.SignedOut -> SignInScreen()
-        is SessionState.SignedIn -> SignedInApp(pendingRoute)
+    // Root scaffold: owns no insets and no chrome. miuix renders every dialog/popup in the
+    // outermost Scaffold's host (renderInRootScaffold), so with this one in place an overlay works
+    // wherever a screen declares it, even outside its own PageScaffold (docs/mistakes.md).
+    Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
+        when (state) {
+            SessionState.Loading -> Box(Modifier.fillMaxSize())
+            SessionState.SignedOut -> SignInScreen()
+            is SessionState.SignedIn -> SignedInApp(pendingRoute)
+        }
     }
 }
 

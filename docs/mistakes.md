@@ -64,9 +64,10 @@
   把整个 core.model 声明为稳定，并引入了 kotlinx-collections-immutable。android/skills 的
   jetpack-compose-performance 明确反对：强跳过模式下按实例（`===`）比较，强制稳定会对列表做 O(n) 的 `equals()`。
   规则：先读该技能再做性能相关的决定；ViewModel 只在数据真正变化时发出新实例。
-- **miuix 的对话框、底部弹层要放在 Scaffold 的内容里。** `OverlayDialog`/`OverlayBottomSheet` 挂在祖先 miuix `Scaffold`
-  的弹层宿主上：放在 `PageScaffold` 外面（兄弟位置）或测试里没有外层 `Scaffold` 时，根本不出现。
-
+- **miuix 的对话框、弹层渲染在「最外层」Scaffold 的宿主里（`renderInRootScaffold` 默认 true）。** 页面之间没有公共根
+  Scaffold 时，写在 `PageScaffold` 外面（兄弟位置）的对话框静默不出现——阅读页的风险链接确认框、报告页的生成对话框都中招，
+  而单元测试因为自己套了 `Scaffold` 没发现（三次）。**已根治**：`AppRoot` 加了不占 inset 的根 `Scaffold`。
+  规则：Robolectric 测试里对话框外面也只套一层 `Scaffold`；真机/模拟器上把每个对话框点出来看一眼。
 - **`DamailIcons.X` 是 `@Composable` getter，不能在 `remember { }`、`DropdownItem` 的 lambda 等非 Composable
   lambda 里读。** 一个菜单项列表放进 `remember` 就编译失败。规则：菜单条目直接在 Composable 里构建（条目少，
   不值得 `remember`），或先把图标取到局部变量再捕获。

@@ -240,10 +240,11 @@ fun ThreadScreen(route: Route.Thread) {
                 else -> ErrorState(state.error?.userMessage().orEmpty(), onRetry = { vm.refresh() }, modifier = Modifier.padding(padding))
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding()))
+            // Inside the scaffold content: miuix overlays render in the nearest Scaffold's popup host;
+            // outside it (as a sibling) dialogs silently never appear (docs/mistakes.md).
+            Overlays(overlay, { overlay = it }, state, vm, navigator::push, context::openUrl, copy)
         }
     }
-
-    Overlays(overlay, { overlay = it }, state, vm, navigator::push, context::openUrl, copy)
 }
 
 @Composable
