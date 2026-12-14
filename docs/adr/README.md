@@ -13,6 +13,7 @@
 | [0009](0009-signing-and-distribution.md) | 签名与分发：GitHub Releases + F-Droid | Accepted |
 | [0010](0010-rich-text-editor.md) | 写信编辑器：compose-rich-editor | Accepted |
 | [0011](0011-modules.md) | 多模块结构与并行开发的文件归属 | Accepted |
+| [0012](0012-reader-rendering.md) | 阅读页：邮件正文渲染边界与附件分享 | Accepted |
 
 ## 模板
 

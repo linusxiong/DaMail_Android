@@ -67,4 +67,10 @@ object DamailIcons {
     val Add: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_add)
     val Sparkle: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_auto_awesome)
     val Draft: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_draft)
+    val Share: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_share)
+    val Code: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_code)
+    val Spam: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_report)
+    val ExpandLess: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_expand_less)
+    val MoveToInbox: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_move_to_inbox)
+    val StarFilled: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_star_fill)
 }

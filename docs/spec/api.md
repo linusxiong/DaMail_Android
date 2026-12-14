@@ -59,3 +59,25 @@ SSE。事件：`ready`、`ping`（25 秒）、`messages.new {accountId, folderId
 | 其他 | `GET /api/admin/icons/:domain`（发件人图标）、`GET /api/admin/updates` |
 
 > 注意：`/api/admin/*` 只接受会话 Cookie，API Key 访问会 401。
+
+## 阅读（`ReaderApi` + `MailApi.thread`，feature:reader）
+
+缓存键 `thread:<threadId>`（整个 `MailThread` 的 JSON）。请求体字段为 null 时省略。
+
+| 方法 | 路径 | 请求体 → 响应 |
+|---|---|---|
+| GET | `/api/v1/threads/:id` | → `{threadId, subject, messages[], copyThreadIds[], copiesFlagged}`；404 表示已不存在。`messages[]` 在列表字段之外还有 `text`、`html`（原始 HTML，未清洗）、`attachments[{index, filename, contentType, size, cid, inline}]`、`truncated`、`insight`、`labels`、`followUp`、`unsubscribe`、`translation`、`security` |
+| POST | `/api/v1/messages/batch` | `{ids[], action, folderId?}` → `{updated?, moved?, deleted?, destination?, ids?}`。`action`：`read unread star unstar archive trash inbox junk move delete dismiss_needs_reply restore_needs_reply`；`move` 必须带 `folderId`；邮箱没有垃圾箱时 `junk` 返回 400 |
+| PUT | `/api/v1/messages/:id/labels` | `{add?: id[], remove?: id[]}` → 该邮件现在的 `LabelBrief[]`（手动去掉的标签重新分析也不会再打回） |
+| PUT | `/api/v1/messages/:id/follow-up` | `{dueAt}`（ISO-8601，晚于现在、一年内）或 `{done: true}` → `{id, status, dueAt}`；DELETE → `{ok}` |
+| POST | `/api/v1/messages/:id/translate` | `{force}` → `Translation`（`html` 为替换了文字的原 HTML，纯文本邮件为 null）。AI 未启用 400；**排队已满 503 + `Retry-After: 30`**：客户端暂停翻译按钮这么多秒 |
+| POST | `/api/v1/messages/:id/reanalyze` | 空 → 202 `{queued: true}`；只入队，完成后 `messages.updated` 事件，`insight.createdAt` 变化即完成 |
+| POST | `/api/v1/messages/:id/unsubscribe` | 空 → `{method, status, message, url?, draftId?}`：`one-click`→`done|unconfirmed`，`mailto`→`done`（在发件箱排一封退订邮件），`link`→`opened`（只记录，网页由客户端打开）；失败 400 带原因 |
+| GET | `/api/v1/messages/:id/attachments/:index[?inline=1]` | 附件字节。不带 `inline` 一律 `application/octet-stream` + `attachment`；`inline=1` 仅对 png/jpeg/gif/webp/bmp/pdf/text 返回真实类型，其余仍是 octet-stream。**文件名在 `Content-Disposition`，以邮件元数据为准** |
+| GET | `/api/v1/messages/:id/raw` | 原始 RFC 822（`message/rfc822`，`attachment`） |
+
+客户端约定：
+- 附件与原始邮件用同一个带 Cookie 的 OkHttp 客户端流式写到 `cache/attachments/`，地址用占位主机 `http://damail.invalid/…`，由 `BaseUrlInterceptor` 改写到当前实例（含子路径前缀）。
+- 正文里的 `cid:<Content-ID>` 改写为 `https://damail.invalid/api/v1/messages/<id>/attachments/<index>?inline=1`，只由 WebView 客户端接管，不会真的发到网络（ADR 0012）。
+- `security.links[].href` 是服务端按 WHATWG URL 规范化后的地址；链接是否需要确认以此匹配（忽略末尾 `/` 差异），邮件整体 `dangerous` 时所有 http(s) 链接都需要确认。
+- 实时：事件 `messages.updated`、`messages.new`、`followups.updated` 的 `accountId` 属于本会话的邮箱时，延迟 400 ms 重新拉取会话。
