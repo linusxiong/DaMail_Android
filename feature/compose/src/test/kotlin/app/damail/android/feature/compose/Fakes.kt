@@ -81,6 +81,8 @@ internal class FakeMailApi(var accounts: List<AccountSummary> = emptyList()) : M
         ThreadPage()
 
     override suspend fun thread(threadId: String): MailThread = error("unused")
+
+    override suspend fun categories() = emptyList<app.damail.android.core.model.MailCategory>()
 }
 
 /** In-memory server: keeps drafts, bumps `revision` like the real one and records every call. */

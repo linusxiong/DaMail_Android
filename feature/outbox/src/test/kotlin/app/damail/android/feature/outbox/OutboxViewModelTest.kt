@@ -150,6 +150,8 @@ class OutboxViewModelTest {
             ThreadPage()
 
         override suspend fun thread(threadId: String): MailThread = error("unused")
+
+        override suspend fun categories() = emptyList<app.damail.android.core.model.MailCategory>()
     }
 
     private fun summary(id: Long, status: DraftStatus, updatedAt: String = "2026-12-14T09:00:00.000Z") =

@@ -68,6 +68,8 @@
 
 ## 网络与接口
 
+- **给共享接口（如 `MailApi`）加方法，会让其他模块里实现它的测试 Fake 编译失败**，而且要等合并后才暴露。
+  规则：改共享接口前 `grep -rn ": MailApi"` 找出所有实现（含其他模块的 `src/test`）一起改；合并后跑全量 `testDebugUnitTest`。
 - **接口文档里的路径要对着服务端路由核对。** `api.md` 写过 `PUT /api/v1/contacts/:address/alias` 和 `DELETE /api/v1/reports/:id`，
   服务端只在 `/api/admin` 下有它们（只认会话 Cookie）。规则：新接口先在 `server/src/app.ts` 找挂载前缀，再在 `api/*.ts`
   看路由和 zod 模式，最后用本地实例发一次请求。
