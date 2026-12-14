@@ -79,6 +79,8 @@
   规则：嵌套滚动连接只在标题栏真正接上同一个 behavior 时才挂；看到「手势有、位移没有」先查有没有祖先的 `NestedScrollConnection` 在 `onPreScroll` 里消费。
 - **`OverlayIconDropdownMenu` 有多个分组（多个 `DropdownEntry`）时默认不收起：`collapseOnSelection = entries.size <= 1`。** 动作菜单点完条目后菜单还开着，
   再弹出的面板叠在它下面。规则：动作菜单显式写 `collapseOnSelection = true`。
+- **邮件 WebView 比一屏高很多时，第一帧会把背景画到自己的边界之外**，盖住上面的标题与邮件头（空白一片，划一下才恢复，截图里像「页面坏了」）。
+  规则：`AndroidView(modifier = …clipToBounds())`；排查这类问题时第一眼看「打开后不动手」的那一帧，别只看滚动之后的截图。
 - **别改 Chromium 给 WebView 量出来的高度，哪怕 1 px。** 让邮件 WebView 的 `onMeasure` 结果与 Chromium 自己的不同，它就退出 wrap-content 模式，
   按新高度重新排版，文档随之变高，再量再变高（实测 38 335 → 88 813 → 120 000 px）。规则：只在 `onDraw` 里比较 `contentHeight * scale` 与已量高度，
   差超过容差再 `requestLayout()`，由 Chromium 重新量；`computeVerticalScrollRange()` 在视图被改高后会跟着涨，不能当内容高度。

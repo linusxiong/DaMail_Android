@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
@@ -77,7 +78,7 @@ internal fun MailWebView(
                 view.stopLoading()
                 view.destroy()
             },
-            modifier = modifier,
+            modifier = modifier.clipToBounds(),
         )
     }
 }
