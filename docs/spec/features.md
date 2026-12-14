@@ -88,7 +88,7 @@
 
 | 功能 | 接口 | 状态 |
 |---|---|---|
-| 外观：跟随系统/浅色/深色，动态取色 | 本地 | ✅ |
+| 外观：跟随系统/浅色/深色，莫奈取色（默认关）、主题色、纯黑背景、模糊 | 本地 | ✅ |
 | 语言：系统单应用语言；同步服务端语言 | `PUT /api/auth/locale` | ✅ Android 13+ 在 App 内选（跟随系统/简体中文/English）；12/12L 没有单应用语言，点击打开系统语言设置（[ADR 0013](../adr/0013-settings-and-background-notifications.md)） |
 | 通知：开关、权限请求、后台检查（WorkManager） | 本地 + `GET /api/v1/threads?view=inbox` | 🟨 逻辑与单元测试完成（基线、去重、跨邮箱副本、前台不通知、调度）；真机后台投递待验证 |
 | 邮箱状态：同步状态、错误、上次同步、手动同步 | `GET /api/v1/accounts`、`POST /api/admin/accounts/:id/sync`、`/accounts/sync`、SSE `account.status` | ✅ |

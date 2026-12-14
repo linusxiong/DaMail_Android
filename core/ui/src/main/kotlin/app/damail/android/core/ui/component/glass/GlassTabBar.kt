@@ -102,8 +102,10 @@ private val LocalGlassTabScale = staticCompositionLocalOf { { 1f } }
  *
  * [backdrop] is the recording of the page behind the bar (null until the page has published it).
  * With blur off ([LocalBlurEnabled]) the capsule is flat and opaque. On API 31-32 there is no
- * RuntimeShader, so the library skips the lens and the capsule is blur plus tint only. [content] declares the tabs with [GlassTab]; it is composed twice (normal and
- * accent colored, the latter shown through the indicator), so it must not hold state.
+ * RuntimeShader, so the library skips the lens and the capsule is blur plus tint only.
+ *
+ * [content] declares the tabs with [GlassTab]; it is composed twice (normal and accent colored, the
+ * latter shown through the indicator), so it must not hold state.
  */
 @Composable
 fun GlassTabBar(
