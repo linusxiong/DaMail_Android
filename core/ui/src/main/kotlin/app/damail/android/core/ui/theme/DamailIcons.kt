@@ -69,4 +69,9 @@ object DamailIcons {
     val Draft: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_draft)
     val Stop: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_stop)
     val Tune: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_tune)
+    val StarFilled: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_star_filled)
+    val MoveToInbox: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_move_to_inbox)
+    val Junk: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_report)
+    val Waiting: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_hourglass_empty)
+    val Important: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_priority_high)
 }

@@ -9,16 +9,21 @@
   JDK 25，配置阶段直接失败。规则：本地用当前 JDK 构建；CI 用 `actions/setup-java` 固定 JDK 21。
 - **build-logic 里不要定义叫 `libs` 的扩展。** 公开的 `val Project.libs` 遮蔽了 Gradle 生成的类型安全
   `libs` 访问器，所有构建脚本报 Unresolved reference。规则：build-logic 的辅助函数一律 `internal`，换名字（`catalog`）。
-- **KSP 报 `Number of loaded files in snapshots differs`（`:core:data:kspDebugKotlin`）。** 出现在另一个模块编译失败之后的
-  增量构建里（共享守护进程 + 构建缓存恢复）。规则：删掉该模块的 `build/kspCaches` 再重跑；不要 `--rerun-tasks`，也不要停共享的守护进程。
+- **KSP 报 `Number of loaded files in snapshots differs`（`:core:data:kspDebugKotlin`）。** 构建被打断、并发，或另一个模块
+  编译失败后的增量构建里，KSP 增量缓存损坏。规则：`rm -rf <模块>/build/kspCaches` 再重跑；不要整个 clean、不要 `--rerun-tasks`，
+  也不要停共享的守护进程。（两个代理各遇到一次）
 - **`generateLocaleConfig = true` 需要 `res/resources.properties`**（含 `unqualifiedResLocale`），
   否则 `extract*SupportedLocales` 任务失败。
+- **不要在 Gradle 构建或 lint 运行时改源文件。** lint 正在分析时源码被换掉，报 `Unexpected failure during lint analysis … No fir element was found for KtProperty`，
+  看起来像 lint 自己的 bug。规则：等后台构建结束（收到完成通知）再改文件，再重跑。
 
 ## 资源
 
 - **Material Symbols 的 XML 视口不统一（960 或 24），`<vector>` 标签在哪一行闭合也不固定。** 按单一格式写的
   sed 弄坏了 `ic_auto_awesome.xml`。规则：只删除 `android:tint` 属性，并校验每个下载的 XML
   （`tools/icons/fetch.sh` 已经做了这两件事）。
+- **带数量的文案用 `<plurals>`**（「已选 %d 个」），否则 lint 报 PluralsCandidate；读资源用 `LocalResources.current`，
+  不要 `LocalContext.current.resources`（LocalContextResourcesRead：配置变化后可能是旧值）。
 
 ## 工具与环境
 
@@ -28,9 +33,9 @@
 - **共享网络命名空间的容器（`network_mode: service:app`）在 app 重启后会断网。** 测试实例 app 容器崩溃重启后，
   GreenMail 连不上。规则：app 设 `restart: unless-stopped`；app 重启后执行 `docker restart damail-testenv-greenmail-1`
   并重新灌数据（`tools/testenv/up.sh` 已处理）。
-
 - **worktree 可能从 `main` 而不是 `dev` 切出**：开工时只有 LICENSE 和 README，缺 docs 与全部代码。规则：开工第一步
-  `git log --oneline` 加 `ls` 确认基线含 `dev` 的提交；不对且自己分支还没有提交时 `git merge --ff-only dev`。
+  `git log --oneline` 加 `ls` 确认基线含 `dev` 的提交；不对且自己分支还没有提交时 `git merge --ff-only dev`。（三个代理都遇到）
+- **`adb shell input text` 在密码框里会丢字符。** 规则：自动化输入后先截图核对字符数，或分段输入。
 - **Bash 工具实际是 zsh：`$var` 不会按空格拆分。** `cmd $names` 被当成一个超长参数。规则：多词展开用
   `bash -c` 包起来，或用数组。
 
@@ -47,22 +52,24 @@
   `Unauthorized`，登录时「用户名或密码错误」变成了通用的「登录失败」。规则：所有错误状态都先解析 `error` 字段再分类。
 - **模拟器里的 App 访问 `10.0.2.2` 会超时**（新版模拟器 App 走 wlan 10.0.2.16，shell 能通 App 不通）。
   规则：联调本地测试实例用 `adb reverse tcp:18787 tcp:18787`，App 里填 `http://127.0.0.1:18787`。
-- **`adb shell input text` 在密码框里会丢字符。** 规则：自动化输入后先截图核对字符数，或分段输入。
 - **SSE 里 `callbackFlow` 默认缓冲只有 64，`trySend` 满了只返回失败、不报错，事件被静默丢掉。** 文本增量不能丢。
   规则：不能丢的流在 `callbackFlow { … }` 后加 `.buffer(Channel.UNLIMITED)`（`AssistantStream` 已这样做；`LiveEventSource` 没有，它的刷新类事件可丢）。
 
 ## Kotlin 与 Lint
 
 - **Kotlin 的块注释会嵌套：KDoc 里写 `/api/admin/*` 里的 `/*` 会再开一层注释**，文件末尾报 `Unclosed comment`，
-  错误位置离原因很远。规则：注释里不写 `/*`，改写成文字（「`/api/admin` 下的路由」）或用 `:id` 之类的占位。（两个代理各踩了一次）
+  错误位置离原因很远。规则：注释里不写 `/*`，改写成文字（「`/api/admin` 下的路由」）或用 `:id` 之类的占位。（三个代理各踩了一次——写注释前先想到这条）
 - **ktlint 要求 `const val` 用 SCREAMING_SNAKE_CASE**（`ProjectUrl`、`MaxAge` 会被 spotless 拒绝）。规则：一开始就按大写下划线写。
 - **在 Composable 里读 `Locale.getDefault()` 是 lint 错误（`NonObservableLocale`），会让 `lintDebug` 失败。**
   规则：用 `LocalLocale.current.platformLocale`。
 - **没有源码时别猜第三方库的参数名**：`markdownAlertColors(isDark = …)` 编译失败（实际叫 `darkTheme`）；aar 里 `javap` 看不到参数名。
   规则：到上游仓库看源码（raw.githubusercontent.com），或只用位置参数。
 
+- **ktlint 的 max-line-length 会拦住测试里过长的 JSON 字符串拼接。** 规则：长 JSON 用多行原始字符串加 `trimIndent()`。
 ## 测试
 
+- **`runTest` 里 `advanceUntilIdle()` 不会推进 `backgroundScope` 里的任务**（只剩后台任务就算空闲）。把被测对象建在 `backgroundScope` 上，
+  它的协程永远不执行，测试全红。规则：要靠 `advanceUntilIdle()` 推进的被测协程用 TestScope 本身（`this`）；`backgroundScope` 只给永不结束的收集器。
 - **协程边界会复制异常（栈追踪恢复）**：Turbine 的 `awaitError()` 拿到的不是原来的异常对象，`assertSame(原异常, …)` 失败。
   规则：断言类型和 message。
 - **DataStore 的文件读写不在测试调度器上，`advanceUntilIdle()` 等不到它。** 用 `StandardTestDispatcher` 改了设置后立刻

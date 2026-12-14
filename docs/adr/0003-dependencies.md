@@ -24,7 +24,7 @@
 | 富文本编辑 | compose-rich-editor | 见 ADR 0010 |
 | 图表 | Vico（compose 模块） | 折线/柱状图；热力图用 Canvas 自绘 |
 | Markdown | multiplatform-markdown-renderer（core） | AI 助手回复 |
-| 测试 | JUnit4、kotlinx-coroutines-test、Turbine、MockWebServer、Robolectric、work-testing | work-testing 仅测试：验证周期任务的参数（ADR 0012） |
+| 测试 | JUnit4、kotlinx-coroutines-test、Turbine、MockWebServer、Robolectric、work-testing | work-testing 仅测试：验证周期任务的参数（ADR 0013） |
 | 格式 | Spotless + ktlint | |
 
 ## 依赖注入：手动
