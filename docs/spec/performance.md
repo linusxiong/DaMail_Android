@@ -1,0 +1,33 @@
+# 性能规则
+
+先读 android/skills 的 `jetpack-compose-performance`。以下是本项目的具体要求。
+
+## 构建
+- Release 开启 R8 全量优化与资源压缩；性能只在 release 构建上测量。
+- 计划：为冷启动和收件箱滚动生成 Baseline Profile（需要设备/模拟器，见 [release.md](release.md)）。
+- `-PcomposeReports=true` 生成 Compose 编译报告，用于排查。
+
+## 状态与稳定性
+- 不使用稳定性配置文件，不用 `ImmutableList`，不给含集合的模型加 `@Immutable/@Stable`。
+  强跳过模式按实例比较即可；保证 ViewModel 只在数据真正变化时发出新实例。
+- 高频变化（滚动位置、动画值）放到 lambda 里读（`Modifier.offset { }`、`graphicsLayer { }`）。
+- 简单条件派生用 `computedStateOf`（Compose 1.13+），重计算才用 `derivedStateOf`。
+
+## 列表
+- `LazyColumn` 的每个 item 必须给原始类型的 `key` 和 `contentType`。
+- 不在 item 里读 `CompositionLocal`、不在 item 里收集 Flow、不在 item 里 `LaunchedEffect`。
+- 多选状态用 `Set` 放在一个 `State` 里，item 通过 `() -> Boolean` 读取。
+- 日期格式化器等重对象 `remember` 或放在顶层。
+
+## 线程
+- 主线程不做 I/O、JSON 解析、HTML 处理；仓库内部 `withContext(Dispatchers.IO/Default)`。
+- Debug 构建开启 StrictMode（日志惩罚），新代码不得引入违规。
+
+## 网络
+- 一个 OkHttpClient（连接池复用）；SSE 用派生客户端。
+- 列表默认每页 50 条；详情、附件按需加载。
+- 图片（头像、内嵌图）走 Coil，带内存与磁盘缓存。
+
+## WebView
+- 邮件正文 WebView 不在列表里创建；同一时刻只存在当前展开邮件的 WebView。
+- 正文高度自适应，避免嵌套滚动冲突。

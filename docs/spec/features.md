@@ -1,0 +1,99 @@
+# 功能清单
+
+范围依据 [ADR 0006](../adr/0006-scope-app-vs-web.md)。状态：⬜ 未开始 · 🟨 进行中 · ✅ 完成。
+
+## 邮件（feature:mail）
+
+| 功能 | 接口 | 状态 |
+|---|---|---|
+| 统一收件箱（会话列表，游标分页，下拉刷新，加载更多） | `GET /api/v1/threads` | ⬜ |
+| 视图切换：收件箱/重要/未读/星标/等回复/风险/已发送/垃圾/全部 | `view=` | ⬜ |
+| 按邮箱、文件夹筛选；分类（`category:`）、标签（`label:`）、需回复（`is:needs-reply`） | `account=` `folder=` `q=` | ⬜ |
+| 视图计数角标 | `GET /api/v1/stats` | ⬜ |
+| 列表行：发件人头像、主题、摘要、时间、未读、星标、附件、标签、分类、风险、需回复、等回复信息 | | ⬜ |
+| 滑动操作（归档、删除）与长按多选批量：已读/未读/星标/归档/移到收件箱/删除/垃圾/取消需回复 | `POST /api/v1/threads/batch` | ⬜ |
+| 全部标为已读 | `POST /api/v1/threads/mark-read` | ⬜ |
+| 手动同步（单个/全部邮箱） | `POST /api/admin/accounts/:id/sync`、`/accounts/sync` | ⬜ |
+| 搜索：关键词与搜索语法（中文写法转换同网页） | `GET /api/v1/threads?q=` | ⬜ |
+| AI 语义搜索结果 | `POST /api/v1/search/semantic` | ⬜ |
+| 实时刷新（SSE `messages.*`、`account.status`） | `GET /api/v1/events` | ⬜ |
+
+## 阅读（feature:reader）
+
+| 功能 | 接口 | 状态 |
+|---|---|---|
+| 会话详情：多封邮件折叠/展开，收件人详情 | `GET /api/v1/threads/:id` | ⬜ |
+| HTML 正文（WebView，禁 JS，默认拦截远程图片，可单次加载），纯文本正文 | | ⬜ |
+| 内嵌图片（cid）与附件列表：预览、下载、分享 | `GET /api/v1/messages/:id/attachments/:index` | ⬜ |
+| 打开时标为已读；星标、已读/未读、归档、删除、移动 | `POST /api/v1/messages/batch` | ⬜ |
+| AI 洞察：摘要、分类、优先级、验证码（一键复制）、金额、截止日期、快递单号、待办；重新分析 | `POST /api/v1/messages/:id/reanalyze` | ⬜ |
+| 翻译 / 显示原文 | `POST /api/v1/messages/:id/translate` | ⬜ |
+| 安全提示（可疑/危险、信号、SPF/DKIM/DMARC），风险链接打开前确认 | message `security` | ⬜ |
+| 退订（一键 / 邮件 / 链接） | `POST /api/v1/messages/:id/unsubscribe` | ⬜ |
+| 跟进提醒：设置/取消 | `PUT/DELETE /api/v1/messages/:id/follow-up` | ⬜ |
+| 标签：查看与编辑 | `PUT /api/v1/messages/:id/labels`、`POST /api/v1/threads/labels` | ⬜ |
+| 需回复：忽略/恢复 | `dismiss_needs_reply` / `restore_needs_reply` | ⬜ |
+| 回复/全部回复/转发 → 写信 | `Route.Compose` | ⬜ |
+| 查看原始邮件（源码） | `GET /api/v1/messages/:id/raw` | ⬜ |
+| 「问 AI」：以本会话为上下文打开助手 | `Route.AssistantChat(contextThreadId)` | ⬜ |
+
+## 写信（feature:compose）
+
+| 功能 | 接口 | 状态 |
+|---|---|---|
+| 新建/回复/全部回复/转发，自动保存草稿 | `POST /api/v1/drafts`、`PATCH /api/v1/drafts/:id` | ⬜ |
+| 发件邮箱与别名选择 | `GET /api/v1/accounts` | ⬜ |
+| 收件人/抄送/密送，联系人补全 | `GET /api/v1/contacts` | ⬜ |
+| 富文本编辑（ADR 0010）与 HTML 源码模式；签名、引用开关 | | ⬜ |
+| 附件上传/删除 | `POST/DELETE /api/v1/drafts/:id/attachments` | ⬜ |
+| 发送（延迟窗口内可撤销）、定时发送、跟进天数 | `POST /api/v1/drafts/:id/send`、`/cancel` | ⬜ |
+| mailto: 打开写信 | | ⬜ |
+
+## 发件箱（feature:outbox）
+
+| 功能 | 接口 | 状态 |
+|---|---|---|
+| 草稿、待审批、定时/排队、失败、已拒绝 分组 | `GET /api/v1/drafts` | ⬜ |
+| 审批 Agent 写的邮件：查看、编辑、批准发送、拒绝 | `POST /api/v1/drafts/:id/send`、`/reject` | ⬜ |
+| 取消定时、重试失败、删除草稿 | `/cancel`、`/send`、`DELETE` | ⬜ |
+| 实时更新（SSE `drafts.updated`） | | ⬜ |
+
+## 概览与报告（feature:home）
+
+| 功能 | 接口 | 状态 |
+|---|---|---|
+| 概览：今日收件、重要未读、需回复、到期跟进、风险邮件、最新报告摘要、快捷入口 | `GET /api/v1/stats`、`/threads`、`/reports` | ⬜ |
+| 统计：时间范围、收发趋势、星期×小时热力图、分类、发件人、域名、邮箱、积压 | `GET /api/v1/analytics` | ⬜ |
+| 日报/周报：列表、详情（重要、需回复、账单、统计、AI 摘要）、手动生成、删除 | `/api/v1/reports`、`POST /api/admin/reports/generate` | ⬜ |
+
+## 联系人与订阅（feature:people）
+
+| 功能 | 接口 | 状态 |
+|---|---|---|
+| 联系人：搜索、收发计数、最近往来、备注名、忽略发件人 | `/api/admin/contacts`、`/api/admin/ignored-senders` | ⬜ |
+| 订阅：按打开率排序，全部/已忽略/已退订，一键退订 | `GET /api/v1/subscriptions`、`POST /api/v1/messages/:id/unsubscribe` | ⬜ |
+
+## AI 助手（feature:assistant）
+
+| 功能 | 接口 | 状态 |
+|---|---|---|
+| 会话列表、重命名、删除 | `/api/admin/assistant/conversations` | ⬜ |
+| 对话：流式回答（SSE）、引用来源跳转会话、Markdown 渲染、停止生成 | `POST /api/admin/assistant/chat` | ⬜ |
+| 模型与推理强度选择 | `GET /api/admin/assistant/models` | ⬜ |
+| 以邮件为上下文提问 | `context.threadId` | ⬜ |
+
+## 设置（feature:settings）
+
+| 功能 | 接口 | 状态 |
+|---|---|---|
+| 外观：跟随系统/浅色/深色，动态取色 | 本地 | ⬜ |
+| 语言：系统单应用语言；同步服务端语言 | `PUT /api/auth/locale` | ⬜ |
+| 通知：开关、权限请求、后台检查（WorkManager） | 本地 + `GET /api/v1/stats`、`/threads` | ⬜ |
+| 邮箱状态：同步状态、错误、上次同步、手动同步 | `GET /api/v1/accounts`、`POST /api/admin/accounts/:id/sync` | ⬜ |
+| 关于：App 版本、服务端更新状态、开源许可 | `GET /api/admin/updates` | ⬜ |
+| 在网页中打开（各网页配置页的入口） | Custom Tab | ⬜ |
+| 退出登录（仅本机） | 本地 | ⬜ |
+
+## 留在网页（不在 App 实现）
+
+见 [ADR 0006](../adr/0006-scope-app-vs-web.md)。

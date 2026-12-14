@@ -1,0 +1,72 @@
+package app.damail.android
+
+import android.content.Intent
+import android.os.Bundle
+import android.view.ViewTreeObserver
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.damail.android.core.data.session.SessionState
+import app.damail.android.core.data.settings.AppSettings
+import app.damail.android.core.ui.LocalAppGraph
+import app.damail.android.core.ui.navigation.Route
+import app.damail.android.core.ui.theme.DamailTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+
+class MainActivity : ComponentActivity() {
+    /** Route requested from outside (mailto:, notification tap); consumed by the nav host. */
+    private val pendingRoute = MutableStateFlow<Route?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        val graph = (application as DamailApplication).graph
+        handleIntent(intent)
+
+        // Keep the system splash until the stored session is known (no sign-in screen flash).
+        val content = findViewById<android.view.View>(android.R.id.content)
+        content.viewTreeObserver.addOnPreDrawListener(
+            object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    if (graph.session.state.value is SessionState.Loading) return false
+                    content.viewTreeObserver.removeOnPreDrawListener(this)
+                    return true
+                }
+            },
+        )
+
+        setContent {
+            val settings by graph.settingsStore.settings.collectAsStateWithLifecycle(AppSettings())
+            CompositionLocalProvider(LocalAppGraph provides graph) {
+                DamailTheme(themeMode = settings.themeMode, dynamicColor = settings.dynamicColor) {
+                    AppRoot(pendingRoute)
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    /**
+     * The activity is exported (launcher, mailto:), so every intent is untrusted input
+     * (docs/spec/security.md): only known shapes are accepted, values are length-checked.
+     */
+    private fun handleIntent(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (intent.action == Intent.ACTION_SENDTO && data.scheme == "mailto") {
+            val to = data.schemeSpecificPart?.substringBefore('?')?.take(MAX_ADDRESS_LENGTH)
+            pendingRoute.value = Route.Compose(to = to?.takeIf { it.isNotBlank() })
+        }
+    }
+
+    private companion object {
+        const val MAX_ADDRESS_LENGTH = 2000
+    }
+}

@@ -1,0 +1,70 @@
+package app.damail.android.core.ui.theme
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import app.damail.android.core.ui.R
+
+/**
+ * Material Symbols (Outlined) used by the app. Add new ones with `tools/icons/fetch.sh <name>`
+ * and a getter here; do not add an icon library dependency (ADR 0003).
+ */
+@Suppress("TooManyFunctions")
+object DamailIcons {
+    val Inbox: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_inbox)
+    val Mail: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_mail)
+    val Star: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_star)
+    val Home: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_home)
+    val Chat: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_chat)
+    val Settings: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_settings)
+    val Edit: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_edit)
+    val Search: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_search)
+    val Back: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_arrow_back)
+    val More: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_more_vert)
+    val Refresh: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_refresh)
+    val Check: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_check)
+    val Close: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_close)
+    val Delete: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_delete)
+    val Archive: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_archive)
+    val MarkRead: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_mark_email_read)
+    val MarkUnread: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_mark_email_unread)
+    val Attach: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_attach_file)
+    val Send: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_send)
+    val Schedule: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_schedule)
+    val Reply: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_reply)
+    val ReplyAll: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_reply_all)
+    val Forward: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_forward)
+    val Label: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_label)
+    val Flag: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_flag)
+    val Outbox: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_outbox)
+    val Person: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_person)
+    val Group: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_group)
+    val Unsubscribe: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_unsubscribe)
+    val Chart: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_bar_chart)
+    val Report: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_description)
+    val Translate: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_translate)
+    val Warning: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_warning)
+    val Shield: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_shield)
+    val OpenInNew: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_open_in_new)
+    val Download: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_download)
+    val Image: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_image)
+    val Notifications: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_notifications)
+    val Palette: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_palette)
+    val Language: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_language)
+    val Info: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_info)
+    val Logout: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_logout)
+    val Sync: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sync)
+    val Filter: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_filter_list)
+    val Folder: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_folder)
+    val Account: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_account_circle)
+    val DoneAll: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_done_all)
+    val Undo: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_undo)
+    val Visibility: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_visibility)
+    val Link: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_link)
+    val Copy: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_content_copy)
+    val ExpandMore: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_expand_more)
+    val ChevronRight: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_chevron_right)
+    val Add: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_add)
+    val Sparkle: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_auto_awesome)
+    val Draft: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_draft)
+}

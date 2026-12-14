@@ -1,0 +1,91 @@
+plugins {
+    alias(libs.plugins.damail.application)
+    alias(libs.plugins.damail.compose)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+// Release signing comes from the environment (CI secrets or a local shell); never from the repo.
+// Without it, release builds are unsigned (that is what F-Droid builds and then verifies).
+val releaseKeystore: String? = System.getenv("DAMAIL_KEYSTORE_PATH")
+
+android {
+    namespace = "app.damail.android"
+
+    defaultConfig {
+        applicationId = "app.damail.android"
+        // Literal values on purpose: F-Droid's update checker reads them from this file.
+        // Bump both, then tag vX.Y.Z (docs/spec/release.md).
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    androidResources {
+        localeFilters += listOf("en", "zh-rCN")
+        generateLocaleConfig = true
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("DAMAIL_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("DAMAIL_KEY_ALIAS")
+                keyPassword = System.getenv("DAMAIL_KEY_PASSWORD")
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+
+    buildFeatures { buildConfig = true }
+
+    packaging {
+        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin", "/META-INF/*.version", "kotlin-tooling-metadata.json")
+    }
+}
+
+dependencies {
+    implementation(projects.core.model)
+    implementation(projects.core.network)
+    implementation(projects.core.data)
+    implementation(projects.core.ui)
+    implementation(projects.feature.auth)
+    implementation(projects.feature.mail)
+    implementation(projects.feature.reader)
+    implementation(projects.feature.compose)
+    implementation(projects.feature.outbox)
+    implementation(projects.feature.home)
+    implementation(projects.feature.people)
+    implementation(projects.feature.assistant)
+    implementation(projects.feature.settings)
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.process)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.profileinstaller)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
+    implementation(libs.miuix.ui)
+    implementation(libs.miuix.nav)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.json)
+
+    testImplementation(libs.junit)
+}

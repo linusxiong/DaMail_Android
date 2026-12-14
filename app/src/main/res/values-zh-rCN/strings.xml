@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_mail">邮件</string>
+    <string name="tab_home">概览</string>
+    <string name="tab_assistant">助手</string>
+    <string name="tab_settings">设置</string>
+</resources>

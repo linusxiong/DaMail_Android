@@ -1,0 +1,42 @@
+package app.damail.android.core.network
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.Serializable
+import retrofit2.HttpException
+import java.io.IOException
+
+/** Every failure a repository can surface to the UI. */
+sealed class DamailException(message: String?, cause: Throwable? = null) : Exception(message, cause) {
+    /** The server answered with an error status. [message] is the server's localized `error` text when present. */
+    class Http(val status: Int, message: String?) : DamailException(message)
+
+    /** Session cookie missing, expired or revoked, or wrong credentials on sign-in. [message] is the server text when present. */
+    class Unauthorized(message: String? = null) : DamailException(message)
+
+    /** No connection, DNS, TLS or timeout problems. */
+    class Network(cause: Throwable) : DamailException(cause.message, cause)
+
+    /** The response could not be parsed (usually a server/client version mismatch). */
+    class Protocol(cause: Throwable) : DamailException(cause.message, cause)
+}
+
+@Serializable
+private data class ErrorBody(val error: String? = null)
+
+/** Runs a Retrofit call and maps every failure to [DamailException]. */
+suspend fun <T> apiCall(block: suspend () -> T): T = try {
+    block()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: HttpException) {
+    if (e.code() == 401) throw DamailException.Unauthorized()
+    val raw = runCatching { e.response()?.errorBody()?.string() }.getOrNull()
+    val text = raw?.let { runCatching { DamailJson.decodeFromString(ErrorBody.serializer(), it).error }.getOrNull() }
+    throw DamailException.Http(e.code(), text)
+} catch (e: IOException) {
+    throw DamailException.Network(e)
+} catch (e: kotlinx.serialization.SerializationException) {
+    throw DamailException.Protocol(e)
+} catch (e: IllegalArgumentException) {
+    throw DamailException.Protocol(e)
+}

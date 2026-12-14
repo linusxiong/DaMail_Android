@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="common_retry">Retry</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_ok">OK</string>
+    <string name="common_confirm">Confirm</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_save">Save</string>
+    <string name="common_done">Done</string>
+    <string name="common_back">Back</string>
+    <string name="common_more">More</string>
+    <string name="common_search">Search</string>
+    <string name="common_refresh">Refresh</string>
+    <string name="common_copy">Copy</string>
+    <string name="common_copied">Copied</string>
+    <string name="common_open_web">Open on web</string>
+    <string name="common_empty">Nothing here</string>
+    <string name="common_error_server">Server error (%1$d)</string>
+    <string name="common_error_session">Signed out</string>
+    <string name="common_error_network">Network unavailable</string>
+    <string name="common_error_protocol">Unsupported server version</string>
+    <string name="common_error_unknown">Something went wrong</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_server">Server</string>
+    <string name="auth_username">Username</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_sign_in">Sign in</string>
+    <string name="auth_signing_in">Signing in…</string>
+    <string name="auth_insecure">Not encrypted</string>
+    <string name="auth_error_url">Invalid address</string>
+    <string name="auth_error_not_damail">Not a DaMail server</string>
+    <string name="auth_error_setup">Finish setup on the web first</string>
+    <string name="auth_error_rejected">Sign-in failed</string>
+    <string name="auth_error_network">Cannot reach the server</string>
+</resources>

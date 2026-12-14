@@ -1,0 +1,13 @@
+Native Android client for DaMail, the self-hosted mail aggregator. Sign in to your own instance and use all your mailboxes in one place.
+
+• Unified inbox, folders, categories, labels, search and AI search
+• AI insights: summaries, verification codes, bills, to-dos; translation
+• Phishing warnings and safe link handling
+• Compose with rich text, attachments, scheduled send and undo
+• Review and approve mail drafted by AI agents
+• Overview, analytics, daily and weekly reports
+• Subscriptions with one-tap unsubscribe, contacts
+• AI assistant
+• Real-time updates and new-mail notifications
+
+Requires a DaMail server.

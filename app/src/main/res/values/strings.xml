@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">DaMail</string>
+    <string name="tab_mail">Mail</string>
+    <string name="tab_home">Overview</string>
+    <string name="tab_assistant">Assistant</string>
+    <string name="tab_settings">Settings</string>
+</resources>

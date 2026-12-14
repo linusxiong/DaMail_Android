@@ -1,0 +1,51 @@
+package app.damail.android.core.ui.navigation
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import top.yukonga.miuix.kmp.nav.core.NavBackStack
+import top.yukonga.miuix.kmp.nav.core.NavKey
+
+/** Back stack operations plus the selected main tab. Screens get it from [LocalNavigator]. */
+@Stable
+class Navigator(val backStack: NavBackStack, initialTab: MainTab = MainTab.Mail) {
+    var tab by mutableStateOf(initialTab)
+        private set
+
+    /** Pushes [route] unless the same value is already on the stack (double taps). */
+    fun push(route: Route) {
+        if (route !in backStack) backStack.add(route)
+    }
+
+    /** Replaces the top route (e.g. compose → sent thread). */
+    fun replace(route: Route) {
+        if (backStack.isNotEmpty()) backStack[backStack.lastIndex] = route else backStack.add(route)
+    }
+
+    fun pop() {
+        if (backStack.size > 1) backStack.removeLastOrNull()
+    }
+
+    /** Returns to the tabbed home and selects [tab]. */
+    fun openTab(tab: MainTab) {
+        while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+        this.tab = tab
+    }
+
+    fun selectTab(tab: MainTab) {
+        this.tab = tab
+    }
+
+    fun current(): NavKey? = backStack.lastOrNull()
+}
+
+val LocalNavigator = staticCompositionLocalOf<Navigator> { error("Navigator not provided") }
+
+/** `onBack` for pushed pages. */
+@androidx.compose.runtime.Composable
+fun rememberPop(): () -> Unit {
+    val navigator = LocalNavigator.current
+    return androidx.compose.runtime.remember(navigator) { { navigator.pop() } }
+}

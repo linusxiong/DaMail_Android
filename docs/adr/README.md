@@ -1,0 +1,29 @@
+# 架构决策记录（ADR）
+
+| 编号 | 标题 | 状态 |
+|---|---|---|
+| [0001](0001-native-kotlin-compose-miuix.md) | 原生 Kotlin + Jetpack Compose + miuix，不用 GPUI | Accepted |
+| [0002](0002-platform.md) | 平台基线：minSdk 31、targetSdk 37、AGP 9、JDK 21 | Accepted |
+| [0003](0003-dependencies.md) | 依赖选择与手动依赖注入 | Accepted |
+| [0004](0004-local-cache.md) | Room 本地缓存：按响应存 JSON | Accepted |
+| [0005](0005-session-auth.md) | 账号密码会话登录，退出只清本机 | Accepted |
+| [0006](0006-scope-app-vs-web.md) | 功能范围：配置类功能留在网页 | Accepted |
+| [0007](0007-realtime-and-notifications.md) | 前台 SSE + 后台 WorkManager 通知 | Accepted |
+| [0008](0008-self-hosted-network.md) | 自托管网络：允许 http，信任用户证书 | Accepted |
+| [0009](0009-signing-and-distribution.md) | 签名与分发：GitHub Releases + F-Droid | Accepted |
+| [0010](0010-rich-text-editor.md) | 写信编辑器：compose-rich-editor | Accepted |
+| [0011](0011-modules.md) | 多模块结构与并行开发的文件归属 | Accepted |
+
+## 模板
+
+```markdown
+# NNNN 标题
+
+- 状态：Proposed | Accepted | Superseded by NNNN
+- 日期：YYYY-MM-DD
+
+## 背景
+## 决策
+## 放弃的方案
+## 影响
+```

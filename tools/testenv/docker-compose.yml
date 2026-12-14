@@ -1,0 +1,49 @@
+# Local DaMail test instance for client development.
+# Everything binds to 127.0.0.1. GreenMail provides throwaway IMAP/SMTP mailboxes.
+# Usage: tools/testenv/up.sh   (creates .env with a random MASTER_KEY on first run)
+name: damail-testenv
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: damail
+      POSTGRES_PASSWORD: damail
+      POSTGRES_DB: damail
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U damail"]
+      interval: 5s
+      retries: 20
+
+  greenmail:
+    image: greenmail/standalone:2.1.3
+    environment:
+      GREENMAIL_OPTS: >-
+        -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap
+        -Dgreenmail.users=alice:alice-pass@local.test,bob:bob-pass@local.test
+        -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.verbose=false
+    # Shares the app's network namespace: DaMail allows plaintext IMAP/SMTP only to loopback.
+    network_mode: "service:app"
+
+  app:
+    image: ghcr.io/gopkg-dev/damail:${DAMAIL_VERSION:-latest}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://damail:damail@db:5432/damail
+      MASTER_KEY: ${MASTER_KEY:?run tools/testenv/up.sh}
+      PUBLIC_URL: http://127.0.0.1:18787
+      COOKIE_SECURE: "false"
+      POLL_INTERVAL_SEC: "30"
+      UPDATE_CHECK: "false"
+    ports:
+      - "127.0.0.1:18787:8787"
+      - "127.0.0.1:13025:3025" # GreenMail SMTP, used by seed.py
+    volumes:
+      - app-data:/data
+
+volumes:
+  db-data:
+  app-data:

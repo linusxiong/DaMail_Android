@@ -1,0 +1,16 @@
+.env
+.env.*
+# Build
+.gradle/
+.kotlin/
+build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+# Signing material never lives in the repo
+*.jks
+*.keystore
+keystore.properties
