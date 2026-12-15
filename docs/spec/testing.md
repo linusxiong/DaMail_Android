@@ -33,11 +33,12 @@
 - 验证清单：提示出现且「查看报告」里已脱敏；「不发送」不上传；「发送」后桩收到一个信封；勾选「记住我的选择」后下次不再弹窗；诊断页的分享、复制、GitHub、深浅色、中英文。
 
 ## UnifiedPush 的手工验证（ADR 0026，需要带 `webpush` 渠道的服务端）
-- 测试实例用带该功能的服务端镜像；模拟器/手机装 Play 版 ntfy（`io.heckel.ntfy`），默认服务器 ntfy.sh。服务端要能访问 ntfy.sh（出网）；服务端的 SSRF 防护拒绝内网目标，所以推送服务器必须是公网地址（自建的才需要 `ALLOW_PRIVATE_WEBHOOKS`）。
-- 验证清单：设置 → 通知出现「UnifiedPush」行，值为 ntfy；网页端「通知渠道」里多出一个 `DaMail Android · <机型>` 的 webpush 渠道，事件只有 `message.received`；
+- 测试实例用带该功能的服务端镜像；模拟器/手机装一个 UnifiedPush 分发器：有 Google 服务的用 gCompat-UP（`org.unifiedpush.distributor.fcm`，IzzyOnDroid 或 Codeberg 发布，经 Play 服务送达，无常驻通知），或 ntfy（`io.heckel.ntfy`，自己的前台服务和长连接，永远不走 FCM）。服务端要能访问推送服务器（出网）；服务端的 SSRF 防护拒绝内网目标，所以推送服务器必须是公网地址（自建的才需要 `ALLOW_PRIVATE_WEBHOOKS`）。
+- 验证清单：设置 → 通知出现「UnifiedPush」行，值为所用分发器的名字；网页端「通知渠道」里多出一个 `DaMail Android · <机型>` 的 webpush 渠道，事件只有 `message.received`；
   向 GreenMail 邮箱投递新邮件，几秒内出现通知（App 在后台、在前台各试一次：前台不弹）；网页端对该渠道点「测试」，手机上出现「服务器事件」通知；
   关闭「新邮件」开关：渠道从网页端消失，ntfy 里的订阅消失；重新打开恢复；退出登录：渠道消失；断网退出登录：渠道留下，之后下一次推送服务器回 404/410 时由服务端删除。
-- 没装 ntfy 时点该行打开商店；装了两个分发器时点该行出现系统选择器；卸载 ntfy 后回到设置页，行显示「未启用」，网页端渠道被删除。
+- 没装分发器时点该行：有 Google 服务打开 gCompat-UP 的 IzzyOnDroid 页面，否则打开商店里的 ntfy；装了两个分发器时点该行出现系统选择器，切换后网页端渠道的端点被 PATCH；卸载分发器后回到设置页，行显示「未启用」，网页端渠道被删除。
+- 渠道被服务端删除后重建：在网页端删掉这个渠道（或让推送服务器对端点回 404/410），然后重启 App（或等 15 分钟的检查）；几秒内网页端又出现一个新的 webpush 渠道，推送恢复。
 - 用 release 包（至少一次）：R8 会内联连接库与 Tink 的解密代码，只有 release 包能证明解密还在工作。
 
 ## 命令
