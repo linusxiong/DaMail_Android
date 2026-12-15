@@ -50,7 +50,7 @@ val vm = graphViewModel { MailListViewModel(it.mailRepository(), filter) }
 - 所有目的地都在 `core/ui/.../navigation/Route.kt`（一个 sealed 层级，miuix-nav 用它保存返回栈）。
   路由参数只放 id 和过滤条件，不放加载好的数据。
 - 每个功能模块提供 `fun NavEntryBuilder.xxxEntries()` 注册自己的页面；`:app` 的 `AppRoot` 统一调用。
-- 标签页根（`MailTab`、`HomeTab`、`AssistantTab`、`SettingsTab`）由 `MainScreen` 显示，接收 `bottomInset`。
+- 标签页根（`MailTab`、`HomeTab`、`AssistantTab`、`SettingsTab`）由 `MainScreen` 显示，接收 `bottomInset`（悬浮标签栏占用的空间，见 [ui.md](ui.md)）。
 - 跳转：`LocalNavigator.current.push(Route.Thread(id))`；返回：`rememberPop()`；切标签：`navigator.openTab(MainTab.Mail)`。
 - 返回手势由系统预测性返回处理。
 

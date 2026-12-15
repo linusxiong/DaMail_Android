@@ -16,7 +16,7 @@
     <string name="settings_theme_mode">模式</string>
     <string name="settings_theme_light">浅色</string>
     <string name="settings_theme_dark">深色</string>
-    <string name="settings_dynamic_color">动态取色</string>
+    <string name="settings_dynamic_color">莫奈取色</string>
 
     <!-- 语言 -->
     <string name="settings_locale_save_failed">语言没能保存到账号，只在这台设备上生效</string>

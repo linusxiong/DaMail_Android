@@ -51,6 +51,7 @@ internal val OpenSourceLibraries =
             listOf("com.mohamedrejeb.richeditor"),
         ),
         OpenSourceLibrary("Vico", APACHE, "https://github.com/patrykandpatrick/vico", listOf("com.patrykandpatrick.vico")),
+        OpenSourceLibrary("Backdrop (Liquid Glass)", APACHE, "https://github.com/Kyant0/AndroidLiquidGlass", listOf("io.github.kyant0")),
         OpenSourceLibrary(
             "Multiplatform Markdown Renderer",
             APACHE,

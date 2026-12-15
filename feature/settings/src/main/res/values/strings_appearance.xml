@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_key_color">Key color</string>
+    <string name="settings_pure_black">Pure black</string>
+    <string name="settings_blur">Blur</string>
+</resources>

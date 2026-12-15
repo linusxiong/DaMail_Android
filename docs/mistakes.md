@@ -45,6 +45,7 @@
 - **`adb shell input text` 在密码框里会丢字符。** 规则：自动化输入后先截图核对字符数，或分段输入。
 - **模拟器里的 App 访问 `10.0.2.2` 会超时**（新版模拟器 App 走 wlan 10.0.2.16，shell 能通 App 不通）。
   规则：联调本地测试实例用 `adb reverse tcp:18787 tcp:18787`，App 里填 `http://127.0.0.1:18787`。
+- **新 worktree 里没有 `local.properties`（被 git 忽略），Gradle 报 `SDK location not found`。** 规则：从主仓库复制一份（不提交、不打印内容）。
 - **Python 的 `BaseHTTPRequestHandler.send_response` 自带 `Server` 头**，桩再加一个就有两个，OkHttp 的 `header("server")` 取最后一个。
   规则：覆盖 `version_string()`，不要重复发。写完桩先用 curl 走一遍完整流程（含 SSE），再上模拟器。
 - **Bash 工具实际是 zsh：`$var` 不会按空格拆分。** `cmd $names` 被当成一个超长参数；`ADB="adb -s X"; $ADB ...`
@@ -75,6 +76,10 @@
   规则：用平台通用的写法（手写读循环）；改完先跑 `:feature:<x>:lintDebug`，别留到最后。
 ## Compose 与 miuix
 
+- **WebView 不能被画进离屏图层（模糊顶栏的录制）。** 玻璃顶栏把页面内容录制成图层再模糊；打开 HTML 邮件时 hwui 在
+  `GLFunctorDrawable::onDraw` 原生崩溃（Android 13 模拟器），进程直接消失，回到上一个 App。代理验收时只看了短邮件和列表页。
+  规则：含 WebView 的页面一律 `PageScaffold(blurBar = false)`；任何给 WebView 祖先加 `graphicsLayer` 离屏合成、
+  `alpha` 动画或录制的改动，都要在模拟器上打开一封 HTML 邮件验证。
 - **不要把含集合的模型声明为稳定，也不要用 ImmutableList。** 骨架最初加了 `compose-stability.conf`
   把整个 core.model 声明为稳定，并引入了 kotlinx-collections-immutable。android/skills 的
   jetpack-compose-performance 明确反对：强跳过模式下按实例（`===`）比较，强制稳定会对列表做 O(n) 的 `equals()`。
@@ -91,7 +96,8 @@
 - **`PageScaffold(largeTitle = false)` 曾经把整页的上滑吞掉。** 内容容器无条件挂了 `nestedScroll(MiuixScrollBehavior().nestedScrollConnection)`，
   但 `SmallTopAppBar` 没有拿到这个 behavior，它的 `heightOffsetLimit` 一直是默认的 `-Float.MAX_VALUE`：`onPreScroll` 把每次上滑都当成
   「折叠标题栏」消费掉，内容拿到 0。阅读页（纯文本邮件也不能向下滚）、邮件源码、写信等所有 `largeTitle = false` 的可滚动页面都中招。
-  规则：嵌套滚动连接只在标题栏真正接上同一个 behavior 时才挂；看到「手势有、位移没有」先查有没有祖先的 `NestedScrollConnection` 在 `onPreScroll` 里消费。
+  规则：嵌套滚动连接只在标题栏真正接上同一个 behavior 时才挂（现在是 `if (largeTitle)`，回归测试 core:ui `PageScaffoldTest`）；
+  看到「手势有、位移没有」先查有没有祖先的 `NestedScrollConnection` 在 `onPreScroll` 里消费。
 - **`OverlayIconDropdownMenu` 有多个分组（多个 `DropdownEntry`）时默认不收起：`collapseOnSelection = entries.size <= 1`。** 动作菜单点完条目后菜单还开着，
   再弹出的面板叠在它下面。规则：动作菜单显式写 `collapseOnSelection = true`。
 - **邮件 WebView 比一屏高很多时，第一帧会把背景画到自己的边界之外**，盖住上面的标题与邮件头（空白一片，划一下才恢复，截图里像「页面坏了」）。
@@ -103,6 +109,12 @@
   规则：没有内容的块不要组合（`if (has) FlowRow { … }`），不要靠它自己「空了就没有宽度」。
 - **`Text(fontSize = …)` 的改动要看真机截图的行距才算数**：邮件行密度靠去掉 `spacedBy`、统一 padding 才真正变矮（行高 313px → 273px），
   只改字号只缩了一点；改完用同一屏对比截图量行距。
+
+- **Kyant `rememberLayerBackdrop(onDraw = …)` 的 lambda 必须 `remember`。** 它按 lambda 的身份缓存 `LayerBackdrop`，每次重组都传新 lambda，
+  录制结果就被丢掉重来（顶栏闪烁）。同理，`drawBackdrop` 的 `shape`/`effects` lambda 若捕获会变的值，要提到外面或 `remember`，
+  否则每次重组都重建效果（`ShapeProvider` 没有 `equals`）。
+- **玻璃效果的取样源只录页面内容，不能包含画它的栏。** 把 `layerBackdrop` 套在整页（含顶栏）上，栏会取样到自己上一帧的画面。
+  规则：`layerBackdrop` 只加在内容容器上，栏是它的兄弟；多个栏共用一份录制（`GlassBackdropHost`），不要各录一份。
 
 ## 网络与接口
 
@@ -151,6 +163,9 @@
 - **mockwebserver3 与旧版 API 不同**：`server.close()`（没有 `shutdown`），`RecordedRequest.body` 是 `ByteString`（`.utf8()`）。
 - **Robolectric 的 Compose 测试默认屏幕只有约 470dp 高**，`LazyColumn` 下半部分的行根本不会被组合，`assertIsDisplayed()` 报「not displayed」。
   规则：测试类加 `@Config(qualifiers = "w411dp-h2400dp-xxhdpi")`。
+- **一个测试里 `compose.setContent` 只能调一次**（第二次抛 `IllegalStateException`）。要比较多种主题，把变体并排放进同一个 `Column` 里一起组合。
+- **Robolectric 里文字宽度几乎为 0**：不带 `fillMaxWidth()` 的 `Column` 只有几像素宽，`onRoot().performTouchInput { swipeUp() }` 落在它旁边，
+  列表「滚不动」其实是测试没点到它（几乎被当成产品 bug）。规则：被滚动的容器加 `fillMaxSize()`，并先写一个「裸 Column 能滚」的对照用例。
 - **`performClick()` 之后直接 `waitUntil { 读状态 }` 永远等不到**：点击事件要主线程消息队列处理过才生效，`waitUntil` 不会处理。
   规则：点击后先 `waitForIdle()` 再轮询；读 DataStore 用 `runBlocking(Dispatchers.Default) { … }`，不要在主线程 `runBlocking`。
 - **阅读页的滚动只用短邮件验证过，长邮件和长会话一次都没试。** 上一轮模拟器检查只打开了几行的邮件，页面本来就不用滚，「整页滚动」和「WebView 自适应高度」
