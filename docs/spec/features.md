@@ -24,7 +24,7 @@
 | 列表行：发件人头像、主题、摘要、时间、未读、星标、附件、标签、分类、风险、需回复、等回复信息 | | ✅ |
 | 滑动操作（归档、删除）与长按多选批量：已读/未读/星标/归档/移到收件箱/删除/垃圾/取消需回复 | `POST /api/v1/threads/batch` | ✅ 乐观更新，失败回滚；「移到垃圾邮件」服务端的会话接口没有，改走 `POST /api/v1/messages/batch` |
 | 全部标为已读 | `POST /api/v1/threads/mark-read` | ✅ 按当前列表范围，需确认 |
-| 手动同步（单个/全部邮箱） | `POST /api/admin/accounts/:id/sync`、`/accounts/sync` | ✅ 菜单项，范围随当前列表；请求期间禁用菜单项，不显示顶栏转圈（见 [XXXX](../adr/XXXX-polish-mail-sync-indicator.md)） |
+| 手动同步（单个/全部邮箱） | `POST /api/admin/accounts/:id/sync`、`/accounts/sync` | ✅ 菜单项，范围随当前列表；请求期间禁用菜单项，不显示顶栏转圈（见 [0022](../adr/0022-mail-sync-indicator.md)） |
 | 搜索：关键词与搜索语法（中文写法转换同网页） | `GET /api/v1/threads?q=` | ✅ 快捷筛选、最近搜索、条件补全；发件人/收件人的联系人补全未做 |
 | AI 语义搜索结果 | `POST /api/v1/search/semantic` | ✅ |
 | 实时刷新（SSE `messages.*`、`account.status`） | `GET /api/v1/events` | ✅ 同时处理 `followups.updated`，事件突发合并为一次刷新 |
@@ -58,7 +58,7 @@
 | 富文本编辑（ADR 0010）与 HTML 源码模式；签名、引用开关（签名内容在网页中编辑） | `GET /api/admin/accounts`（只读签名） | ✅ |
 | 附件上传（系统选择器、流式上传、进度）/删除 | `POST/DELETE /api/v1/drafts/:id/attachments` | ✅ |
 | 发送（写信页内倒计时撤销条；离开页面后到发件箱撤销）、定时发送（预设 + 滚轮选择）、跟进天数 | `POST /api/v1/drafts/:id/send`、`/cancel` | ✅ |
-| mailto: 打开写信（RFC 6068：收件人、`cc`、`bcc`、`subject`、`body`；Intent 附加项作补充） | `Route.Compose`、`POST /api/v1/drafts` | ✅ 见 [XXXX](../adr/XXXX-polish-mailto.md)；浏览器的 `ACTION_VIEW` 需要清单再加一个过滤器 |
+| mailto: 打开写信（RFC 6068：收件人、`cc`、`bcc`、`subject`、`body`；Intent 附加项作补充） | `Route.Compose`、`POST /api/v1/drafts` | ✅ 见 [0021](../adr/0021-mailto-links.md)；浏览器的 `ACTION_VIEW` 需要清单再加一个过滤器 |
 
 ## 发件箱（feature:outbox）
 
