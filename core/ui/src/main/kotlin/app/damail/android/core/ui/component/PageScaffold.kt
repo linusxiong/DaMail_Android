@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -112,7 +113,10 @@ fun PageScaffold(
             Modifier
                 .fillMaxSize()
                 .then(if (largeTitle) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier)
-                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+                // The empty graphicsLayer gives the content its own render node: layerBackdrop draws its content
+                // twice (to the screen and into the recording), and with a layer in between each of those is a
+                // cheap reference instead of running the content's draw code again.
+                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop).graphicsLayer { } else Modifier),
         ) {
             content(padding)
         }
