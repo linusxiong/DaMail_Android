@@ -88,6 +88,9 @@
 
 - **往测试实例手工插 `message_insights` 时 `extracted` 写成 `{}`，`view=all` 的列表接口直接 500**（`Cannot read properties of undefined (reading 'length')`，服务端读 `extracted.codes.length`）。
   标签名最多 20 个字、颜色只能是预设名（blue、green、orange、purple、cyan、magenta、gold、geekblue、volcano、lime）。规则：造数据脚本（`tools/testenv/seed_drawer.py`）补全 `extracted` 的全部字段，插完立刻 GET 一次列表确认没坏。
+- **用 `sed 's/=.*/=<hidden>/'` 给凭据文件打码，文件却是 `键: 值` 格式，密码原样打印进了会话输出。** 规则：不要为了看格式而输出凭据文件；
+  只需要键名时用 `cut -d: -f1`（或 `grep -o '^[^:=]*'`）这种只取键名的命令，并且先用不含秘密的样例确认打码规则真的生效；
+  构建时直接从文件读进环境变量，不回显。
 
 ## Kotlin 与 Lint
 
