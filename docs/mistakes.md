@@ -54,6 +54,9 @@
   规则：`tools/gradlew-locked` 以 `nice -n 10` 运行并限制 `--max-workers=8`；模拟器以 `nice -n -5`、`-memory 2048`
   启动，并由守护脚本在消失后自动拉起（用户数据保留，`adb reverse` 要重做）；看到 `hanging thread` 先查
   `/proc/pressure/memory`；测试实例重启后执行 `tools/testenv/up.sh` 并重新灌数据。
+- **用 `adb input` 脚本截图时，根页面上的「返回」会退出应用，之后的点击落到启动器、Google 应用上**（截图里全是别的应用，还可能误点）。
+  规则：每一步前用 `uiautomator dump` 按文字/`content-desc` 找控件再点（脚本里带等待），返回用点「返回」按钮而不是返回键，
+  找不到就停；应用冷启动在机器负载高时要等几十秒，先等到标签栏出现再操作。
 
 ## Kotlin 与 Lint
 
@@ -96,6 +99,10 @@
 - **别改 Chromium 给 WebView 量出来的高度，哪怕 1 px。** 让邮件 WebView 的 `onMeasure` 结果与 Chromium 自己的不同，它就退出 wrap-content 模式，
   按新高度重新排版，文档随之变高，再量再变高（实测 38 335 → 88 813 → 120 000 px）。规则：只在 `onDraw` 里比较 `contentHeight * scale` 与已量高度，
   差超过容差再 `requestLayout()`，由 Chromium 重新量；`computeVerticalScrollRange()` 在视图被改高后会跟着涨，不能当内容高度。
+- **`Row(horizontalArrangement = spacedBy(n))` 里的空 `FlowRow`（没有任何子项）仍占一个间距**，行尾的邮箱名因此缩进 8dp。
+  规则：没有内容的块不要组合（`if (has) FlowRow { … }`），不要靠它自己「空了就没有宽度」。
+- **`Text(fontSize = …)` 的改动要看真机截图的行距才算数**：邮件行密度靠去掉 `spacedBy`、统一 padding 才真正变矮（行高 313px → 273px），
+  只改字号只缩了一点；改完用同一屏对比截图量行距。
 
 ## 网络与接口
 
@@ -125,6 +132,12 @@
   规则：不能丢的流在 `callbackFlow { … }` 后加 `.buffer(Channel.UNLIMITED)`（`AssistantStream` 已这样做；`LiveEventSource` 没有，它的刷新类事件可丢）。
 - **`apiCall` 拿不到响应头**（`DamailException.Http` 没有 `Retry-After`），翻译排队已满时无法按服务端给的秒数暂停。
   规则：需要响应头的接口返回 `retrofit2.Response<T>`，在 core:network 里包一个只暴露自家类型的扩展，功能模块不依赖 Retrofit 类型。
+- **别把服务端的「进行中」状态直接画成转圈。** 邮件页顶栏转圈绑定了邮箱的服务端状态 `syncing`：大邮箱初次同步本来就可能持续很久，
+  漏掉事件或缓存里存着旧值时会一直转（真机上转了几分钟）。规则：转圈只表示自己发出的、还没返回的请求（`finally` 里清除）；
+  服务端状态放在它自己的页面（邮箱页）显示。
+- **解析导出的 `mailto:` 用 `Uri.toString()`（保留编码），不是 `schemeSpecificPart`（已解码）。** 已解码的串里 `%2C`、`%26` 会和分隔符混在一起；
+  RFC 6068 里 `+` 是加号不是空格（不能用 `URLDecoder`）。规则：见 `MailtoLink`（有单元测试），主题去控制字符，各字段设长度上限。
+
 ## 测试
 
 - **`runTest` 里 `advanceUntilIdle()` 不会推进 `backgroundScope` 里的任务**（只剩后台任务就算空闲），被测协程永远不执行（两个代理都遇到）。
@@ -144,3 +157,6 @@
   都没有被检验到，用户在真机上打开第一封长邮件才发现不能下滑。规则：改动滚动、高度、手势相关的代码，种子数据里必须有长 HTML 简报（宽表格加图片）和多封长邮件的会话
   （`tools/testenv/seed_reader.py --long`），并且**分别从正文和从头部各划一次**，对比划前划后的截图，再看日志里的滚动值；纯文本邮件和 HTML 邮件各一封，
   这样才分得出是 WebView 的问题还是整页容器的问题。
+- **Turbine 里「等到状态里某字段变回初始值」会被缓冲里更早的状态提前满足。** 例如 `until { it.working.isEmpty() }` 先收到请求发出前的旧状态，
+  随后断言「请求已发送一次」读到 0（`webPageUnsubscribeOpensTheLinkFirstThenRecordsIt` 在机器有负载时十有八九失败）。
+  规则：等待条件里同时带上副作用已发生的证据（请求已被记录），不要只看状态字段。
