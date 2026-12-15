@@ -86,7 +86,7 @@ class NewMailBackground(private val graph: AppGraph, private val activity: Compo
 
     private val serverEvents by lazy { AndroidServerEventNotifier(graph.context, activity) }
 
-    val workerFactory: WorkerFactory = NewMailWorkerFactory(::checker)
+    val workerFactory: WorkerFactory = NewMailWorkerFactory(::checker) { PushRuntime.control?.refresh() }
 
     private fun checker() = NewMailChecker(
         inbox = { graph.settingsRepository().inbox() },

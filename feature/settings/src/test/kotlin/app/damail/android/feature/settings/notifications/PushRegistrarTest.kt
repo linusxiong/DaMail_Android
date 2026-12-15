@@ -30,6 +30,11 @@ private class FakeConnector : PushConnector {
 
     override fun saved(): String? = distributor.takeIf { registered }
 
+    override fun use(distributor: String) {
+        calls += "use $distributor"
+        this.distributor = distributor
+    }
+
     override fun register(vapidKey: String, description: String): Boolean {
         registerFails?.let { throw it }
         calls += "register $vapidKey $description"
@@ -54,6 +59,10 @@ private class FakeChannels : ChannelGateway {
     var deleteHang: CompletableDeferred<Unit>? = null
     var deleteFailure: Exception? = null
 
+    /** Ids the server lists; null = the list cannot be read. */
+    var listed: Set<Long>? = setOf(3L, 7L)
+    var existsCalls = 0
+
     override suspend fun support(): ServerSupport = support
 
     override suspend fun create(name: String, config: WebPushConfig): Long {
@@ -72,6 +81,11 @@ private class FakeChannels : ChannelGateway {
         }
         calls += "update $id ${config.endpoint}"
         return true
+    }
+
+    override suspend fun exists(id: Long): Boolean? {
+        existsCalls++
+        return listed?.contains(id)
     }
 
     override suspend fun delete(id: Long) {
@@ -322,6 +336,99 @@ class PushRegistrarTest {
         s.registrar.onNewEndpoint("https://push.example.com/up/two", "P", "A")
         advanceUntilIdle()
         assertEquals(1, channels.calls.count { it == "create failed" })
+    }
+
+    // ---- a channel the server deleted ---------------------------------------------------------
+
+    @Test
+    fun `a channel the server no longer lists is made again with a fresh registration`() = runTest {
+        registrations.value = PushRegistration(aliceKey, 3, digest)
+        connector.registered = true
+        channels.listed = setOf(9L) // ours (3) is gone
+        val s = setup()
+        s.registrar.reconcile()
+        // New registration (new token, keys, endpoint) on the distributor the user had, the stale record dropped.
+        assertEquals(listOf("unregister", "use io.heckel.ntfy", "register VAPIDKEY DaMail Android · Pixel"), connector.calls)
+        assertNull(registrations.value)
+        assertEquals(PushUiState(supported = true, distributor = null), s.registrar.state.value)
+        assertEquals(emptyList<String>(), channels.calls) // nothing deleted: it is gone already
+
+        // The distributor answers with the fresh endpoint: a new channel.
+        s.registrar.onNewEndpoint("https://push.example.com/up/fresh", "P2", "A2")
+        assertEquals(listOf("create DaMail Android · Pixel https://push.example.com/up/fresh"), channels.calls)
+        assertEquals(7L, registrations.value?.channelId)
+        assertEquals(PushUiState(supported = true, distributor = "io.heckel.ntfy"), s.registrar.state.value)
+    }
+
+    @Test
+    fun `a channel that is still listed is left alone`() = runTest {
+        registrations.value = PushRegistration(aliceKey, 3, digest)
+        connector.registered = true
+        val s = setup()
+        s.registrar.reconcile()
+        assertEquals(listOf("register VAPIDKEY DaMail Android · Pixel"), connector.calls)
+        assertEquals(PushRegistration(aliceKey, 3, digest), registrations.value)
+        assertEquals(1, channels.existsCalls)
+        assertEquals("io.heckel.ntfy", s.registrar.state.value.distributor)
+    }
+
+    @Test
+    fun `when the list cannot be read nothing is healed`() = runTest {
+        registrations.value = PushRegistration(aliceKey, 3, digest)
+        connector.registered = true
+        channels.listed = null
+        val s = setup()
+        s.registrar.reconcile()
+        assertEquals(listOf("register VAPIDKEY DaMail Android · Pixel"), connector.calls)
+        assertEquals(PushRegistration(aliceKey, 3, digest), registrations.value)
+    }
+
+    @Test
+    fun `healing happens once per reconcile and only for a registration we have`() = runTest {
+        // Nothing stored: nothing to look up.
+        val fresh = setup()
+        fresh.registrar.reconcile()
+        assertEquals(0, channels.existsCalls)
+
+        registrations.value = PushRegistration(aliceKey, 3, digest)
+        connector.registered = true
+        channels.listed = emptySet()
+        connector.calls.clear()
+        fresh.registrar.reconcile()
+        assertEquals(1, connector.calls.count { it == "unregister" })
+        // Record gone: the next reconcile does not look again and does not unregister again.
+        fresh.registrar.reconcile()
+        assertEquals(1, connector.calls.count { it == "unregister" })
+        assertEquals(1, channels.existsCalls)
+    }
+
+    @Test
+    fun `a stored channel is not looked up when the server is unsupported, unreachable or the user is another one`() = runTest {
+        registrations.value = PushRegistration(aliceKey, 3, digest)
+        connector.registered = true
+        channels.listed = emptySet()
+        channels.support = ServerSupport.Unknown
+        setup().registrar.reconcile()
+        channels.support = ServerSupport.Unsupported
+        setup().registrar.reconcile()
+        assertEquals(0, channels.existsCalls)
+
+        registrations.value = PushRegistration(aliceKey, 3, digest)
+        channels.support = ServerSupport.Supported("VAPIDKEY")
+        setup(initial = bob).registrar.reconcile()
+        assertEquals(0, channels.existsCalls)
+    }
+
+    @Test
+    fun `a healed registration without a chosen distributor does not invent one`() = runTest {
+        registrations.value = PushRegistration(aliceKey, 3, digest)
+        connector.registered = false // nothing saved at the connector
+        connector.distributor = "io.heckel.ntfy"
+        channels.listed = emptySet()
+        val s = setup()
+        s.registrar.reconcile()
+        assertFalse(connector.calls.any { it.startsWith("use") })
+        assertNull(registrations.value)
     }
 
     // ---- switching off, signing out, other users ----------------------------------------------

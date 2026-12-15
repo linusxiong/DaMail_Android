@@ -207,8 +207,9 @@ PATCH 的请求体：**每次发送全部可编辑字段**（`DraftFields.toPatc
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/admin/channels/webpush/vapid` | `{publicKey}`（base64url，未压缩 P-256，87 字符）；第一次调用时服务端生成密钥对。**404 = 服务端不支持 Web Push**，App 据此不显示入口也不注册；200 但不是 JSON 同样按不支持处理；网络错误、5xx、网关、401 按「未知」处理，什么都不改 |
+| GET | `/api/admin/channels` | `{items: [{id, name, type, events, enabled, …}], events, types}`；App **只读 `items[].id`**（`ChannelList`/`ChannelRef`，其余忽略），用来确认登记的渠道还在。服务端在端点回 404/410 时会删除渠道，分发器之后仍报同一个端点，所以只看端点摘要发现不了；明确不在 → 重新注册并 `POST`；请求失败或读不出 → 什么都不改 |
 | POST | `/api/admin/channels` | `{name: "DaMail Android · <机型>", type: "webpush", config: {endpoint, p256dh, auth}, events: ["message.received"], enabled: true}` → 201，只用返回的 `id` |
-| PATCH | `/api/admin/channels/:id` | `{config: {endpoint, p256dh, auth}}`（端点或密钥变了）→ 200；**404 = 渠道已不存在**（服务端在推送服务器回 404/410 时自己删除），App 改为 `POST` |
+| PATCH | `/api/admin/channels/:id` | `{config: {endpoint, p256dh, auth}}`（端点或密钥变了）→ 200；**只发 `config`**，不发 `events`、`enabled`、`name`（那是用户在网页端设置的，会被覆盖）；**404 = 渠道已不存在**（服务端在推送服务器回 404/410 时自己删除），App 改为 `POST` |
 | DELETE | `/api/admin/channels/:id` | `{ok:true}`，渠道不存在时也是 200。退出登录前和关闭开关时调用（最多等 3 秒，失败照常继续） |
 
 - `endpoint` 是推送服务器给的能力 URL，`p256dh`（未压缩 P-256 公钥）和 `auth`（16 字节）是连接库为这次注册生成的密钥，三者都是 base64url。

@@ -118,4 +118,36 @@ class ApiChannelGatewayTest {
         gateway.delete(12)
         assertEquals("/api/admin/channels/12", server.takeRequest().url.encodedPath)
     }
+
+    @Test
+    fun `exists looks the id up in the list`() = runBlocking {
+        val list = """{"items":[{"id":3,"type":"webhook"},{"id":7,"type":"webpush"}],"events":[],"types":["webpush"]}"""
+        server.enqueue(reply(200, list))
+        assertEquals(true, gateway.exists(7))
+        assertEquals("/api/admin/channels", server.takeRequest().url.encodedPath)
+        server.enqueue(reply(200, list))
+        assertEquals(false, gateway.exists(9))
+    }
+
+    @Test
+    fun `exists is unknown when the list cannot be read`() = runBlocking {
+        server.enqueue(reply(500, """{"error":"boom"}"""))
+        assertEquals(null, gateway.exists(7))
+        server.enqueue(reply(401, """{"error":"unauthorized"}"""))
+        assertEquals(null, gateway.exists(7))
+        server.enqueue(reply(404, "404 Not Found", "text/plain"))
+        assertEquals(null, gateway.exists(7))
+        server.enqueue(reply(200, "<html>Sign in</html>", "text/html"))
+        assertEquals(null, gateway.exists(7))
+    }
+
+    @Test
+    fun `a changed endpoint patches the config and nothing the user set in the web`() = runBlocking {
+        server.enqueue(reply(200, """{"id":12,"name":"n","type":"webpush","events":["message.received","test"],"enabled":false}"""))
+        gateway.update(12, config)
+        val request = server.takeRequest()
+        assertEquals("PATCH", request.method)
+        // No events, no enabled, no name: they would overwrite what the user chose in the web UI.
+        assertEquals(setOf("config"), Json.parseToJsonElement(request.body!!.utf8()).jsonObject.keys)
+    }
 }

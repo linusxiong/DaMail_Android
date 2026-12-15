@@ -15,6 +15,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import app.damail.android.core.data.session.SessionState
 import java.util.concurrent.TimeUnit
 
@@ -79,7 +80,11 @@ class WorkManagerMailCheck(private val context: Context) : MailCheckTrigger {
     companion object {
         const val WORK_NAME = "new_mail_push_check"
 
+        /** Marks a run a push asked for: it must not also run the push registration's health check (see [NewMailWorker]). */
+        const val KEY_PUSH = "push"
+
         internal fun request(): OneTimeWorkRequest = OneTimeWorkRequestBuilder<NewMailWorker>()
+            .setInputData(workDataOf(KEY_PUSH to true))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
@@ -87,15 +92,28 @@ class WorkManagerMailCheck(private val context: Context) : MailCheckTrigger {
     }
 }
 
-class NewMailWorker(context: Context, params: WorkerParameters, private val checker: NewMailChecker) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result = when (checker.run()) {
-        CheckOutcome.Retry -> Result.retry()
-        CheckOutcome.Done, CheckOutcome.Skipped -> Result.success()
+/**
+ * One new-mail check. The periodic run also asks [healPush] to look at the push registration (a channel the server
+ * deleted, a distributor that went away), which keeps it healthy within about 15 minutes even while the process stays
+ * alive. A run a push asked for ([WorkManagerMailCheck.KEY_PUSH]) does not: that would repeat it on every mail.
+ */
+class NewMailWorker(
+    context: Context,
+    params: WorkerParameters,
+    private val checker: NewMailChecker,
+    private val healPush: () -> Unit = {},
+) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        if (!inputData.getBoolean(WorkManagerMailCheck.KEY_PUSH, false)) healPush()
+        return when (checker.run()) {
+            CheckOutcome.Retry -> Result.retry()
+            CheckOutcome.Done, CheckOutcome.Skipped -> Result.success()
+        }
     }
 }
 
 /** Builds [NewMailWorker]s with the app graph; installed through `Configuration.Provider` in the Application. */
-class NewMailWorkerFactory(private val checker: () -> NewMailChecker) : WorkerFactory() {
+class NewMailWorkerFactory(private val checker: () -> NewMailChecker, private val healPush: () -> Unit = {}) : WorkerFactory() {
     override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker? =
-        if (workerClassName == NewMailWorker::class.java.name) NewMailWorker(appContext, workerParameters, checker()) else null
+        if (workerClassName == NewMailWorker::class.java.name) NewMailWorker(appContext, workerParameters, checker(), healPush) else null
 }

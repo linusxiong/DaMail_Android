@@ -1,6 +1,7 @@
 package app.damail.android.core.network.api
 
 import app.damail.android.core.model.ChannelPatch
+import app.damail.android.core.model.ChannelRef
 import app.damail.android.core.model.WebPushChannelRequest
 import app.damail.android.core.model.WebPushConfig
 import app.damail.android.core.network.DamailException
@@ -96,6 +97,28 @@ class ChannelsApiTest {
         assertEquals("authSecret_-", cfg["auth"]!!.jsonPrimitive.content)
         assertEquals(7L, channel.id)
         assertEquals("webpush", channel.type)
+    }
+
+    @Test
+    fun `list reads only the ids and ignores everything else the server sends`() = runBlocking {
+        server.enqueue(
+            json(
+                """{"items":[{"id":3,"name":"Slack","type":"webhook","events":["test"],"enabled":true,"config":{"url":"https://m"}},
+                    {"id":7,"name":"n","type":"webpush","events":[],"enabled":false,"createdAt":"x","extra":{"a":1}}],
+                    "events":["message.received","test"],"types":["webhook","webpush"]}""",
+            ),
+        )
+        val list = api.list()
+        val req = server.takeRequest()
+        assertEquals("GET", req.method)
+        assertEquals("/api/admin/channels", req.url.encodedPath)
+        assertEquals(listOf(ChannelRef(3), ChannelRef(7)), list.items)
+    }
+
+    @Test
+    fun `list tolerates an empty answer`() = runBlocking {
+        server.enqueue(json("""{"events":[],"types":[]}"""))
+        assertEquals(emptyList<ChannelRef>(), api.list().items)
     }
 
     @Test

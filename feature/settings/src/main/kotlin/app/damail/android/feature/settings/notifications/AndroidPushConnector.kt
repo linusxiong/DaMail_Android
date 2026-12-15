@@ -28,6 +28,10 @@ class AndroidPushConnector(context: Context) : PushConnector {
 
     override fun saved(): String? = UnifiedPush.getSavedDistributor(context)
 
+    override fun use(distributor: String) {
+        UnifiedPush.saveDistributor(context, distributor)
+    }
+
     override fun register(vapidKey: String, description: String): Boolean = try {
         UnifiedPush.register(context, messageForDistributor = description, vapid = vapidKey)
         true
@@ -102,11 +106,18 @@ class ApiChannelGateway(private val api: ChannelsApi) : ChannelGateway {
     override suspend fun create(name: String, config: WebPushConfig): Long =
         apiCall { api.create(WebPushChannelRequest(name, config, listOf(MAIL_EVENT))) }.id
 
+    // Only the config is sent: events and enabled are what the user set in the web UI, and a PATCH would overwrite them.
     override suspend fun update(id: Long, config: WebPushConfig): Boolean = try {
         apiCall { api.update(id, ChannelPatch(config = config)) }
         true
     } catch (e: DamailException.Http) {
         if (e.status == 404) false else throw e
+    }
+
+    override suspend fun exists(id: Long): Boolean? = try {
+        apiCall { api.list() }.items.any { it.id == id }
+    } catch (_: DamailException) {
+        null
     }
 
     override suspend fun delete(id: Long) {

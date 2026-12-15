@@ -1,5 +1,6 @@
 package app.damail.android.core.network.api
 
+import app.damail.android.core.model.ChannelList
 import app.damail.android.core.model.ChannelPatch
 import app.damail.android.core.model.NotifyChannel
 import app.damail.android.core.model.VapidKey
@@ -19,6 +20,10 @@ interface ChannelsApi {
     /** The server's VAPID public key; the first call creates the key pair. */
     @GET("api/admin/channels/webpush/vapid")
     suspend fun vapid(): VapidKey
+
+    /** Every channel, newest shape `{items, events, types}`; the app only checks that its own id is among `items`. */
+    @GET("api/admin/channels")
+    suspend fun list(): ChannelList
 
     @POST("api/admin/channels")
     suspend fun create(@Body body: WebPushChannelRequest): NotifyChannel

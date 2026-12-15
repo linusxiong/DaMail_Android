@@ -74,6 +74,9 @@ interface PushConnector {
     /** The saved distributor's package without changing anything. */
     fun saved(): String?
 
+    /** Makes [distributor] the one to use (what the user picked before an unregister dropped it). */
+    fun use(distributor: String)
+
     /** Asks the distributor for an endpoint (it answers with [PushRegistrar.onNewEndpoint]). False when [vapidKey] is invalid. */
     fun register(vapidKey: String, description: String): Boolean
 
@@ -104,6 +107,9 @@ interface ChannelGateway {
 
     /** False when the channel does not exist any more (the server deletes one itself when its endpoint is gone). */
     suspend fun update(id: Long, config: WebPushConfig): Boolean
+
+    /** Whether channel [id] is still on the server; null when that could not be found out (leave things as they are). */
+    suspend fun exists(id: Long): Boolean?
 
     suspend fun delete(id: Long)
 }
@@ -150,6 +156,10 @@ private class PendingEndpoint(val config: WebPushConfig, val digest: String)
  * create the channel (POST), or change the one we have (PATCH, and POST again when it is gone). Not wanted: the
  * registration is dropped locally, and the channel deleted when the session is still valid.
  *
+ * A channel the server deleted behind our back (it does that when the endpoint answers 404 or 410) is noticed on the
+ * next [reconcile]: the stored id is no longer listed. The distributor would keep announcing the same endpoint, so the
+ * registration is dropped and made again to get a fresh endpoint, and the channel is created anew.
+ *
  * Everything that changes state runs under one lock, so events from the distributor and the session cannot interleave.
  * The server request that finds out about support runs outside it, so a slow network never holds the events back.
  */
@@ -195,23 +205,43 @@ class PushRegistrar(
 
     /** Brings the registration in line with what is wanted now. */
     suspend fun reconcile() = guarded {
-        // Finding out about support is a network call: not under the lock.
-        val support = if (currentWish() is Wish.On) channels.support() else null
+        // Finding out about support and about our channel are network calls: not under the lock.
+        val first = currentWish()
+        var support: ServerSupport? = null
+        var gone: PushRegistration? = null
+        if (first is Wish.On) {
+            support = channels.support()
+            if (support is ServerSupport.Supported) {
+                val saved = registrations.load()?.takeIf { it.userKey == first.user }
+                // Only a clear "not listed" counts; an error or an unknown answer changes nothing.
+                if (saved != null && channels.exists(saved.channelId) == false) gone = saved
+            }
+        }
         lock.withLock {
             when (val wish = currentWish()) {
                 Wish.Unknown -> Unit
                 Wish.SignedOut -> teardown(registrations.load(), remote = false)
                 is Wish.Off -> registrations.load().let { teardown(it, remote = it?.userKey == wish.user) }
-                is Wish.On -> if (support != null) activate(wish.user, support)
+                is Wish.On -> if (support != null) activate(wish.user, support, gone)
             }
         }
     }
 
-    private suspend fun activate(user: String, support: ServerSupport) {
+    private suspend fun activate(user: String, support: ServerSupport, gone: PushRegistration?) {
         var registration = registrations.load()
         if (registration != null && registration.userKey != user) {
             // Another account or server: the old channel is out of reach (its session is gone).
             teardown(registration, remote = false)
+            registration = null
+        }
+        if (registration != null && gone != null && registration.channelId == gone.channelId) {
+            // The server dropped our channel. Once per reconcile: forget the registration (keeping the chosen
+            // distributor), so the registration below gets a new token, new keys and a fresh endpoint.
+            cancelPending()
+            val distributor = connector.saved()
+            connector.unregister()
+            distributor?.let(connector::use)
+            registrations.clear()
             registration = null
         }
         when (support) {

@@ -35,6 +35,14 @@ data class ChannelPatch(
     val enabled: Boolean? = null,
 )
 
+/** One entry of `GET /api/admin/channels`: only the id is read, to find out whether a channel still exists. */
+@Serializable
+data class ChannelRef(val id: Long)
+
+/** `GET /api/admin/channels`: `{items: [...], events, types}`; the app reads `items[].id` and nothing else. */
+@Serializable
+data class ChannelList(val items: List<ChannelRef> = emptyList())
+
 /** A notification channel as the server returns it (config is masked there). Clients only rely on [id]. */
 @Serializable
 data class NotifyChannel(
