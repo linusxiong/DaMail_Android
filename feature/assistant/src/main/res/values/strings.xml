@@ -51,4 +51,5 @@
     <string name="assistant_suggest_draft_prompt">Pick the email that most needs my reply and draft a response</string>
     <string name="assistant_suggest_draft_this">Reply to this email</string>
     <string name="assistant_suggest_draft_this_prompt">Draft a reply to this email</string>
+    <string name="assistant_scroll_to_bottom">Scroll to bottom</string>
 </resources>

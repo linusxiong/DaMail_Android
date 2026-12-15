@@ -2,16 +2,11 @@ package app.damail.android.feature.assistant
 
 import android.content.ClipData
 import android.widget.Toast
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -178,44 +172,6 @@ fun ChatScreen(route: Route.AssistantChat) {
     }
 }
 
-/**
- * Newest message at the bottom: the list is laid out in reverse, so it stays pinned to the bottom while the
- * answer grows and while the keyboard opens, without any scroll bookkeeping. Rows are keyed by position and
- * typed user/assistant; only the streaming row (the last) gets new parameters per update, all others are
- * skipped.
- */
-@Composable
-private fun MessageList(messages: List<ChatMessage>, actions: ChatActions, padding: PaddingValues) {
-    val direction = LocalLayoutDirection.current
-    val listState = rememberLazyListState()
-    val contentPadding =
-        PaddingValues(
-            start = padding.calculateStartPadding(direction) + 16.dp,
-            top = padding.calculateTopPadding() + 8.dp,
-            end = padding.calculateEndPadding(direction) + 16.dp,
-            bottom = padding.calculateBottomPadding() + 8.dp,
-        )
-    // A question just sent should be seen even if the list was scrolled up.
-    val lastQuestionKey = messages.lastOrNull { it.isUser }?.key
-    LaunchedEffect(lastQuestionKey) { if (lastQuestionKey != null) listState.animateScrollToItem(0) }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        state = listState,
-        reverseLayout = true,
-        contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        items(
-            count = messages.size,
-            key = { messages[messages.lastIndex - it].key },
-            contentType = { if (messages[messages.lastIndex - it].isUser) CONTENT_USER else CONTENT_ASSISTANT },
-        ) { index ->
-            ChatMessageRow(messages[messages.lastIndex - index], isLast = index == 0, actions = actions)
-        }
-    }
-}
-
 /** Empty new chat: a few one-tap questions (labels only), like the web's welcome cards. */
 @Composable
 private fun Suggestions(withContext: Boolean, padding: PaddingValues, onPick: (String) -> Unit) {
@@ -238,6 +194,3 @@ private fun Suggestions(withContext: Boolean, padding: PaddingValues, onPick: (S
         }
     }
 }
-
-private const val CONTENT_USER = 0
-private const val CONTENT_ASSISTANT = 1

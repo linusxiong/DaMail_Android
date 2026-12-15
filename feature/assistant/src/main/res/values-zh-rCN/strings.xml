@@ -49,4 +49,5 @@
     <string name="assistant_suggest_draft_prompt">挑一封最需要我回复的邮件，帮我起草回复</string>
     <string name="assistant_suggest_draft_this">回复这封邮件</string>
     <string name="assistant_suggest_draft_this_prompt">帮我起草这封邮件的回复</string>
+    <string name="assistant_scroll_to_bottom">回到底部</string>
 </resources>

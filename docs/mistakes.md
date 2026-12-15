@@ -212,6 +212,9 @@
   验证时真的在另一端改数据，再分别试切标签、退到后台再回来。
 - **自定义浮层的返回手势：用 miuix-nav 公开的 `PredictiveBackHandler`（`enabled = show`），写在宿主内容里。** 它走共享的 navigation-event 分发器，
   「后注册且启用的先收到」，所以浮层打开时它先于页面和 `NavDisplay` 的处理器收到返回；关着时 `enabled = false`，返回键照常往下传（Robolectric 里 `onBackPressedDispatcher.onBackPressed()` 也能验证）。
+- **在布局阶段从 `LazyListState.layoutInfo` 取视口、内边距算尺寸，总是晚一帧。** `layoutInfo` 是上一次测量的结果；助手的最新回答用它算「屏幕剩余高度」做最小高度，
+  键盘收起那一帧内边距已经变了、回答还是旧高度，列表被「内容不够长」往回夹，问题被带离顶部 300 dp（Robolectric 测试暴露）。
+  规则：随内边距变的量，用交给列表的同一次组合里已知的内边距（作为修饰符参数）加上不随它变的视口高度；`layoutInfo` 只用来观察结果（是否在末尾、视口变了没有）。
 
 ## 网络与接口
 
@@ -296,3 +299,8 @@
 - **Compose 整屏测试里，`waitUntil { 读假 API 的记录 }` 等不到 ViewModel 的协程**（主线程 Looper 没人跑，点击后的筛选请求要等到测试结束才发出，表现为「点了没反应」）。
   规则：轮询里调 `compose.waitForIdle()`；需要 `.activity`（发系统返回）用 `createAndroidComposeRule<ComponentActivity>()`；整屏测试用 `AppGraph.singleton(MailRepository::class) { 带假 API 的仓库 }` 预先注册，不必起 MockWebServer。
 - **屏幕测试里有两个可滚动节点（背后的列表和浮层的列表），`onNode(hasScrollAction())` 报「找到 2 个」。** 规则：用 `hasScrollAction() and hasAnyDescendant(hasText(…))` 限定。
+- **Compose 测试里 `getBoundsInRoot()` 是被列表裁剪后的矩形**：半个屏幕外的行 `bottom` 被截在列表边缘，「没有跟随到末尾」被断言成「在末尾」。
+  规则：要量行的真实位置用 `fetchSemanticsNode().positionInRoot` 加 `size`。
+- **检验「第一帧就在末尾」的测试，最后一行必须比屏幕高、并记录哪些行被组合过。** 最后一行比屏幕矮时，从「最后一行、偏移 0」开始也会被列表夹到末尾，
+  把初始偏移改成 0 测试照样通过。规则：滚动类测试写完后故意弄坏实现（偏移 0、关掉跟随、去掉最小高度）确认会红；
+  「从没显示过开头」用组合记录（`SideEffect` 里记 key）断言，不要只看最后的位置（后续效果会把位置纠正过来）。
