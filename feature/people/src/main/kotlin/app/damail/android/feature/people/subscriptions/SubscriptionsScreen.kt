@@ -37,6 +37,7 @@ import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.MailFilter
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.navigation.rememberPop
+import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.Dates
 import app.damail.android.core.ui.util.openUrl
 import app.damail.android.core.ui.util.userMessage
@@ -55,10 +56,15 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SnackbarResult
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.net.URI
@@ -72,6 +78,7 @@ internal fun SubscriptionsScreen() {
         state = state,
         events = vm.events,
         onFilter = vm::selectFilter,
+        onSort = vm::selectSort,
         onLoadMore = vm::loadMore,
         onRefresh = vm::refreshNow,
         onRetry = vm::retry,
@@ -87,6 +94,7 @@ internal fun SubscriptionsContent(
     state: SubscriptionsUiState,
     events: Flow<SubscriptionsEvent>,
     onFilter: (SubscriptionFilter) -> Unit,
+    onSort: (SubscriptionSort) -> Unit,
     onLoadMore: () -> Unit,
     onRefresh: suspend () -> Unit,
     onRetry: () -> Unit,
@@ -123,7 +131,11 @@ internal fun SubscriptionsContent(
     // A failed refresh behind data that is already on screen is a one-line banner, not a full-screen error.
     val failure = state.error?.takeIf { state.items != null }
 
-    PageScaffold(title = stringResource(R.string.people_subscriptions_title), onBack = rememberPop()) { padding ->
+    PageScaffold(
+        title = stringResource(R.string.people_subscriptions_title),
+        onBack = rememberPop(),
+        actions = { SortMenu(state.sort, onSort, Modifier.padding(end = 12.dp)) },
+    ) { padding ->
         WithSnackbar(snackbars, padding) {
             PullRefresh(onRefresh = onRefresh, contentPadding = padding) {
                 val listState = rememberLazyListState()
@@ -191,6 +203,38 @@ internal fun SubscriptionsContent(
     }
 
     ConfirmDialog(row = state.confirming, labels = methodLabels(), onDismiss = onDismissConfirm, onConfirm = onConfirm)
+}
+
+/** The web page's three sortable columns, each ascending or descending; one popup, a pick closes it. */
+@Composable
+private fun SortMenu(sort: SubscriptionSort, onSort: (SubscriptionSort) -> Unit, modifier: Modifier = Modifier) {
+    val fields =
+        listOf(
+            SubscriptionSortField.Count to stringResource(R.string.people_subs_sort_count),
+            SubscriptionSortField.OpenRate to stringResource(R.string.people_subs_sort_open_rate),
+            SubscriptionSortField.LastDate to stringResource(R.string.people_subs_sort_last_date),
+        )
+    val descending = stringResource(R.string.people_subs_sort_desc)
+    val ascending = stringResource(R.string.people_subs_sort_asc)
+    val entries =
+        remember(sort, onSort, fields, descending, ascending) {
+            listOf(
+                DropdownEntry(
+                    fields.map { (field, label) ->
+                        DropdownItem(label, selected = sort.field == field, onClick = { onSort(sort.copy(field = field)) })
+                    },
+                ),
+                DropdownEntry(
+                    listOf(
+                        DropdownItem(descending, selected = sort.descending, onClick = { onSort(sort.copy(descending = true)) }),
+                        DropdownItem(ascending, selected = !sort.descending, onClick = { onSort(sort.copy(descending = false)) }),
+                    ),
+                ),
+            )
+        }
+    OverlayIconDropdownMenu(entries = entries, modifier = modifier, collapseOnSelection = true) {
+        Icon(DamailIcons.Sort, contentDescription = stringResource(R.string.people_subs_sort))
+    }
 }
 
 @Composable
@@ -298,7 +342,9 @@ private fun SubscriptionItem(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             } else {
-                TextButton(stringResource(R.string.people_unsubscribe), onUnsubscribe, enabled = !working)
+                IconButton(onClick = onUnsubscribe, enabled = !working) {
+                    Icon(DamailIcons.Unsubscribe, contentDescription = stringResource(R.string.people_unsubscribe))
+                }
             }
         }
     }

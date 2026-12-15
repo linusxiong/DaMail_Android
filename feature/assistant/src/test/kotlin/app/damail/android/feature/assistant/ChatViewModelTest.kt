@@ -71,6 +71,42 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `rename and delete from the chat header go to the server and update the screen`() {
+        val vm = vm(conversationId = 7)
+        gateway.serverConversations[7] = AssistantConversation(7, "Old", emptyList())
+        vm.reload()
+        vm.rename("  New title ")
+        assertEquals(listOf(7L to "New title"), gateway.renames)
+        assertEquals("New title", vm.state.value.title)
+
+        vm.delete()
+        assertEquals(listOf(7L), gateway.deletes)
+        assertTrue(vm.state.value.deleted)
+    }
+
+    @Test
+    fun `a refused rename or delete is reported once and the chat stays`() {
+        val vm = vm(conversationId = 7)
+        gateway.actionError = DamailException.Http(403, "Forbidden")
+        vm.rename("x")
+        assertNotNull(vm.state.value.actionError)
+        vm.dismissActionError()
+        assertNull(vm.state.value.actionError)
+        vm.delete()
+        assertFalse(vm.state.value.deleted)
+        assertNotNull(vm.state.value.actionError)
+    }
+
+    @Test
+    fun `a new chat without an id cannot be renamed or deleted`() {
+        val vm = vm()
+        vm.rename("x")
+        vm.delete()
+        assertTrue(gateway.renames.isEmpty() && gateway.deletes.isEmpty())
+        assertFalse(vm.state.value.deleted)
+    }
+
+    @Test
     fun `text deltas grow only the answer being generated`() {
         val vm = vm()
         vm.send("hi")

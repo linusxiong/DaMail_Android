@@ -58,7 +58,7 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import app.damail.android.core.ui.R as CoreR
 
 /** What the open dialog is about; kept after dismissal so the dialog can finish its exit animation. */
-private enum class DialogKind { Rename, Delete }
+internal enum class DialogKind { Rename, Delete }
 
 /** Assistant tab root: the conversations, newest first. Tap opens, long-press offers rename and delete. */
 @Composable
@@ -222,7 +222,7 @@ private fun ConversationRow(
 }
 
 @Composable
-private fun RenameDialog(show: Boolean, current: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun RenameDialog(show: Boolean, current: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var title by remember(current, show) { mutableStateOf(current) }
     OverlayDialog(show = show, title = stringResource(R.string.assistant_rename_title), onDismissRequest = onDismiss) {
         TextField(
@@ -251,7 +251,7 @@ private fun RenameDialog(show: Boolean, current: String, onConfirm: (String) -> 
 }
 
 @Composable
-private fun DeleteDialog(show: Boolean, title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun DeleteDialog(show: Boolean, title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     OverlayDialog(show = show, title = stringResource(R.string.assistant_delete_title), summary = title, onDismissRequest = onDismiss) {
         Row(horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(text = stringResource(CoreR.string.common_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))

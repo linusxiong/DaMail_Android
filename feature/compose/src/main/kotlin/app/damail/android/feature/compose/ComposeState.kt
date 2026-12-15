@@ -14,6 +14,10 @@ internal data class ComposeArgs(
     val mode: ComposeMode = ComposeMode.New,
     val sourceMessageId: Long? = null,
     val to: String? = null,
+    val cc: String? = null,
+    val bcc: String? = null,
+    val subject: String? = null,
+    val body: String? = null,
 )
 
 internal enum class RecipientField { To, Cc, Bcc }

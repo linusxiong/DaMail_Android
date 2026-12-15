@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.data.session.SessionState
 import app.damail.android.core.data.settings.AppSettings
 import app.damail.android.core.ui.LocalAppGraph
+import app.damail.android.core.ui.navigation.MailtoLink
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.theme.DamailTheme
 import app.damail.android.feature.settings.notifications.NotificationIntents
@@ -59,7 +60,7 @@ class MainActivity : ComponentActivity() {
     /**
      * The activity is exported (launcher, mailto:), so every intent is untrusted input
      * (docs/spec/security.md): only known shapes are accepted, values are length-checked.
-     * Known shapes: `mailto:` (compose) and the notification tap (open a thread).
+     * Known shapes: `mailto:` (compose, RFC 6068 fields; see [MailtoLink]) and the notification tap (open a thread).
      */
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
@@ -68,13 +69,28 @@ class MainActivity : ComponentActivity() {
             return
         }
         val data = intent.data ?: return
-        if (intent.action == Intent.ACTION_SENDTO && data.scheme == "mailto") {
-            val to = data.schemeSpecificPart?.substringBefore('?')?.take(MAX_ADDRESS_LENGTH)
-            pendingRoute.value = Route.Compose(to = to?.takeIf { it.isNotBlank() })
+        val action = intent.action
+        if ((action == Intent.ACTION_SENDTO || action == Intent.ACTION_VIEW) && data.scheme.equals("mailto", ignoreCase = true)) {
+            // The encoded form: MailtoLink decodes each field itself, so `%2C` and `%26` keep their meaning.
+            pendingRoute.value = MailtoLink.parse(data.toString(), mailtoExtras(intent))
         }
     }
 
+    /** Senders may also pass the fields as extras; a malformed extras bundle must never crash the launch. */
+    private fun mailtoExtras(intent: Intent): MailtoLink.Extras = try {
+        fun list(key: String) = intent.getStringArrayExtra(key)?.filterNotNull()?.take(MAX_EXTRA_ITEMS).orEmpty()
+        MailtoLink.Extras(
+            to = list(Intent.EXTRA_EMAIL),
+            cc = list(Intent.EXTRA_CC),
+            bcc = list(Intent.EXTRA_BCC),
+            subject = intent.getStringExtra(Intent.EXTRA_SUBJECT),
+            text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
+        )
+    } catch (_: RuntimeException) {
+        MailtoLink.Extras()
+    }
+
     private companion object {
-        const val MAX_ADDRESS_LENGTH = 2000
+        const val MAX_EXTRA_ITEMS = 20
     }
 }

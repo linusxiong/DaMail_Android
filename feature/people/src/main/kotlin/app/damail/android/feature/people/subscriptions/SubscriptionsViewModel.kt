@@ -24,8 +24,21 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** What the list is ordered by, as the server's `sort` parameter knows it. */
+enum class SubscriptionSortField(val wire: String) { Count("count"), OpenRate("openRate"), LastDate("lastDate") }
+
+/** The web page's choices: the three columns, each ascending or descending. The server's own default is count, descending. */
+data class SubscriptionSort(val field: SubscriptionSortField = SubscriptionSortField.Count, val descending: Boolean = true) {
+    val isDefault: Boolean get() = this == Default
+
+    companion object {
+        val Default = SubscriptionSort()
+    }
+}
+
 data class SubscriptionsUiState(
     val filter: SubscriptionFilter = SubscriptionFilter.All,
+    val sort: SubscriptionSort = SubscriptionSort.Default,
     /** Null until the cache or the network answered. */
     val items: List<SubscriptionRow>? = null,
     val total: Int = 0,
@@ -67,6 +80,7 @@ class SubscriptionsViewModel(
 ) : ViewModel() {
     private data class Core(
         val filter: SubscriptionFilter = SubscriptionFilter.All,
+        val sort: SubscriptionSort = SubscriptionSort.Default,
         /** The first page of [filter] has arrived; before that the cache stands in. */
         val loaded: Boolean = false,
         val items: List<SubscriptionRow> = emptyList(),
@@ -90,10 +104,13 @@ class SubscriptionsViewModel(
 
     val state: StateFlow<SubscriptionsUiState> =
         combine(core, core.map { it.filter }.distinctUntilChanged().flatMapLatest(repository::observeFirstPage)) { c, cached ->
+            // The cache only holds the default order; another order waits for its own first page.
+            val stand = cached?.takeIf { c.sort.isDefault }
             SubscriptionsUiState(
                 filter = c.filter,
-                items = if (c.loaded) c.items else cached?.items,
-                total = if (c.loaded) c.total else cached?.total ?: 0,
+                sort = c.sort,
+                items = if (c.loaded) c.items else stand?.items,
+                total = if (c.loaded) c.total else stand?.total ?: 0,
                 counts = c.counts ?: cached?.counts ?: SubscriptionCounts(),
                 refreshing = c.refreshing,
                 loadingMore = c.loadingMore,
@@ -111,13 +128,17 @@ class SubscriptionsViewModel(
         if (filter != core.value.filter) startLoad(filter)
     }
 
+    fun selectSort(sort: SubscriptionSort) {
+        if (sort != core.value.sort) startLoad(core.value.filter, sort)
+    }
+
     fun retry() = startLoad(core.value.filter)
 
     /** Pull to refresh: the list stays on screen until the new first page arrives. */
     suspend fun refreshNow() {
         val filter = core.value.filter
         core.update { it.copy(refreshing = true, error = null) }
-        fetchFirstPage(filter)
+        fetchFirstPage(filter, core.value.sort)
     }
 
     fun loadMore() {
@@ -126,9 +147,9 @@ class SubscriptionsViewModel(
         core.update { it.copy(loadingMore = true) }
         viewModelScope.launch {
             try {
-                val page = repository.load(current.filter, current.pages + 1, pageSize)
+                val page = repository.load(current.filter, current.pages + 1, pageSize, current.sort)
                 core.update { s ->
-                    if (s.filter != current.filter) {
+                    if (s.filter != current.filter || s.sort != current.sort) {
                         s
                     } else {
                         s.copy(
@@ -190,7 +211,7 @@ class SubscriptionsViewModel(
                     else -> eventChannel.trySend(SubscriptionsEvent.Done(result.message))
                 }
                 // Rows move between filters (an unsubscribed list is no longer "rarely opened"), so reload the first page.
-                fetchFirstPage(core.value.filter)
+                fetchFirstPage(core.value.filter, core.value.sort)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -201,11 +222,12 @@ class SubscriptionsViewModel(
         }
     }
 
-    private fun startLoad(filter: SubscriptionFilter) {
+    private fun startLoad(filter: SubscriptionFilter, sort: SubscriptionSort = core.value.sort) {
         loadJob?.cancel()
         core.update {
             it.copy(
                 filter = filter,
+                sort = sort,
                 loaded = false,
                 items = emptyList(),
                 total = 0,
@@ -215,14 +237,14 @@ class SubscriptionsViewModel(
                 error = null,
             )
         }
-        loadJob = viewModelScope.launch { fetchFirstPage(filter) }
+        loadJob = viewModelScope.launch { fetchFirstPage(filter, sort) }
     }
 
-    private suspend fun fetchFirstPage(filter: SubscriptionFilter) {
+    private suspend fun fetchFirstPage(filter: SubscriptionFilter, sort: SubscriptionSort) {
         try {
-            val page = repository.load(filter, 1, pageSize)
+            val page = repository.load(filter, 1, pageSize, sort)
             core.update { s ->
-                if (s.filter != filter) {
+                if (s.filter != filter || s.sort != sort) {
                     s
                 } else {
                     s.copy(
@@ -239,7 +261,7 @@ class SubscriptionsViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            core.update { s -> if (s.filter != filter) s else s.copy(refreshing = false, error = e) }
+            core.update { s -> if (s.filter != filter || s.sort != sort) s else s.copy(refreshing = false, error = e) }
         }
     }
 }

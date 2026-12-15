@@ -125,7 +125,10 @@ internal class FakeDraftsApi : DraftsApi {
             mode = body.mode,
             sourceMessageId = body.sourceMessageId,
             to = body.to?.let { listOf(Address(address = it)) }.orEmpty(),
-            subject = if (body.mode.name == "Reply") "Re: source" else "",
+            cc = body.cc?.let { listOf(Address(address = it)) }.orEmpty(),
+            bcc = body.bcc?.let { listOf(Address(address = it)) }.orEmpty(),
+            subject = body.subject ?: if (body.mode.name == "Reply") "Re: source" else "",
+            body = body.body.orEmpty(),
             quoteText = if (body.mode.name == "Reply") "On a day, someone wrote:" else null,
         )
         drafts[id] = draft

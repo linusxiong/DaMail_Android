@@ -22,7 +22,7 @@
     <string name="people_ignored_removed">New mail from %1$s will be analyzed again</string>
     <string name="people_subscriptions_title">Subscriptions</string>
     <string name="people_filter_all">All %1$d</string>
-    <string name="people_filter_rarely">Rarely opened %1$d</string>
+    <string name="people_filter_rarely">Rarely %1$d</string>
     <string name="people_filter_unsubscribed">Unsubscribed %1$d</string>
     <string name="people_subs_empty_all">No mail with unsubscribe info in the last 90 days</string>
     <string name="people_subs_empty">No matching subscriptions</string>
@@ -35,6 +35,12 @@
     <string name="people_status_requested">Unsubscribe requested</string>
     <string name="people_status_opened">Unsubscribe page opened</string>
     <string name="people_unsubscribe">Unsubscribe</string>
+    <string name="people_subs_sort">Sort</string>
+    <string name="people_subs_sort_count">Emails</string>
+    <string name="people_subs_sort_open_rate">Open rate</string>
+    <string name="people_subs_sort_last_date">Latest</string>
+    <string name="people_subs_sort_desc">Descending</string>
+    <string name="people_subs_sort_asc">Ascending</string>
     <string name="people_confirm_title">Unsubscribe from %1$s?</string>
     <string name="people_will_open">Opens %1$s</string>
     <string name="people_open_page">Open unsubscribe page</string>

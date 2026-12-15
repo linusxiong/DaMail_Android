@@ -35,6 +35,11 @@ sealed interface Route : NavKey {
         val mode: ComposeMode = ComposeMode.New,
         val sourceMessageId: Long? = null,
         val to: String? = null,
+        /** From a `mailto:` link (RFC 6068): see [MailtoLink]. Plain-text body. */
+        val cc: String? = null,
+        val bcc: String? = null,
+        val subject: String? = null,
+        val body: String? = null,
     ) : Route
 
     // feature:outbox

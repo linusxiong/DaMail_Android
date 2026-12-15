@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -60,6 +61,8 @@ class RowCallbacks(
 /** Swipe specs and the actions they trigger for the current list. */
 class SwipeConfig(val start: SwipeSpec?, val startAction: RowAction?, val end: SwipeSpec?, val endAction: RowAction?)
 
+/** Where the row divider starts: under the text, not under the avatar. */
+private val DividerStart = 60.dp
 private val Star = Color(0xFFFFB400)
 private val Orange = Color(0xFFFA8C16)
 private val QuietCategories = setOf("notification", "marketing", "spam", "social", "important")
@@ -108,10 +111,10 @@ internal fun ThreadRow(
                 )
                 .drawBehind {
                     val y = size.height - 0.5.dp.toPx()
-                    drawLine(divider, Offset(70.dp.toPx(), y), Offset(size.width, y), strokeWidth = 0.5.dp.toPx())
+                    drawLine(divider, Offset(DividerStart.toPx(), y), Offset(size.width, y), strokeWidth = 0.5.dp.toPx())
                 }
-                .padding(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Box(
                 Modifier.size(48.dp).clickable(role = Role.Checkbox, onClickLabel = texts.select) { callbacks.onToggle(id) },
@@ -130,11 +133,11 @@ internal fun ThreadRow(
                     SenderAvatar(name = thread.from.name, address = thread.from.address, size = 40.dp)
                 }
             }
-            Column(Modifier.weight(1f).padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f)) {
                 Header(thread, texts)
                 Text(
                     thread.subject.ifBlank { texts.noSubject },
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = if (thread.unread) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -156,24 +159,24 @@ private fun Header(thread: ThreadSummary, texts: RowTexts) {
         }
     val date = remember(thread.lastDate) { Dates.short(thread.lastDate) }
     val secondary = MiuixTheme.colorScheme.onSurfaceVariantSummary
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (thread.unread) Box(Modifier.size(8.dp).background(MiuixTheme.colorScheme.primary, CircleShape))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (thread.unread) Box(Modifier.size(7.dp).background(MiuixTheme.colorScheme.primary, CircleShape))
         Text(
             sender,
             modifier = Modifier.weight(1f),
-            fontSize = 16.sp,
+            fontSize = 15.sp,
             fontWeight = if (thread.unread) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (thread.messageCount > 1) Text(thread.messageCount.toString(), fontSize = 13.sp, color = secondary)
+        if (thread.messageCount > 1) Text(thread.messageCount.toString(), fontSize = 12.sp, color = secondary, maxLines = 1)
         when (thread.risk) {
-            Risk.Dangerous -> Icon(DamailIcons.Warning, texts.riskDangerous, Modifier.size(15.dp), tint = MiuixTheme.colorScheme.error)
-            Risk.Suspicious -> Icon(DamailIcons.Warning, texts.riskSuspicious, Modifier.size(15.dp), tint = Orange)
+            Risk.Dangerous -> Icon(DamailIcons.Warning, texts.riskDangerous, Modifier.size(14.dp), tint = MiuixTheme.colorScheme.error)
+            Risk.Suspicious -> Icon(DamailIcons.Warning, texts.riskSuspicious, Modifier.size(14.dp), tint = Orange)
             else -> Unit
         }
-        if (thread.hasAttachments) Icon(DamailIcons.Attach, null, Modifier.size(15.dp), tint = secondary)
-        if (thread.flagged) Icon(DamailIcons.StarFilled, null, Modifier.size(15.dp), tint = Star)
+        if (thread.hasAttachments) Icon(DamailIcons.Attach, null, Modifier.size(14.dp), tint = secondary)
+        if (thread.flagged) Icon(DamailIcons.StarFilled, null, Modifier.size(14.dp), tint = Star)
         Text(date, fontSize = 12.sp, color = secondary, maxLines = 1)
     }
 }
@@ -186,7 +189,7 @@ private fun Preview(thread: ThreadSummary, texts: RowTexts) {
     } else if (thread.snippet.isNotBlank()) {
         Text(
             thread.snippet,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -209,7 +212,7 @@ private fun WaitingLine(waiting: WaitingInfo, texts: RowTexts) {
         Text(
             status,
             modifier = Modifier.weight(1f, fill = false),
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -226,17 +229,24 @@ private fun Tags(thread: ThreadSummary, texts: RowTexts, nav: MailNav, showSourc
     val category = insight?.category?.takeIf { it.isNotBlank() && it !in QuietCategories }
     val needsReply = thread.hasNeedsReply || insight?.needsReply == true
     val important = insight?.priority == Priority.High
-    if (!important && category == null && !needsReply && thread.labels.isEmpty() && sources.isEmpty()) return
-    FlowRow(
-        Modifier.padding(top = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (important) Tag(texts.tagImportant, MiuixTheme.colorScheme.error)
-        if (category != null) Tag(nav.categoryName(category), ServerColors.parse(nav.categoryColor(category)))
-        if (needsReply) Tag(texts.tagNeedsReply, Orange)
-        LabelTags(thread.labels, texts.lang)
+    val hasTags = important || category != null || needsReply || thread.labels.isNotEmpty()
+    if (!hasTags && sources.isEmpty()) return
+    // One line: the tags give way (a second line would make busy rows taller than quiet ones), the mailbox keeps its place.
+    Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Only when there are tags: an empty FlowRow would still take the gap to the mailbox.
+        if (hasTags) {
+            FlowRow(
+                Modifier.weight(1f, fill = false),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+                maxLines = 1,
+            ) {
+                if (important) Tag(texts.tagImportant, MiuixTheme.colorScheme.error)
+                if (category != null) Tag(nav.categoryName(category), ServerColors.parse(nav.categoryColor(category)))
+                if (needsReply) Tag(texts.tagNeedsReply, Orange)
+                LabelTags(thread.labels, texts.lang)
+            }
+        }
         if (sources.isNotEmpty()) {
             Source(
                 sources.first().name.ifBlank {
@@ -260,19 +270,21 @@ private fun LabelTags(labels: List<LabelBrief>, lang: SearchLang) {
 
 @Composable
 private fun Source(name: String, color: Color, more: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(7.dp).background(color, CircleShape))
+    Row(Modifier.widthIn(max = 120.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(6.dp).background(color, CircleShape))
         Spacer(Modifier.width(4.dp))
-        Text(name, fontSize = 11.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            name,
+            Modifier.weight(1f, fill = false),
+            fontSize = 10.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         if (more >
             0
         ) {
-            Text(
-                "+$more",
-                fontSize = 11.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(start = 2.dp),
-            )
+            Text("+$more", Modifier.padding(start = 2.dp), fontSize = 10.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
         }
     }
 }
@@ -282,7 +294,7 @@ private fun Tag(text: String, color: Color) {
     Text(
         text,
         modifier = Modifier.background(color.copy(alpha = 0.12f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
-        fontSize = 11.sp,
+        fontSize = 10.sp,
         color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

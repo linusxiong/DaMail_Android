@@ -22,13 +22,29 @@ class SubscriptionsRepository(
     private val cache: JsonCache,
     private val io: CoroutineDispatcher = Dispatchers.Default,
 ) {
+    /** Only the default order is cached: a list sorted another way must not show the default one while it loads. */
     fun observeFirstPage(filter: SubscriptionFilter): Flow<SubscriptionPage?> =
         cache.observe(key(filter), SubscriptionPage.serializer()).flowOn(io)
 
     /** [page] is 1-based. */
-    suspend fun load(filter: SubscriptionFilter, page: Int, pageSize: Int = PAGE_SIZE): SubscriptionPage = withContext(io) {
-        val result = apiCall { api.subscriptions(days = DAYS, page = page, pageSize = pageSize, filter = filter.wire) }
-        if (page == 1) cache.put(key(filter), result, SubscriptionPage.serializer())
+    suspend fun load(
+        filter: SubscriptionFilter,
+        page: Int,
+        pageSize: Int = PAGE_SIZE,
+        sort: SubscriptionSort = SubscriptionSort.Default,
+    ): SubscriptionPage = withContext(io) {
+        val result =
+            apiCall {
+                api.subscriptions(
+                    days = DAYS,
+                    page = page,
+                    pageSize = pageSize,
+                    filter = filter.wire,
+                    sort = sort.field.wire,
+                    order = if (sort.descending) "desc" else "asc",
+                )
+            }
+        if (page == 1 && sort.isDefault) cache.put(key(filter), result, SubscriptionPage.serializer())
         result
     }
 

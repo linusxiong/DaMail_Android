@@ -46,6 +46,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.Instant
 import java.time.ZoneId
 import app.damail.android.core.ui.R as CoreR
@@ -57,7 +58,11 @@ internal fun ComposeScreen(route: Route.Compose) {
     // created instead of creating another one.
     var knownId by rememberSaveable { mutableStateOf(route.draftId) }
     val vm = graphViewModel { graph ->
-        ComposeViewModel(graph.draftRepository(), ComposeArgs(knownId, route.mode, route.sourceMessageId, route.to), graph.appScope)
+        ComposeViewModel(
+            graph.draftRepository(),
+            ComposeArgs(knownId, route.mode, route.sourceMessageId, route.to, route.cc, route.bcc, route.subject, route.body),
+            graph.appScope,
+        )
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val draftId by vm.draftId.collectAsStateWithLifecycle()
@@ -92,7 +97,7 @@ internal fun ComposeScreen(route: Route.Compose) {
             if (ready != null &&
                 ready.editable
             ) {
-                EditActions(ready, vm, onAttach = { picker.launch(arrayOf("*/*")) }, onSchedule = { showSchedule = true })
+                EditActions(ready, vm, onAttach = { picker.launch(arrayOf("*/*")) })
             }
         },
     ) { padding ->
@@ -109,6 +114,7 @@ internal fun ComposeScreen(route: Route.Compose) {
                     onDelete = { showDelete = true },
                     onReject = { showReject = true },
                     onOpenThread = { navigator.push(Route.Thread(it)) },
+                    onSchedule = { showSchedule = true },
                 )
             }
         }
@@ -144,22 +150,29 @@ internal fun ComposeScreen(route: Route.Compose) {
 }
 
 @Composable
-private fun RowScope.EditActions(ready: ComposeUiState.Ready, vm: ComposeViewModel, onAttach: () -> Unit, onSchedule: () -> Unit) {
+private fun RowScope.EditActions(ready: ComposeUiState.Ready, vm: ComposeViewModel, onAttach: () -> Unit) {
     IconButton(onClick = onAttach) { Icon(DamailIcons.Attach, stringResource(R.string.compose_attach)) }
-    IconButton(onClick = onSchedule, enabled = !ready.uploading) { Icon(DamailIcons.Schedule, stringResource(R.string.compose_schedule)) }
-    TextButton(
-        text = stringResource(
-            when (ready.status) {
-                DraftStatus.Pending -> R.string.compose_approve
-                DraftStatus.Failed -> R.string.compose_resend
-                else -> R.string.compose_send
-            },
-        ),
-        onClick = { vm.send() },
-        enabled = !ready.uploading,
-        colors = ButtonDefaults.textButtonColorsPrimary(),
-        modifier = Modifier.padding(horizontal = 12.dp),
-    )
+    when (ready.status) {
+        // Approving an agent's mail and resending a failed one say what they do: words, not an icon.
+        DraftStatus.Pending, DraftStatus.Failed ->
+            TextButton(
+                text = stringResource(if (ready.status == DraftStatus.Pending) R.string.compose_approve else R.string.compose_resend),
+                onClick = { vm.send() },
+                enabled = !ready.uploading,
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
+
+        // A plain draft: the send icon, like the rest of the bar (a text button made this bar wider than its title).
+        else ->
+            IconButton(onClick = { vm.send() }, enabled = !ready.uploading, modifier = Modifier.padding(end = 12.dp)) {
+                Icon(
+                    DamailIcons.Send,
+                    contentDescription = stringResource(R.string.compose_send),
+                    tint = MiuixTheme.colorScheme.primary.copy(alpha = if (ready.uploading) 0.38f else 1f),
+                )
+            }
+    }
 }
 
 @Composable

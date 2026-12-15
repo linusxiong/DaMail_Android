@@ -67,6 +67,7 @@ internal fun ComposeForm(
     onDelete: () -> Unit,
     onReject: () -> Unit,
     onOpenThread: (String) -> Unit,
+    onSchedule: () -> Unit = {},
 ) {
     val editable = ready.editable
     val editor = rememberBodyEditor(ready, vm)
@@ -94,8 +95,9 @@ internal fun ComposeForm(
     var showLink by rememberSaveable { mutableStateOf(false) }
     var showSwitchToRich by rememberSaveable { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+    // The page padding goes inside the scroller (its top: the form scrolls behind the top bar), not around it.
+    Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()).consumeWindowInsets(padding).imePadding()) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = padding.calculateTopPadding())) {
             Notices(ready, vm)
             if (!editable && ready.send !is SendPhase.Queued) StatusCard(ready, onCancel = vm::cancelQueued, onOpenThread = onOpenThread)
             HeaderCard(ready, vm, subject)
@@ -105,6 +107,7 @@ internal fun ComposeForm(
                 OptionsCard(
                     ready = ready,
                     vm = vm,
+                    onSchedule = onSchedule,
                     onSource = { source ->
                         if (source) {
                             editor.toSource()
@@ -302,13 +305,15 @@ private fun Attachments(ready: ComposeUiState.Ready, vm: ComposeViewModel) {
 }
 
 @Composable
-private fun OptionsCard(ready: ComposeUiState.Ready, vm: ComposeViewModel, onSource: (Boolean) -> Unit) {
+private fun OptionsCard(ready: ComposeUiState.Ready, vm: ComposeViewModel, onSchedule: () -> Unit, onSource: (Boolean) -> Unit) {
     var quoteOpen by rememberSaveable { mutableStateOf(false) }
     val forward = ready.mode == ComposeMode.Forward
     val dayLabels = FOLLOW_UP_DAYS.map { pluralStringResource(R.plurals.compose_days, it, it) }
     val followItems = listOf(stringResource(R.string.compose_follow_up_none)) + dayLabels
     val followIndex = FOLLOW_UP_DAYS.indexOf(ready.followUpDays).let { if (it < 0) 0 else it + 1 }
     Card(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), insideMargin = CardPadding) {
+        // Scheduling lives here, not in the top bar: three icons there left the title about three letters of room.
+        ArrowPreference(title = stringResource(R.string.compose_schedule), enabled = !ready.uploading, onClick = onSchedule)
         ready.signature?.let { signature ->
             val preview = remember(signature) { HtmlText.toPlain(signature) }
             SwitchPreference(

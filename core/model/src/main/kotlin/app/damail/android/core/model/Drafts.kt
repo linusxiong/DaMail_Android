@@ -211,6 +211,11 @@ data class DraftCreateRequest(
     val accountId: Long? = null,
     /** Initial recipients, any form the server's address parser accepts ("Name <a@b>, c@d"). */
     val to: String? = null,
+    val cc: String? = null,
+    val bcc: String? = null,
+    val subject: String? = null,
+    /** Plain text; the server keeps `bodyHtml` empty and the composer shows it as text. */
+    val body: String? = null,
 )
 
 /** POST /api/v1/drafts/:id/send. [sendAt] is ISO-8601 UTC; [revision] must match what the user reviewed. */

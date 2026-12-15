@@ -43,6 +43,10 @@ data class ChatUiState(
     val context: ThreadContext? = null,
     val choices: ModelChoices? = null,
     val selection: ModelSelection = ModelSelection(),
+    /** A rename or delete the server refused; shown once, then [ChatViewModel.dismissActionError]. */
+    val actionError: Throwable? = null,
+    /** The conversation was deleted from this screen: the page goes back. */
+    val deleted: Boolean = false,
 ) {
     val resolved: ResolvedSelection? get() = choices?.resolve(selection)
 
@@ -187,6 +191,38 @@ class ChatViewModel(
     fun stop() {
         chatJob?.cancel()
     }
+
+    // ---- the conversation itself (header menu) ----
+
+    /** Renames this conversation. A new chat has no id yet; the menu is only offered once it has one. */
+    fun rename(title: String) {
+        val id = _state.value.conversationId ?: return
+        val clean = title.trim().ifEmpty { return }
+        viewModelScope.launch {
+            try {
+                val saved = gateway.rename(id, clean)
+                _state.update { it.copy(title = saved) }
+            } catch (e: DamailException) {
+                _state.update { it.copy(actionError = e) }
+            }
+        }
+    }
+
+    /** Deletes this conversation; a running answer is stopped first. */
+    fun delete() {
+        val id = _state.value.conversationId ?: return
+        chatJob?.cancel()
+        viewModelScope.launch {
+            try {
+                gateway.delete(id)
+                _state.update { it.copy(deleted = true) }
+            } catch (e: DamailException) {
+                _state.update { it.copy(actionError = e) }
+            }
+        }
+    }
+
+    fun dismissActionError() = _state.update { it.copy(actionError = null) }
 
     // ---- context and model ----
 

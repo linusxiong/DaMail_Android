@@ -31,6 +31,7 @@
 
 ## Intent 与组件
 - 只有 `MainActivity` 导出（启动器、`mailto:`）。所有传入 Intent 视为不可信：只接受已知形状，长度校验，`onNewIntent` 同样校验。
+- `mailto:` 只读 `to/cc/bcc/subject/body`，其余头字段忽略；主题去掉控制字符，各字段有长度上限；Intent 附加项读取失败不影响启动（`MailtoLink`，XXXX-polish-mailto）。
 - 通知点击用显式 Intent + `PendingIntent.FLAG_IMMUTABLE`；携带的 threadId 只用于打开会话。
 - 附件分享用 `FileProvider`：`exported=false`、`grantUriPermissions=true`，路径仅限 `cache/attachments/`，分享后定期清理。
 

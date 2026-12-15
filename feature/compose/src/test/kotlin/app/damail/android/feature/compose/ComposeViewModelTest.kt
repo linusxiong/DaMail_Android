@@ -86,6 +86,33 @@ class ComposeViewModelTest {
     }
 
     @Test
+    fun `a mailto link brings cc, bcc, subject and body into the new draft`() = runTest(dispatcher) {
+        val args = ComposeArgs(
+            mode = ComposeMode.New,
+            to = "ann@example.com",
+            cc = "Bob <bob@local.test>, junk",
+            bcc = "carol@example.com",
+            subject = "Lunch?",
+            body = "Noon at the usual place.\nBring the notes.",
+        )
+        val request = open(args = args).api.createRequests.single()
+        assertEquals("ann@example.com", request.to)
+        assertEquals("Bob <bob@local.test>", request.cc)
+        assertEquals("carol@example.com", request.bcc)
+        assertEquals("Lunch?", request.subject)
+        assertEquals("Noon at the usual place.\nBring the notes.", request.body)
+    }
+
+    @Test
+    fun `link text never replaces the subject and quote of a reply`() = runTest(dispatcher) {
+        val request = open(
+            args = ComposeArgs(mode = ComposeMode.Reply, sourceMessageId = 55, subject = "x", body = "y"),
+        ).api.createRequests.single()
+        assertNull(request.subject)
+        assertNull(request.body)
+    }
+
+    @Test
     fun `a reply is created from the source message and lets the server pick the mailbox`() = runTest(dispatcher) {
         val f = open(args = ComposeArgs(mode = ComposeMode.Reply, sourceMessageId = 55))
         val request = f.api.createRequests.single()

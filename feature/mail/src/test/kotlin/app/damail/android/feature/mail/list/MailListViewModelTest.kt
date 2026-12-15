@@ -87,6 +87,7 @@ private class FakeMailApi : MailApi {
 
 private class FakeActionsApi : MailActionsApi {
     val synced = mutableListOf<Long?>()
+    var failSync = false
 
     override suspend fun threadsBatch(body: ThreadBatchRequest) = MailBatchResult()
 
@@ -97,11 +98,13 @@ private class FakeActionsApi : MailActionsApi {
     override suspend fun semanticSearch(body: SemanticSearchRequest) = SemanticSearchResult()
 
     override suspend fun syncAll(): SyncResponse {
+        if (failSync) throw java.io.IOException("offline")
         synced += null
         return SyncResponse()
     }
 
     override suspend fun syncAccount(accountId: Long): SyncResponse {
+        if (failSync) throw java.io.IOException("offline")
         synced += accountId
         return SyncResponse()
     }
@@ -211,14 +214,27 @@ class MailListViewModelTest {
     }
 
     @Test
-    fun `a mailbox that is syncing shows as syncing`() = runTest(dispatcher) {
+    fun `the server status of a mailbox neither shows as syncing nor blocks a manual sync`() = runTest(dispatcher) {
         api.accountStatus = AccountStatus.Syncing
         val vm = viewModel(MailFilter(view = null, accountId = 1))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         advanceUntilIdle()
-        assertTrue(vm.state.value.syncing)
-        vm.sync() // refused while syncing
+        assertFalse(vm.state.value.syncing)
+        vm.sync()
         advanceUntilIdle()
-        assertTrue(actions.synced.isEmpty())
+        assertEquals(listOf<Long?>(1L), actions.synced)
+        // The request is over (accepted), so nothing keeps spinning afterwards.
+        assertFalse(vm.state.value.syncing)
+    }
+
+    @Test
+    fun `the sync flag is cleared when the request fails`() = runTest(dispatcher) {
+        actions.failSync = true
+        val vm = viewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        advanceUntilIdle()
+        vm.sync()
+        advanceUntilIdle()
+        assertFalse(vm.state.value.syncing)
     }
 }

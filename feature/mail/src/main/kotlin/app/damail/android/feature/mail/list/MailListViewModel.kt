@@ -2,7 +2,6 @@ package app.damail.android.feature.mail.list
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.damail.android.core.model.AccountStatus
 import app.damail.android.core.model.LiveEvent
 import app.damail.android.core.ui.navigation.MailFilter
 import app.damail.android.feature.mail.data.MailNav
@@ -23,7 +22,12 @@ data class MailListUiState(
     val list: ThreadListState,
     val nav: MailNav,
     val context: ListContext,
-    /** A sync was requested, or a mailbox of this list is syncing. */
+    /**
+     * A manual sync request is on its way (until the server has accepted it, not until the mailbox is done). The
+     * servers's per-mailbox status is deliberately not part of this: it can read "syncing" for as long as a big
+     * mailbox takes, or stay stale after missed events, and a spinner tied to it spun for minutes on a phone.
+     * That status lives on the mailboxes page.
+     */
     val syncing: Boolean = false,
 )
 
@@ -58,15 +62,8 @@ class MailListViewModel(
         viewModelScope.launch { liveEvents.collect(::onLive) }
     }
 
-    private fun buildState(list: ThreadListState, nav: MailNav, requested: Boolean): MailListUiState {
-        val context = listContext(list.filter, nav)
-        val targets =
-            when {
-                context.syncAccountId != null -> nav.accounts.filter { it.id == context.syncAccountId }
-                else -> nav.accounts.filter { it.enabled }
-            }
-        return MailListUiState(list, nav, context, syncing = requested || targets.any { it.status == AccountStatus.Syncing })
-    }
+    private fun buildState(list: ThreadListState, nav: MailNav, requested: Boolean): MailListUiState =
+        MailListUiState(list, nav, listContext(list.filter, nav), syncing = requested)
 
     // ---- live events: refresh the visible list and the counters, bursts coalesced ----
 
@@ -91,6 +88,11 @@ class MailListViewModel(
                 listDirty = false
                 repo.refreshNav()
             }
+    }
+
+    /** The screen came back (tab switch, app resumed): counters and mailbox names may have changed meanwhile. */
+    fun onResume() {
+        viewModelScope.launch { repo.refreshNav(minAgeMillis = NAV_MIN_AGE_MILLIS) }
     }
 
     // ---- list ----
@@ -120,7 +122,7 @@ class MailListViewModel(
 
     fun markAllRead() = controller.markAllRead()
 
-    /** Syncs the mailbox (or all mailboxes) behind this list; results arrive as live events. */
+    /** Asks the server to sync the mailbox (or all mailboxes) behind this list; results arrive as live events. */
     fun sync() {
         val current = buildState(controller.state.value, repo.nav.value, syncRequested.value)
         if (current.syncing || !current.context.canSync) return
