@@ -50,12 +50,13 @@ curl http://localhost:18789/__stub/revoke-token      # 服务令牌失效；rest
 ```bash
 sdkmanager "system-images;android-33;google_apis;x86_64"
 avdmanager create avd -n damail33 -k "system-images;android-33;google_apis;x86_64" -d pixel_7
-nice -n -5 emulator -avd damail33 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 2048 -cores 4 -no-snapshot-save
+nice -n -5 emulator -avd damail33 -no-window -no-audio -no-boot-anim -gpu guest -memory 3072 -cores 4 -no-snapshot-save
 adb -s emulator-5554 shell wm size 1216x2640 && adb -s emulator-5554 shell wm density 560
 adb -s emulator-5554 reverse tcp:18787 tcp:18787
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb exec-out screencap -p > screen.png
 ```
+`-gpu guest` 是必须的：宿主端的 `swiftshader_indirect` 遇到顶栏的「模糊 + 渐变」会整个段错误（错题本）。
 机器负载高时减少 `-cores`、`-memory`。宿主内存紧张（没有 swap）时，模拟器会被自己的卡死检测结束：
 用一个循环检查 `pgrep -f qemu-system.*damail33`，消失就按上面的命令重启，并重新执行 `wm` 和 `adb reverse`。
 

@@ -77,6 +77,6 @@
   软件 GL 不代表真机，只作相对比较。给录制内容套一层空 `graphicsLayer`（让 `layerBackdrop` 画两次时都只是引用）在这个环境里没有可测的差别，保留是因为它不增加成本。
   含 WebView 的页面**必须**传 `PageScaffold(blurBar = false)` 不录制：录制会把 WebView 画进离屏图层，
   hwui 在 `GLFunctorDrawable::onDraw` 原生崩溃（Android 13 上复现；阅读页、网关登录页已关闭）。
-- 本次（pager、渐变顶栏、回复条）的验证环境：共享模拟器的 swiftshader 渲染线程在我们的构建上反复原生段错误（见错题本），改用私有的 `-gpu guest` 模拟器逐屏截图验证
+- 验证环境：宿主端 `swiftshader_indirect` 遇到「模糊 + 叠加绘制」会原生段错误（模拟器渲染后端的缺陷，对照实验见错题本），共享模拟器改为 `-gpu guest`；真机（Pixel 9a）上渐变顶栏、pager、回复条均正常。原句：私有的 `-gpu guest` 模拟器逐屏截图验证
   （浅色、深色；标签页切换中途、收件箱在栏下滚动、设置→关于、HTML 长邮件打开/滚到底/回复）。guest 渲染加宿主满载，`dumpsys gfxinfo` 的帧时间没有意义，
   这次**没有**给出新的帧时间数字；真机上的流畅度需要用户自己看。

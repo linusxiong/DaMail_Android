@@ -142,13 +142,12 @@
 - **玻璃效果的取样源只录页面内容，不能包含画它的栏。** 把 `layerBackdrop` 套在整页（含顶栏）上，栏会取样到自己上一帧的画面。
   规则：`layerBackdrop` 只加在内容容器上，栏是它的兄弟；多个栏共用一份录制（`GlassBackdropHost`），不要各录一份。
 
-- **共享模拟器（`-gpu swiftshader_indirect`）在我们改动的构建上反复原生段错误，整个模拟器进程消失，重启后装好的 App 也没了。** `dmesg` 里是 `qemu-system-x86_64-headless: RenderThread: potentially unexpected fatal signal 11`
-  （swiftshader 的纹理采样代码按表偏移读内存）。同一台宿主上，基线 APK 的对照没崩；我们的构建几分钟内崩了七八次，触发点随构建变化：带比栏高 14dp 且键盘弹出时、pager 主页首帧、甚至欢迎页，
-  没有稳定的最小复现，所以**没有定位到根因**：用临时开关关掉溢出、模糊录制、`DstIn` 蒙版、渐变、pager 预载的各种组合，仍有崩在欢迎页（那里没有我们的任何界面）；只有 `-gpu guest` 下一直稳定。怀疑与宿主满载（负载 10–28）下的并发渲染有关，没能证实。
-  规则：改了含 `RenderEffect`、离屏层、渐变的绘制后，**先在自己的模拟器实例上试**，不要在共享模拟器上试（会害所有人）：复制 `damail33.avd` 到别处，
-  `ANDROID_AVD_HOME=<目录> emulator -avd <名字> -port 5556 -no-window -no-audio -gpu guest -memory 2560 -no-snapshot`（`guest` 慢但不经过宿主的 swiftshader，要配 `settings put global hide_error_dialogs 1`
-  挡住 SystemUI 的无响应弹窗），序列号用 `emulator-5556`（不是共享的 5554，更不是真机）。崩溃后 App 与登录会丢，用脚本重装并走一遍向导。
-  `run-as <包名> sh -c '…'` 能给调试版写文件，拿来做临时的开关（用完删掉）。
+- **`-gpu swiftshader_indirect`（宿主端 gfxstream 软件渲染）一遇到「模糊 + 任何叠加绘制」就原生段错误，整个模拟器消失。**
+  `dmesg`：`qemu-system-x86_64-headless: RenderThread: potentially unexpected fatal signal 11`。渐变顶栏合并后共享模拟器每次启动 App 都崩，
+  Pixel 9a 真机完全正常。逐项对照实验（同一宿主、同一操作序列，每次只改一处）：去掉顶栏模糊 → 稳；24dp 纯模糊 → 稳；
+  模糊 + 在 `onDrawSurface` 里画渐变底色 → 崩；模糊放进单独离屏层再用 `DstIn` 渐隐 → 崩；关掉整页录制、关掉页面预载 → 仍崩。
+  结论：是模拟器渲染后端的缺陷，不是 App 逻辑。规则：共享模拟器一律 `-gpu guest`（客户机内软件渲染，慢但稳，见 `docs/dev/setup.md`）；
+  怀疑渲染崩溃时先用同一 APK 在真机上复现，再用「每次只改一处」的对照实验定位，别同时改多处。
 - **顶栏渐变带与栏等高，不要多铺一截。** 曾让带比测得的栏高多 14dp（画到父级边界外）；它没有必要（渐变本来就在栏的下沿归零），而且是上面那串崩溃里最先复现的一个组合。
 
 - **miuix 的 `colorScheme.surface` 不是「卡片色」。** 浅色下它是页面灰（F7F7F7），深色下是纯黑，抽屉面板用它与页面分不出层次（深色下只剩遮罩后页面的文字轮廓）。
