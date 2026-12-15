@@ -31,3 +31,8 @@ internal fun withCitationLinks(text: String, streaming: Boolean = false): String
 
 /** The message id of a link produced by [withCitationLinks], or null for any other link. */
 internal fun citedMessageIdOf(uri: String): Long? = uri.removePrefix(CITATION_SCHEME).takeIf { it.length < uri.length }?.toLongOrNull()
+
+private val CITATION_LINK = Regex(Regex.escape(CITATION_SCHEME) + """(\d+)""")
+
+/** The first cited message id in markdown already run through [withCitationLinks] (a table row, say), or null. */
+internal fun firstCitationLinkId(markdown: String): Long? = CITATION_LINK.find(markdown)?.groupValues?.get(1)?.toLongOrNull()

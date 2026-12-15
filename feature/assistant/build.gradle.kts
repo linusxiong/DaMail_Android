@@ -9,4 +9,6 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     testImplementation(libs.retrofit)
     testImplementation(libs.retrofit.kotlinx.serialization)
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

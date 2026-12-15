@@ -3,10 +3,12 @@ package app.damail.android.feature.assistant
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -23,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,6 +36,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TextFieldDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -60,6 +64,10 @@ internal fun ChatInputBar(
             .padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
         if (context != null) ContextChip(context.subject, onRemoveContext)
+        // The button's slot is exactly as tall as a one-line field and shares its bottom edge. One line: the
+        // button is centred on the field. More lines: it stays level with the last line, where the text goes.
+        val textStyle = MiuixTheme.textStyles.main.copy(lineHeight = INPUT_LINE_HEIGHT)
+        val oneLineHeight = TextFieldDefaults.InsideMargin.height * 2 + with(LocalDensity.current) { INPUT_LINE_HEIGHT.toDp() }
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextField(
                 value = text,
@@ -67,25 +75,30 @@ internal fun ChatInputBar(
                 modifier = Modifier.weight(1f).padding(vertical = 4.dp),
                 label = stringResource(R.string.assistant_input_hint),
                 useLabelAsPlaceholder = true,
+                textStyle = textStyle,
                 maxLines = MAX_INPUT_LINES,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
-            if (streaming) {
-                IconButton(onClick = onStop) {
-                    Icon(
-                        DamailIcons.Stop,
-                        contentDescription = stringResource(R.string.assistant_stop),
-                        tint = MiuixTheme.colorScheme.primary,
-                    )
-                }
-            } else {
-                val canSend = enabled && text.isNotBlank()
-                IconButton(onClick = { if (onSend(text)) text = "" }, enabled = canSend) {
-                    Icon(
-                        DamailIcons.Send,
-                        contentDescription = stringResource(R.string.assistant_send),
-                        tint = if (canSend) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
-                    )
+            Box(Modifier.padding(vertical = 4.dp).height(oneLineHeight), contentAlignment = Alignment.Center) {
+                if (streaming) {
+                    IconButton(onClick = onStop, minHeight = BUTTON_SIZE, minWidth = BUTTON_SIZE) {
+                        Icon(
+                            DamailIcons.Stop,
+                            contentDescription = stringResource(R.string.assistant_stop),
+                            tint = MiuixTheme.colorScheme.primary,
+                        )
+                    }
+                } else {
+                    val canSend = enabled && text.isNotBlank()
+                    IconButton(onClick = {
+                        if (onSend(text)) text = ""
+                    }, enabled = canSend, minHeight = BUTTON_SIZE, minWidth = BUTTON_SIZE) {
+                        Icon(
+                            DamailIcons.Send,
+                            contentDescription = stringResource(R.string.assistant_send),
+                            tint = if (canSend) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
+                        )
+                    }
                 }
             }
         }
@@ -119,3 +132,5 @@ private fun ContextChip(subject: String?, onRemove: () -> Unit) {
 }
 
 private const val MAX_INPUT_LINES = 6
+private val INPUT_LINE_HEIGHT = 22.sp
+private val BUTTON_SIZE = 48.dp

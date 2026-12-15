@@ -20,6 +20,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import app.damail.android.core.ui.util.openUrl
 import com.mikepenz.markdown.compose.Markdown
+import com.mikepenz.markdown.compose.components.MarkdownComponents
+import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.model.DefaultMarkdownColors
 import com.mikepenz.markdown.model.DefaultMarkdownTypography
 import com.mikepenz.markdown.model.MarkdownColors
@@ -60,7 +62,15 @@ internal object MarkdownCache {
  * Links never leave the app unchecked: `[#id]` citations call [onCitation], http(s) opens a Custom Tab,
  * every other scheme is ignored (docs/spec/security.md).
  */
-internal class MarkdownStyle(val colors: MarkdownColors, val typography: MarkdownTypography, val uriHandler: UriHandler)
+internal class MarkdownStyle(
+    val colors: MarkdownColors,
+    val typography: MarkdownTypography,
+    val uriHandler: UriHandler,
+    val components: MarkdownComponents = assistantComponents,
+)
+
+/** The library's defaults, except tables (see [AssistantTable]). Stateless, so one instance serves every row. */
+private val assistantComponents = markdownComponents(table = { AssistantTable(it) })
 
 internal class AssistantUriHandler(private val context: Context, private val onCitation: (Long) -> Unit) : UriHandler {
     override fun openUri(uri: String) {
@@ -91,7 +101,7 @@ internal fun AssistantMarkdown(text: String, streaming: Boolean, style: Markdown
     val state = parsed ?: return
     CompositionLocalProvider(LocalUriHandler provides style.uriHandler) {
         Box(modifier) {
-            Markdown(state, colors = style.colors, typography = style.typography)
+            Markdown(state, colors = style.colors, typography = style.typography, components = style.components)
         }
     }
 }
@@ -124,7 +134,7 @@ private fun rememberMarkdownTypography(): MarkdownTypography {
     val link = MiuixTheme.colorScheme.primary
     val body = styles.body1
     val bold = FontWeight.Bold
-    return remember(body, link) {
+    return remember(body, styles.body2, link) {
         val mono = body.copy(fontFamily = FontFamily.Monospace, fontSize = styles.footnote1.fontSize)
         DefaultMarkdownTypography(
             h1 = styles.title3.copy(fontWeight = bold),
@@ -142,7 +152,7 @@ private fun rememberMarkdownTypography(): MarkdownTypography {
             bullet = body,
             list = body,
             textLink = TextLinkStyles(style = SpanStyle(color = link, textDecoration = TextDecoration.None)),
-            table = body,
+            table = styles.body2,
             alertTitle = body.copy(fontWeight = bold),
         )
     }
