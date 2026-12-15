@@ -1,0 +1,1 @@
+Fixed: assistant conversations asked on the web now show up on the phone. Answers read like ChatGPT and Claude: numbered sources, code blocks with copy, your question stays on top while the answer streams.
