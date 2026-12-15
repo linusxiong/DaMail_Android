@@ -77,6 +77,9 @@ interface PushConnector {
     /** Makes [distributor] the one to use (what the user picked before an unregister dropped it). */
     fun use(distributor: String)
 
+    /** Whether the distributor app [distributor] is still installed. */
+    fun isInstalled(distributor: String): Boolean
+
     /** Asks the distributor for an endpoint (it answers with [PushRegistrar.onNewEndpoint]). False when [vapidKey] is invalid. */
     fun register(vapidKey: String, description: String): Boolean
 
@@ -238,9 +241,7 @@ class PushRegistrar(
             // The server dropped our channel. Once per reconcile: forget the registration (keeping the chosen
             // distributor), so the registration below gets a new token, new keys and a fresh endpoint.
             cancelPending()
-            val distributor = connector.saved()
-            connector.unregister()
-            distributor?.let(connector::use)
+            unregisterKeepingDistributor()
             registrations.clear()
             registration = null
         }
@@ -348,9 +349,21 @@ class PushRegistrar(
     private suspend fun teardown(registration: PushRegistration?, remote: Boolean) {
         cancelPending()
         if (registration != null && remote) deleteRemote(registration)
-        if (registration != null || connector.isRegistered()) connector.unregister()
+        if (registration != null || connector.isRegistered()) unregisterKeepingDistributor()
         if (registration != null) registrations.clear()
         ui.value = PushUiState()
+    }
+
+    /**
+     * Drops the registration and its keys. The library forgets the saved distributor together with its last
+     * registration, but the choice of distributor belongs to the device, not to a registration: with two installed and
+     * no default the user would have to pick again after every switch-off or sign-out. So it is put back, unless that
+     * app is gone by now. (A distributor that went away on its own is not restored: [onUnregistered] does not come here.)
+     */
+    private fun unregisterKeepingDistributor() {
+        val distributor = connector.saved()
+        connector.unregister()
+        if (distributor != null && connector.isInstalled(distributor)) connector.use(distributor)
     }
 
     private suspend fun deleteRemote(registration: PushRegistration) {

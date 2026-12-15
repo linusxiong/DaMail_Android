@@ -34,6 +34,8 @@ class AndroidPushConnector(context: Context) : PushConnector {
         UnifiedPush.saveDistributor(context, distributor)
     }
 
+    override fun isInstalled(distributor: String): Boolean = distributor in UnifiedPush.getDistributors(context)
+
     override fun register(vapidKey: String, description: String): Boolean = try {
         UnifiedPush.register(context, messageForDistributor = description, vapid = vapidKey)
         true

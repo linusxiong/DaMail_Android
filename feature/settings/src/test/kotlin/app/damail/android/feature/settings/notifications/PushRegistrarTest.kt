@@ -19,21 +19,34 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * Models the library: [distributor] is what resolves by default (null = several installed and no default, the user has
+ * to pick), a distributor picked or put back by [use] is remembered, and the last unregister forgets it.
+ */
 private class FakeConnector : PushConnector {
     var distributor: String? = "io.heckel.ntfy"
     var registered = false
     val calls = ArrayList<String>()
     var vapidValid = true
     var registerFails: Throwable? = null
+    val installed = mutableSetOf("io.heckel.ntfy", "org.unifiedpush.distributor.fcm")
+    private var picked: String? = null
 
-    override fun distributor(): String? = distributor
+    /** The user chose [distributor] in the system picker (nothing the registrar did). */
+    fun pick(distributor: String) {
+        picked = distributor
+    }
 
-    override fun saved(): String? = distributor.takeIf { registered }
+    override fun distributor(): String? = picked ?: distributor
+
+    override fun saved(): String? = picked ?: distributor.takeIf { registered }
 
     override fun use(distributor: String) {
         calls += "use $distributor"
-        this.distributor = distributor
+        picked = distributor
     }
+
+    override fun isInstalled(distributor: String): Boolean = distributor in installed
 
     override fun register(vapidKey: String, description: String): Boolean {
         registerFails?.let { throw it }
@@ -45,9 +58,10 @@ private class FakeConnector : PushConnector {
     override fun unregister() {
         calls += "unregister"
         registered = false
+        picked = null
     }
 
-    override fun isRegistered(): Boolean = registered
+    override fun isRegistered(): Boolean = registered || picked != null
 }
 
 private class FakeChannels : ChannelGateway {
@@ -171,7 +185,7 @@ class PushRegistrarTest {
 
         s.enabled.value = false
         runCurrent()
-        assertEquals("unregister", connector.calls.last())
+        assertEquals(listOf("unregister", "use io.heckel.ntfy"), connector.calls.takeLast(2))
         assertEquals(PushUiState(), s.registrar.state.value)
         job.cancel()
     }
@@ -193,7 +207,7 @@ class PushRegistrarTest {
         connector.registered = true
         val s = setup()
         s.registrar.reconcile()
-        assertEquals(listOf("unregister"), connector.calls)
+        assertEquals(listOf("unregister", "use io.heckel.ntfy"), connector.calls)
         assertNull(registrations.value)
         assertEquals(emptyList<String>(), channels.calls) // no request: the route does not exist there
         assertFalse(s.registrar.state.value.supported)
@@ -440,7 +454,7 @@ class PushRegistrarTest {
         val s = setup(enabled = false)
         s.registrar.reconcile()
         assertEquals(listOf("delete 3"), channels.calls)
-        assertEquals(listOf("unregister"), connector.calls)
+        assertEquals(listOf("unregister", "use io.heckel.ntfy"), connector.calls)
         assertNull(registrations.value)
         assertEquals(PushUiState(), s.registrar.state.value)
     }
@@ -452,7 +466,7 @@ class PushRegistrarTest {
         val s = setup(initial = SessionState.SignedOut)
         s.registrar.reconcile()
         assertEquals(emptyList<String>(), channels.calls)
-        assertEquals(listOf("unregister"), connector.calls)
+        assertEquals(listOf("unregister", "use io.heckel.ntfy"), connector.calls)
         assertNull(registrations.value)
     }
 
@@ -463,7 +477,7 @@ class PushRegistrarTest {
         val s = setup(initial = bob)
         s.registrar.reconcile()
         assertEquals(emptyList<String>(), channels.calls.filter { it.startsWith("delete") })
-        assertEquals(listOf("unregister", "register VAPIDKEY DaMail Android · Pixel"), connector.calls)
+        assertEquals(listOf("unregister", "use io.heckel.ntfy", "register VAPIDKEY DaMail Android · Pixel"), connector.calls)
         assertNull(registrations.value)
     }
 
@@ -480,7 +494,7 @@ class PushRegistrarTest {
         assertEquals(listOf("signOut after [delete 3]"), order)
 
         s.registrar.reconcile()
-        assertEquals(listOf("unregister"), connector.calls)
+        assertEquals(listOf("unregister", "use io.heckel.ntfy"), connector.calls)
         assertNull(registrations.value)
         assertEquals(listOf("delete 3"), channels.calls) // not deleted a second time
     }
@@ -515,6 +529,109 @@ class PushRegistrarTest {
         val s = setup()
         s.registrar.signOutAfterCleanup {}
         assertEquals(emptyList<String>(), channels.calls)
+    }
+
+    // ---- the distributor choice belongs to the device ---------------------------------------------
+
+    /** Two distributors installed, no default: the user picked ntfy once, in the system picker. */
+    private fun twoDistributorsPickedNtfy() {
+        connector.distributor = null
+        connector.pick("io.heckel.ntfy")
+    }
+
+    @Test
+    fun `switching off and on again registers with the same distributor without a picker`() = runTest {
+        twoDistributorsPickedNtfy()
+        val s = setup()
+        s.registrar.reconcile()
+        s.registrar.onNewEndpoint("https://push.example.com/up/one", "P", "A")
+        assertEquals("io.heckel.ntfy", s.registrar.state.value.distributor)
+
+        s.enabled.value = false
+        s.registrar.reconcile()
+        assertNull(registrations.value)
+        assertEquals(PushUiState(), s.registrar.state.value)
+        // The library forgot the choice with the registration; it is back.
+        assertEquals("io.heckel.ntfy", connector.saved())
+        connector.calls.clear()
+
+        s.enabled.value = true
+        s.registrar.reconcile()
+        assertEquals(listOf("register VAPIDKEY DaMail Android · Pixel"), connector.calls)
+        s.registrar.onNewEndpoint("https://push.example.com/up/two", "P2", "A2")
+        assertEquals(PushUiState(supported = true, distributor = "io.heckel.ntfy"), s.registrar.state.value)
+    }
+
+    @Test
+    fun `signing out and in again registers with the same distributor without a picker`() = runTest {
+        twoDistributorsPickedNtfy()
+        val s = setup()
+        s.registrar.reconcile()
+        s.registrar.onNewEndpoint("https://push.example.com/up/one", "P", "A")
+
+        s.session.value = SessionState.SignedOut
+        s.registrar.reconcile()
+        assertEquals("io.heckel.ntfy", connector.saved())
+        // Signed out at the next start too: nothing is lost on the way.
+        s.registrar.reconcile()
+        assertEquals("io.heckel.ntfy", connector.saved())
+        connector.calls.clear()
+
+        s.session.value = alice
+        s.registrar.reconcile()
+        assertEquals(listOf("register VAPIDKEY DaMail Android · Pixel"), connector.calls)
+        assertTrue(connector.registered)
+    }
+
+    @Test
+    fun `another user and an unsupported server also keep the choice`() = runTest {
+        twoDistributorsPickedNtfy()
+        val s = setup()
+        s.registrar.reconcile()
+        s.registrar.onNewEndpoint("https://push.example.com/up/one", "P", "A")
+
+        channels.support = ServerSupport.Unsupported
+        s.registrar.reconcile()
+        assertEquals("io.heckel.ntfy", connector.saved())
+
+        channels.support = ServerSupport.Supported("VAPIDKEY")
+        s.registrar.reconcile()
+        s.registrar.onNewEndpoint("https://push.example.com/up/two", "P", "A")
+        s.session.value = bob
+        connector.calls.clear()
+        s.registrar.reconcile()
+        assertEquals(listOf("unregister", "use io.heckel.ntfy", "register VAPIDKEY DaMail Android · Pixel"), connector.calls)
+    }
+
+    @Test
+    fun `a distributor that is not installed any more is not put back`() = runTest {
+        twoDistributorsPickedNtfy()
+        val s = setup()
+        s.registrar.reconcile()
+        s.registrar.onNewEndpoint("https://push.example.com/up/one", "P", "A")
+        connector.installed.remove("io.heckel.ntfy") // uninstalled since
+
+        s.enabled.value = false
+        s.registrar.reconcile()
+        assertEquals(listOf("register VAPIDKEY DaMail Android · Pixel", "unregister"), connector.calls)
+        assertNull(connector.saved())
+    }
+
+    @Test
+    fun `a distributor that unregistered us is not restored either`() = runTest {
+        twoDistributorsPickedNtfy()
+        val s = setup()
+        s.registrar.reconcile()
+        s.registrar.onNewEndpoint("https://push.example.com/up/one", "P", "A")
+        connector.calls.clear()
+        // What the library does before it tells us: forget the registration and the distributor.
+        connector.unregister()
+        connector.calls.clear()
+
+        s.registrar.onUnregistered()
+        assertEquals(emptyList<String>(), connector.calls)
+        assertNull(registrations.value)
+        assertNull(connector.saved())
     }
 
     // ---- the distributor ends it ---------------------------------------------------------------
