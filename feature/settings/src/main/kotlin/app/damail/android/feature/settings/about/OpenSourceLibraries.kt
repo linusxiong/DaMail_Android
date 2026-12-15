@@ -58,5 +58,13 @@ internal val OpenSourceLibraries =
             "https://github.com/mikepenz/multiplatform-markdown-renderer",
             listOf("com.mikepenz"),
         ),
+        OpenSourceLibrary(
+            "UnifiedPush connector",
+            APACHE,
+            "https://codeberg.org/UnifiedPush/android-connector",
+            listOf("org.unifiedpush.android"),
+        ),
+        // Comes with the connector (it decrypts the push messages); no Maven group of its own in the catalog.
+        OpenSourceLibrary("Tink", APACHE, "https://github.com/tink-crypto/tink-java", emptyList()),
         OpenSourceLibrary("Material Symbols", APACHE, "https://github.com/google/material-design-icons", emptyList()),
     )

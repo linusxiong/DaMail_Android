@@ -40,7 +40,9 @@ import app.damail.android.core.ui.navigation.ScrollToTopOnTabReselect
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.feature.settings.language.AppLanguage
 import app.damail.android.feature.settings.language.PlatformAppLanguageController
+import app.damail.android.feature.settings.notifications.pushControl
 import app.damail.android.feature.settings.notifications.rememberNotificationAccess
+import app.damail.android.feature.settings.notifications.signOutAfterCleanup
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -62,7 +64,7 @@ fun SettingsTab(bottomInset: Dp) {
                 settings = graph.settingsStore.settings,
                 language = PlatformAppLanguageController(graph.context),
                 serverLocale = graph.settingsRepository(),
-                signOutAction = graph.session::signOut,
+                signOutAction = { graph.pushControl().signOutAfterCleanup { graph.session.signOut() } },
                 appScope = graph.appScope,
             )
         }

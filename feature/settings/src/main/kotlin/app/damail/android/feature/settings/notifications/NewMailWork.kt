@@ -5,8 +5,12 @@ import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerFactory
@@ -51,11 +55,35 @@ class WorkManagerScheduler(private val context: Context) : WorkScheduler {
 
     override fun cancel() {
         WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        // A check a push asked for must not outlive the sign-out or the switch.
+        WorkManager.getInstance(context).cancelUniqueWork(WorkManagerMailCheck.WORK_NAME)
     }
 
     companion object {
         const val WORK_NAME = "new_mail_check"
         const val INTERVAL_MINUTES = 15L
+    }
+}
+
+/**
+ * The check a push message asks for (ADR 0026): the same [NewMailWorker] as the periodic one, run once and expedited.
+ * Pushes queue up one after another under one unique name, so a push that lands while a check is running still gets
+ * its own check afterwards (the mail may have arrived after the running check read the inbox). Without expedited quota
+ * it runs as ordinary work rather than not at all.
+ */
+class WorkManagerMailCheck(private val context: Context) : MailCheckTrigger {
+    override fun checkNow() {
+        WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request())
+    }
+
+    companion object {
+        const val WORK_NAME = "new_mail_push_check"
+
+        internal fun request(): OneTimeWorkRequest = OneTimeWorkRequestBuilder<NewMailWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .build()
     }
 }
 

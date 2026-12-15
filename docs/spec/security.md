@@ -49,6 +49,23 @@
 - 附件分享用 `FileProvider`：`exported=false`、`grantUriPermissions=true`，路径仅限 `cache/attachments/`，分享后定期清理。
 - 诊断报告分享用另一个 `FileProvider`（`DiagnosticsFileProvider`，权限 `<应用 id>.diagnostics.fileprovider`），路径仅限 `cache/crash-reports/`，同时只有最新一份。
 
+## UnifiedPush（ADR 0026）
+- **清单里与推送有关的组件**（合并清单实测，`:app:processReleaseMainManifest`）：
+  | 组件 | exported | 说明 |
+  |---|---|---|
+  | `app.damail.android.feature.settings.notifications.UnifiedPushService` | **false** | 我们的 `PushService` 子类，只有连接库在应用内绑定它（`PushBinder.getService()` 还校验调用者 UID 等于本应用） |
+  | `org.unifiedpush.android.connector.internal.MessagingReceiverImpl`（连接库） | true | 分发器的广播必须能进来，规范要求导出；每条广播带注册时随机生成的 UUID 令牌，令牌未知的一律忽略；清单里 priority -500，真正的处理在应用内 |
+  | `org.unifiedpush.android.connector.internal.RaiseToForegroundService`（连接库） | true | 规范要求；`onBind` 只返回一个空 `Binder`，没有任何方法可调 |
+  | `org.unifiedpush.android.connector.internal.LinkActivity`（连接库） | 无 intent-filter，默认 false | 只由本应用启动，用来向分发器取选择结果 |
+  权限：连接库加入 `WAKE_LOCK`（接收消息时持有最长 10 秒）；`<queries>` 三条（`…distributor.LINK`、`REGISTER`、`UNREGISTER`），只用于发现分发器。
+- **能力 URL 与密钥**：推送端点是能力 URL（知道它就能给这个渠道发推送），按口令对待：不写日志、不进崩溃报告（脱敏规则照旧）、`WebPushConfig.toString()` 不输出；
+  本地只存它的 SHA-256 摘要，端点本身只在内存里经过。服务端渠道配置里端点和 `auth` 被遮盖。
+  连接库为每个注册生成 P-256 密钥对和 auth，私钥用 Android Keystore 里的 AES-GCM 密钥加密后存在它自己的 SQLite 里（应用私有，`allowBackup=false`，备份规则排除 database 与 sharedpref）。
+- **消息内容不可信**：只处理连接库标记为已解密的内容；先限长（4096 字节）、严格 UTF-8、JSON 解析失败即忽略；用于通知的 `title`/`body` 去控制字符并截断（200/1000 字符）；
+  新邮件推送**不**用推送里的文字，只是触发一次与 15 分钟检查相同的检查。通知点击仍是显式 Intent + `FLAG_IMMUTABLE`，推送里的 `url` 不使用。
+- **退出登录**：先 `DELETE` 服务端渠道（会话 Cookie 还在，最多 3 秒），再清 Cookie；会话被服务端结束（401）时只在本地注销，渠道由服务端在端点回 404/410 时删除。
+- 没有任何新的 Intent 入口：`MainActivity` 仍是唯一导出的 Activity。
+
 ## 网络
 - 见 ADR 0008：允许 http（界面提示）、信任用户证书。
 - 不跟随跨主机重定向到非 http(s) scheme；服务器主机的跨主机重定向按「访问网关」处理（上节）：不跟随，作为 `Gated` 失败。

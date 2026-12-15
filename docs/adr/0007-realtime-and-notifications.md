@@ -14,7 +14,8 @@ DaMail 服务端没有移动推送（无 FCM），只有 `GET /api/v1/events` SS
 
 ## 放弃的方案
 - **常驻前台服务保持长连接**：实时，但状态栏常驻通知、更耗电。
-- **UnifiedPush/ntfy**：需要用户额外安装分发器并配置服务端 Webhook。
+- **UnifiedPush/ntfy**：当时需要用户额外安装分发器并手动配置服务端 Webhook。后来服务端有了 `webpush` 渠道，App 自动登记，见 [ADR 0026](0026-unifiedpush.md)；
+  本 ADR 的 15 分钟检查保留为兜底。
 - **不做后台通知**：体验太差。
 
 ## 影响

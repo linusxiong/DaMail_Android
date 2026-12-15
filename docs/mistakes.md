@@ -94,6 +94,9 @@
 - **Compose lint 的几条硬错误**（会让 `lintDebug` 失败）：composable 里读 `Locale.getDefault()`（`NonObservableLocale`）→ 用
   `LocalLocale.current.platformLocale`；`remember { 改外部对象 }`（返回 Unit）→ 用 `rememberSaveable(saver) { … }` 或 `SideEffect`。
   另外 `BasicTextField(value: String, …)` 已弃用，新代码用 `TextFieldState` 的重载（监听变化用 `snapshotFlow`）。
+- **`ByteArray.decodeToString(throwOnInvalidSequence = true)` 抛 `CharacterCodingException`（`IOException` 的子类），不是 `IllegalArgumentException`。** 推送正文解析只接住了
+  `SerializationException` 与 `IllegalArgumentException`，非 UTF-8 的垃圾数据会把异常抛进连接库的接收线程（单元测试里的「垃圾输入」用例抓到）。
+  规则：处理不可信字节的解析函数，测试里要有非法 UTF-8 的用例，并对解码、反序列化的全部异常类型各写一个 `catch`。
 - **一个类实现两个接口，两个接口里有同名无参函数（`load()`）而返回类型不同，会报冲突。** `SessionStore` 已经实现 `CookiePersistence.load()`，
   再实现 `ServiceTokenPersistence.load()` 就编译失败。规则：同一个类会同时实现的接口，成员名用不同的名字（`loadToken`）。
 - **没有源码时别猜第三方库的参数名**：`markdownAlertColors(isDark = …)` 编译失败（实际叫 `darkTheme`）；aar 里 `javap` 看不到参数名。

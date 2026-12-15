@@ -1,0 +1,372 @@
+package app.damail.android.feature.settings.notifications
+
+import app.damail.android.core.data.session.Session
+import app.damail.android.core.data.session.SessionState
+import app.damail.android.core.model.WebPushConfig
+import app.damail.android.core.network.DamailException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import java.security.MessageDigest
+
+/** `<server>#<userId>`: the identity a baseline and a push registration belong to. */
+fun Session.userKey(): String = "$serverUrl#$userId"
+
+/** What the settings screen shows about push (ADR 0026). */
+data class PushUiState(
+    /** The server can do Web Push and the user switched notifications on: the row is shown. */
+    val supported: Boolean = false,
+    /** Package of the distributor we are registered with; null while not registered. */
+    val distributor: String? = null,
+)
+
+/** What the screens and the sign-out flow need from the push registration. */
+interface PushControl {
+    val state: StateFlow<PushUiState>
+
+    /** Looks at everything again, e.g. after the user installed or picked a distributor. */
+    fun refresh()
+
+    /**
+     * Sign-out step one: deletes the server channel while the session cookie still exists. Gives up after a few
+     * seconds and never throws, so signing out cannot hang on a slow server. Local cleanup follows from the
+     * session turning signed-out.
+     */
+    suspend fun beforeSignOut()
+}
+
+/** Used until the app wires the real registration (and in tests of screens that do not care about push). */
+object NoPushControl : PushControl {
+    override val state: StateFlow<PushUiState> = MutableStateFlow(PushUiState())
+
+    override fun refresh() = Unit
+
+    override suspend fun beforeSignOut() = Unit
+}
+
+/** Runs [signOut] after the push channel was removed from the server (the cookie is still valid at that point). */
+suspend fun PushControl.signOutAfterCleanup(signOut: suspend () -> Unit) {
+    beforeSignOut()
+    signOut()
+}
+
+/** The UnifiedPush connector, as far as the registration logic needs it. The Android side is [AndroidPushConnector]. */
+interface PushConnector {
+    /**
+     * The distributor to use: the saved one, or the user's default (which is saved now). Null when none is installed
+     * or the user still has to choose between several.
+     */
+    fun distributor(): String?
+
+    /** The saved distributor's package without changing anything. */
+    fun saved(): String?
+
+    /** Asks the distributor for an endpoint (it answers with [PushRegistrar.onNewEndpoint]). False when [vapidKey] is invalid. */
+    fun register(vapidKey: String, description: String): Boolean
+
+    /** Forgets the registration and its keys and tells the distributor. */
+    fun unregister()
+
+    /** Whether the connector holds any registration or distributor for us. */
+    fun isRegistered(): Boolean
+}
+
+sealed interface ServerSupport {
+    /** The server speaks Web Push and signs with [vapidKey]. */
+    data class Supported(val vapidKey: String) : ServerSupport
+
+    /** A server without the feature (404 on the VAPID route). */
+    data object Unsupported : ServerSupport
+
+    /** Could not find out (no network, gate, server trouble): keep things as they are. */
+    data object Unknown : ServerSupport
+}
+
+/** The `webpush` channel on the DaMail server. Failures are [app.damail.android.core.network.DamailException]. */
+interface ChannelGateway {
+    suspend fun support(): ServerSupport
+
+    /** Creates the channel and returns its id. */
+    suspend fun create(name: String, config: WebPushConfig): Long
+
+    /** False when the channel does not exist any more (the server deletes one itself when its endpoint is gone). */
+    suspend fun update(id: Long, config: WebPushConfig): Boolean
+
+    suspend fun delete(id: Long)
+}
+
+/**
+ * The channel this install created: whose it is, which one, and a digest of the endpoint and keys it holds so a
+ * repeated endpoint announcement changes nothing. The endpoint itself is not kept (it is a capability URL).
+ */
+data class PushRegistration(val userKey: String, val channelId: Long, val digest: String)
+
+interface PushRegistrations {
+    suspend fun load(): PushRegistration?
+
+    suspend fun save(registration: PushRegistration)
+
+    suspend fun clear()
+}
+
+private sealed interface Wish {
+    /** The signed-in user's [userKey], or null. */
+    val user: String?
+        get() = null
+
+    /** The session is not known yet. */
+    data object Unknown : Wish
+
+    data object SignedOut : Wish
+
+    /** Signed in with notifications switched off. */
+    data class Off(override val user: String) : Wish
+
+    /** Signed in with notifications on: push should be registered if the server and a distributor allow it. */
+    data class On(override val user: String) : Wish
+}
+
+private class PendingEndpoint(val config: WebPushConfig, val digest: String)
+
+/**
+ * Keeps the UnifiedPush registration, the connector's endpoint and the server's `webpush` channel in step (ADR 0026).
+ * The whole decision logic lives here, away from Android, so it is tested with fakes.
+ *
+ * Wanted: signed in, notifications on, the server supports Web Push (VAPID route answers) and a distributor is there.
+ * Then [reconcile] registers with the distributor; the distributor answers with an endpoint ([onNewEndpoint]) and we
+ * create the channel (POST), or change the one we have (PATCH, and POST again when it is gone). Not wanted: the
+ * registration is dropped locally, and the channel deleted when the session is still valid.
+ *
+ * Everything that changes state runs under one lock, so events from the distributor and the session cannot interleave.
+ * The server request that finds out about support runs outside it, so a slow network never holds the events back.
+ */
+class PushRegistrar(
+    private val session: StateFlow<SessionState>,
+    private val enabled: Flow<Boolean>,
+    private val connector: PushConnector,
+    private val channels: ChannelGateway,
+    private val registrations: PushRegistrations,
+    private val deviceName: String,
+    private val scope: CoroutineScope,
+    private val remoteTimeoutMillis: Long = REMOTE_TIMEOUT_MILLIS,
+    private val retryDelaysMillis: List<Long> = RETRY_DELAYS_MILLIS,
+    /** Called with anything unexpected; the registration carries on (a push problem must never crash the app). */
+    private val onError: (Throwable) -> Unit = {},
+) : PushControl,
+    PushEndpoints {
+    private val lock = Mutex()
+    private val ui = MutableStateFlow(PushUiState())
+    override val state: StateFlow<PushUiState> = ui.asStateFlow()
+
+    // Guarded by [lock].
+    private var pending: PendingEndpoint? = null
+    private var retries = 0
+    private var retryJob: Job? = null
+
+    /** Follows the session and the switch for as long as it is collected. */
+    suspend fun run() {
+        combine(session, enabled) { s, e -> wish(s, e) }.distinctUntilChanged().collect { reconcile() }
+    }
+
+    override fun refresh() {
+        scope.launch { reconcile() }
+    }
+
+    private suspend fun currentWish(): Wish = wish(session.value, enabled.first())
+
+    private fun wish(session: SessionState, enabled: Boolean): Wish = when (session) {
+        SessionState.Loading -> Wish.Unknown
+        SessionState.SignedOut -> Wish.SignedOut
+        is SessionState.SignedIn -> session.session.userKey().let { if (enabled) Wish.On(it) else Wish.Off(it) }
+    }
+
+    /** Brings the registration in line with what is wanted now. */
+    suspend fun reconcile() = guarded {
+        // Finding out about support is a network call: not under the lock.
+        val support = if (currentWish() is Wish.On) channels.support() else null
+        lock.withLock {
+            when (val wish = currentWish()) {
+                Wish.Unknown -> Unit
+                Wish.SignedOut -> teardown(registrations.load(), remote = false)
+                is Wish.Off -> registrations.load().let { teardown(it, remote = it?.userKey == wish.user) }
+                is Wish.On -> if (support != null) activate(wish.user, support)
+            }
+        }
+    }
+
+    private suspend fun activate(user: String, support: ServerSupport) {
+        var registration = registrations.load()
+        if (registration != null && registration.userKey != user) {
+            // Another account or server: the old channel is out of reach (its session is gone).
+            teardown(registration, remote = false)
+            registration = null
+        }
+        when (support) {
+            ServerSupport.Unknown -> return
+
+            ServerSupport.Unsupported -> teardown(registration, remote = false)
+
+            is ServerSupport.Supported -> {
+                if (connector.distributor() == null) {
+                    ui.value = PushUiState(supported = true)
+                    return
+                }
+                if (!connector.register(support.vapidKey, deviceName)) {
+                    teardown(registration, remote = false)
+                    return
+                }
+                ui.value = PushUiState(supported = true, distributor = if (registration != null) connector.saved() else null)
+            }
+        }
+    }
+
+    /** The distributor announced an endpoint (the first time, again after every start, or a changed one). */
+    override suspend fun onNewEndpoint(endpoint: String, p256dh: String?, auth: String?) = guarded {
+        // The server cannot encrypt without the keys.
+        if (p256dh.isNullOrEmpty() || auth.isNullOrEmpty()) return@guarded
+        lock.withLock {
+            // A late event after switch-off or sign-out is dropped; the teardown already ran or is about to.
+            val user = (currentWish() as? Wish.On)?.user ?: return@withLock
+            val config = WebPushConfig(endpoint, p256dh, auth)
+            val digest = digestOf(config)
+            val registration = registrations.load()?.takeIf { it.userKey == user }
+            if (registration?.digest == digest) {
+                ui.update { it.copy(supported = true, distributor = connector.saved()) }
+                return@withLock
+            }
+            pending = PendingEndpoint(config, digest)
+            retries = 0
+            publish(user, registration)
+        }
+    }
+
+    /** Creates or updates the channel for [pending]. Retries later when the server cannot be reached. */
+    private suspend fun publish(user: String, registration: PushRegistration?) {
+        val endpoint = pending ?: return
+        try {
+            val id =
+                if (registration != null && channels.update(registration.channelId, endpoint.config)) {
+                    registration.channelId
+                } else {
+                    channels.create(deviceName, endpoint.config)
+                }
+            registrations.save(PushRegistration(user, id, endpoint.digest))
+            pending = null
+            retryJob?.cancel()
+            ui.value = PushUiState(supported = true, distributor = connector.saved())
+        } catch (e: DamailException) {
+            if (isTransient(e)) scheduleRetry()
+        }
+    }
+
+    private fun scheduleRetry() {
+        val wait = retryDelaysMillis.getOrNull(retries++) ?: return
+        retryJob?.cancel()
+        retryJob =
+            scope.launch {
+                delay(wait)
+                guarded {
+                    lock.withLock {
+                        val user = (currentWish() as? Wish.On)?.user ?: return@withLock
+                        publish(user, registrations.load()?.takeIf { it.userKey == user })
+                    }
+                }
+            }
+    }
+
+    /** The distributor dropped our registration (user removed it, logged out, or 30 days without contact). */
+    override suspend fun onUnregistered() = guarded {
+        lock.withLock {
+            val registration = registrations.load()
+            cancelPending()
+            if (registration != null) {
+                if ((currentWish() as? Wish.On)?.user == registration.userKey) deleteRemote(registration)
+                registrations.clear()
+            }
+            ui.update { it.copy(distributor = null) }
+        }
+    }
+
+    override suspend fun beforeSignOut() {
+        try {
+            withTimeoutOrNull(remoteTimeoutMillis) {
+                lock.withLock {
+                    val registration = registrations.load() ?: return@withLock
+                    if (currentWish().user == registration.userKey) attempt { channels.delete(registration.channelId) }
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Signing out must go on whatever happens here.
+        }
+    }
+
+    private suspend fun teardown(registration: PushRegistration?, remote: Boolean) {
+        cancelPending()
+        if (registration != null && remote) deleteRemote(registration)
+        if (registration != null || connector.isRegistered()) connector.unregister()
+        if (registration != null) registrations.clear()
+        ui.value = PushUiState()
+    }
+
+    private suspend fun deleteRemote(registration: PushRegistration) {
+        withTimeoutOrNull(remoteTimeoutMillis) { attempt { channels.delete(registration.channelId) } }
+    }
+
+    private fun cancelPending() {
+        pending = null
+        retries = 0
+        retryJob?.cancel()
+    }
+
+    private suspend fun <T> attempt(block: suspend () -> T): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun isTransient(e: DamailException): Boolean = when (e) {
+        is DamailException.Network -> true
+        is DamailException.Http -> e.status >= 500 || e.status == 408 || e.status == 429
+        else -> false
+    }
+
+    private suspend fun guarded(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            onError(e)
+        }
+    }
+
+    companion object {
+        /** Sign-out and switch-off wait this long for the server before moving on. */
+        const val REMOTE_TIMEOUT_MILLIS = 3_000L
+
+        /** After a failed channel request: try again after these waits, then leave it to the next start. */
+        val RETRY_DELAYS_MILLIS = listOf(30_000L, 120_000L, 600_000L)
+
+        fun digestOf(config: WebPushConfig): String {
+            val bytes = MessageDigest.getInstance("SHA-256").digest("${config.endpoint}\n${config.p256dh}\n${config.auth}".toByteArray())
+            return bytes.joinToString("") { "%02x".format(it) }
+        }
+    }
+}

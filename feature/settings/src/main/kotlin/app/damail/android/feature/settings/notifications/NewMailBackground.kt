@@ -1,6 +1,8 @@
 package app.damail.android.feature.settings.notifications
 
 import android.content.ComponentName
+import android.os.Build
+import android.util.Log
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.emptyPreferences
@@ -8,6 +10,7 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.work.WorkerFactory
 import app.damail.android.core.data.AppGraph
 import app.damail.android.core.data.session.SessionState
+import app.damail.android.core.network.api.ChannelsApi
 import app.damail.android.feature.settings.settingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +29,23 @@ fun AppGraph.newMailStates(): NewMailStates = singleton(NewMailStateStore::class
         },
     )
 }
+
+/** The single store of the push registration (one DataStore file must have exactly one instance). */
+fun AppGraph.pushRegistrations(): PushRegistrations = singleton(PushRegistrationStore::class) {
+    PushRegistrationStore(
+        PreferenceDataStoreFactory.create(corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }) {
+            it.context.preferencesDataStoreFile("push")
+        },
+    )
+}
+
+/** The push registration once the app has started it; a do-nothing stand-in before that (screens in tests). */
+fun AppGraph.pushControl(): PushControl = PushRuntime.control ?: NoPushControl
+
+/** Name of the server channel this install creates; the device model tells several phones apart in the web UI. */
+internal fun channelName(model: String): String = "DaMail Android · ${model.trim().take(MAX_MODEL_LENGTH)}".trimEnd(' ', '·')
+
+private const val MAX_MODEL_LENGTH = 40
 
 /**
  * Applies [backgroundPlan] whenever the session or the switch changes. Separate from Android so the
@@ -64,20 +84,26 @@ class BackgroundController(
 class NewMailBackground(private val graph: AppGraph, private val activity: ComponentName, private val isForeground: () -> Boolean) {
     private val notifier by lazy { AndroidNewMailNotifier(graph.context, activity) }
 
+    private val serverEvents by lazy { AndroidServerEventNotifier(graph.context, activity) }
+
     val workerFactory: WorkerFactory = NewMailWorkerFactory(::checker)
 
     private fun checker() = NewMailChecker(
         inbox = { graph.settingsRepository().inbox() },
         states = graph.newMailStates(),
         notifier = notifier,
-        user = { graph.sessionStore.current()?.let { "${it.serverUrl}#${it.userId}" } },
+        user = { graph.sessionStore.current()?.userKey() },
         enabled = { graph.settingsStore.settings.first().notifications },
         isForeground = isForeground,
     )
 
     fun start() {
+        startPush()
         graph.appScope.launch {
-            withContext(Dispatchers.IO) { notifier.ensureChannel() }
+            withContext(Dispatchers.IO) {
+                notifier.ensureChannel()
+                serverEvents.ensureChannel()
+            }
             val controller =
                 BackgroundController(
                     session = graph.session.state,
@@ -90,5 +116,53 @@ class NewMailBackground(private val graph: AppGraph, private val activity: Compo
                 )
             controller.run()
         }
+    }
+
+    /** Built on first use, off the main thread (it reaches into the network stack). */
+    private val registrar: PushRegistrar by lazy {
+        PushRegistrar(
+            session = graph.session.state,
+            enabled = graph.settingsStore.settings.map { it.notifications },
+            connector = AndroidPushConnector(graph.context),
+            channels = ApiChannelGateway(graph.network.service<ChannelsApi>()),
+            registrations = graph.pushRegistrations(),
+            deviceName = channelName(Build.MODEL),
+            scope = graph.appScope,
+            onError = { Log.w(PUSH_TAG, "push registration step failed", it) },
+        )
+    }
+
+    /**
+     * UnifiedPush (ADR 0026): registers with a distributor and the server while signed in with notifications on.
+     * The events are set before anything can arrive: this runs in `Application.onCreate`, ahead of the connector's
+     * receiver and of the service it binds to.
+     */
+    private fun startPush() {
+        PushRuntime.control =
+            object : PushControl {
+                override val state get() = registrar.state
+
+                override fun refresh() = registrar.refresh()
+
+                override suspend fun beforeSignOut() = registrar.beforeSignOut()
+            }
+        PushRuntime.events =
+            PushEventHandler(
+                endpoints = { registrar },
+                trigger = WorkManagerMailCheck(graph.context),
+                notifier = serverEvents,
+                active = {
+                    graph.session.state.value is SessionState.SignedIn &&
+                        graph.settingsStore.settings
+                            .first()
+                            .notifications
+                },
+                scope = graph.appScope,
+            )
+        graph.appScope.launch { registrar.run() }
+    }
+
+    private companion object {
+        const val PUSH_TAG = "DamailPush"
     }
 }

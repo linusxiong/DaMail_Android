@@ -15,5 +15,17 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/diagnostics_file_paths" />
         </provider>
+
+        <!--
+            UnifiedPush events (ADR 0026). Not exported: the connector's own receiver takes the distributor's broadcasts
+            (it ignores anything without the secret registration token) and binds to this service from inside the app.
+        -->
+        <service
+            android:name=".notifications.UnifiedPushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>
