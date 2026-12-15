@@ -15,6 +15,8 @@
 - 列表把 `PageScaffold` 给的 padding 传给 `LazyColumn(contentPadding = …)`，不要用 `Modifier.padding` 包住列表（edge-to-edge 规则）。
   这也是让内容在模糊顶栏下方滚动的前提：内容铺满整页，顶栏和底部标签栏只是盖在上面。
 - `PageScaffold` 只在大标题（`largeTitle = true`）时给容器装 `nestedScroll`：小标题页没有可折叠的栏，装了连接会吞掉所有上滑。
+- 小标题栏带副标题（对话页的模型、写信页的保存状态、报告详情的生成时间）时，栏下面多留 14 dp：渐变带和栏等高、最后约 30% 渐隐，副标题正好落在渐隐区，
+  滚到栏下面的内容会和副标题叠在一起看不清（对话页模型名压在回答文字上）。多出的空间让渐隐发生在副标题下方。
 - 标签页根传 `bottomInset` = 底部标签栏占用的空间（栏高 + 间距 + 导航栏 inset，已含导航栏，不要再加一次）；
   列表末项和邮件列表的 FAB 都以它为准，不被栏挡住。
 - 有输入框的页面：`Modifier.consumeWindowInsets(padding).imePadding()` 放在 `verticalScroll` 之前。

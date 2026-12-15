@@ -103,6 +103,9 @@ fun PageScaffold(
                 } else {
                     SmallTopAppBar(
                         title = title,
+                        // A subtitle sits in the lower part of the band, where the fade lets the content show through
+                        // behind the text (model line over a scrolled answer); extra space moves the fade below it.
+                        modifier = if (subtitle.isNotEmpty()) Modifier.padding(bottom = SubtitleFadeSpace) else Modifier,
                         color = Color.Transparent,
                         subtitle = subtitle,
                         navigationIcon = leadingIcon,
@@ -136,6 +139,9 @@ fun PageScaffold(
         }
     }
 }
+
+/** Space under a small bar's subtitle, so the band's fade (the last ~30% of its height) is below the text. */
+private val SubtitleFadeSpace = 14.dp
 
 /** Placeholder used by feature stubs until the screen is implemented. */
 @Composable
