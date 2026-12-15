@@ -97,7 +97,7 @@ internal fun ComposeScreen(route: Route.Compose) {
             if (ready != null &&
                 ready.editable
             ) {
-                EditActions(ready, vm, onAttach = { picker.launch(arrayOf("*/*")) }, onSchedule = { showSchedule = true })
+                EditActions(ready, vm, onAttach = { picker.launch(arrayOf("*/*")) })
             }
         },
     ) { padding ->
@@ -114,6 +114,7 @@ internal fun ComposeScreen(route: Route.Compose) {
                     onDelete = { showDelete = true },
                     onReject = { showReject = true },
                     onOpenThread = { navigator.push(Route.Thread(it)) },
+                    onSchedule = { showSchedule = true },
                 )
             }
         }
@@ -149,9 +150,8 @@ internal fun ComposeScreen(route: Route.Compose) {
 }
 
 @Composable
-private fun RowScope.EditActions(ready: ComposeUiState.Ready, vm: ComposeViewModel, onAttach: () -> Unit, onSchedule: () -> Unit) {
+private fun RowScope.EditActions(ready: ComposeUiState.Ready, vm: ComposeViewModel, onAttach: () -> Unit) {
     IconButton(onClick = onAttach) { Icon(DamailIcons.Attach, stringResource(R.string.compose_attach)) }
-    IconButton(onClick = onSchedule, enabled = !ready.uploading) { Icon(DamailIcons.Schedule, stringResource(R.string.compose_schedule)) }
     when (ready.status) {
         // Approving an agent's mail and resending a failed one say what they do: words, not an icon.
         DraftStatus.Pending, DraftStatus.Failed ->
