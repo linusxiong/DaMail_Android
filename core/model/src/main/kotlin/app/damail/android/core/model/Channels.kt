@@ -39,9 +39,14 @@ data class ChannelPatch(
 @Serializable
 data class ChannelRef(val id: Long)
 
-/** `GET /api/admin/channels`: `{items: [...], events, types}`; the app reads `items[].id` and nothing else. */
+/**
+ * `GET /api/admin/channels`: `{items: [...], events, types}`. The app reads `items[].id` (is my channel still there?) and
+ * [types], the channel types this server knows: it contains `"webpush"` only on a server with Web Push. This route exists
+ * on every version and answers JSON, which makes it the way to detect the feature (a route an old server lacks is
+ * answered with its web page, 200 HTML).
+ */
 @Serializable
-data class ChannelList(val items: List<ChannelRef> = emptyList())
+data class ChannelList(val items: List<ChannelRef> = emptyList(), val types: List<String> = emptyList())
 
 /** A notification channel as the server returns it (config is masked there). Clients only rely on [id]. */
 @Serializable

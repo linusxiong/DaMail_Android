@@ -80,9 +80,14 @@ private class FakeChannels : ChannelGateway {
 
     /** Ids the server lists; null = the list cannot be read. */
     var listed: Set<Long>? = setOf(3L, 7L)
-    var existsCalls = 0
 
-    override suspend fun support(): ServerSupport = support
+    /** How many times the server was asked what it can do (one list request, one VAPID request when it has Web Push). */
+    var probeCalls = 0
+
+    override suspend fun probe(): ServerChannels {
+        probeCalls++
+        return ServerChannels(support, listed)
+    }
 
     override suspend fun create(name: String, config: WebPushConfig): Long {
         createFailure?.let {
@@ -100,11 +105,6 @@ private class FakeChannels : ChannelGateway {
         }
         calls += "update $id ${config.endpoint}"
         return true
-    }
-
-    override suspend fun exists(id: Long): Boolean? {
-        existsCalls++
-        return listed?.contains(id)
     }
 
     override suspend fun delete(id: Long) {
@@ -413,7 +413,7 @@ class PushRegistrarTest {
         s.registrar.reconcile()
         assertEquals(listOf("register VAPIDKEY DaMail Android · Pixel"), connector.calls)
         assertEquals(PushRegistration(aliceKey, 3, digest), registrations.value)
-        assertEquals(1, channels.existsCalls)
+        assertEquals(1, channels.probeCalls) // one look at the server decides support and whether our channel is there
         assertEquals("io.heckel.ntfy", s.registrar.state.value.distributor)
     }
 
@@ -430,10 +430,11 @@ class PushRegistrarTest {
 
     @Test
     fun `healing happens once per reconcile and only for a registration we have`() = runTest {
-        // Nothing stored: nothing to look up.
+        // Nothing stored: nothing to heal, and still one look at the server.
         val fresh = setup()
         fresh.registrar.reconcile()
-        assertEquals(0, channels.existsCalls)
+        assertEquals(listOf("register VAPIDKEY DaMail Android · Pixel"), connector.calls)
+        assertEquals(1, channels.probeCalls)
 
         registrations.value = PushRegistration(aliceKey, 3, digest)
         connector.registered = true
@@ -441,27 +442,26 @@ class PushRegistrarTest {
         connector.calls.clear()
         fresh.registrar.reconcile()
         assertEquals(1, connector.calls.count { it == "unregister" })
-        // Record gone: the next reconcile does not look again and does not unregister again.
+        // Record gone: the next reconcile does not unregister again.
         fresh.registrar.reconcile()
         assertEquals(1, connector.calls.count { it == "unregister" })
-        assertEquals(1, channels.existsCalls)
+        assertEquals(3, channels.probeCalls) // one per reconcile, never more
     }
 
     @Test
-    fun `a stored channel is not looked up when the server is unsupported, unreachable or the user is another one`() = runTest {
+    fun `a channel is not healed when the server is unreachable, and another user starts over once`() = runTest {
         registrations.value = PushRegistration(aliceKey, 3, digest)
         connector.registered = true
         channels.listed = emptySet()
         channels.support = ServerSupport.Unknown
         setup().registrar.reconcile()
-        channels.support = ServerSupport.Unsupported
-        setup().registrar.reconcile()
-        assertEquals(0, channels.existsCalls)
+        assertEquals(emptyList<String>(), connector.calls)
+        assertEquals(PushRegistration(aliceKey, 3, digest), registrations.value)
 
-        registrations.value = PushRegistration(aliceKey, 3, digest)
         channels.support = ServerSupport.Supported("VAPIDKEY")
         setup(initial = bob).registrar.reconcile()
-        assertEquals(0, channels.existsCalls)
+        // The old user's record is dropped by the user change, not healed a second time.
+        assertEquals(listOf("unregister", "use io.heckel.ntfy", "register VAPIDKEY DaMail Android · Pixel"), connector.calls)
     }
 
     @Test

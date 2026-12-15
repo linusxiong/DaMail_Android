@@ -135,7 +135,21 @@ object PushDistributors {
 
 /** [ChannelGateway] on the admin API. */
 class ApiChannelGateway(private val api: ChannelsApi) : ChannelGateway {
-    override suspend fun support(): ServerSupport = try {
+    override suspend fun probe(): ServerChannels {
+        val listed =
+            try {
+                apiCall { api.list() }
+            } catch (_: DamailException) {
+                // No network, a gate, an error: nothing is known, so nothing is changed.
+                return ServerChannels(ServerSupport.Unknown, null)
+            }
+        val ids = listed.items.map { it.id }.toSet()
+        // `types` is the server's own list of channel types; only a server with Web Push has the VAPID route.
+        if (WEBPUSH_TYPE !in listed.types) return ServerChannels(ServerSupport.Unsupported, ids)
+        return ServerChannels(vapidSupport(), ids)
+    }
+
+    private suspend fun vapidSupport(): ServerSupport = try {
         ServerSupport.Supported(apiCall { api.vapid() }.publicKey)
     } catch (e: DamailException.Http) {
         if (e.status == 404) ServerSupport.Unsupported else ServerSupport.Unknown
@@ -157,12 +171,6 @@ class ApiChannelGateway(private val api: ChannelsApi) : ChannelGateway {
         if (e.status == 404) false else throw e
     }
 
-    override suspend fun exists(id: Long): Boolean? = try {
-        apiCall { api.list() }.items.any { it.id == id }
-    } catch (_: DamailException) {
-        null
-    }
-
     override suspend fun delete(id: Long) {
         apiCall { api.delete(id) }
     }
@@ -170,5 +178,8 @@ class ApiChannelGateway(private val api: ChannelsApi) : ChannelGateway {
     companion object {
         /** New mail is what the app asks for; other events can be added to the channel in the web UI. */
         const val MAIL_EVENT = "message.received"
+
+        /** The entry in the server's `types` list that says it can do Web Push. */
+        const val WEBPUSH_TYPE = "webpush"
     }
 }

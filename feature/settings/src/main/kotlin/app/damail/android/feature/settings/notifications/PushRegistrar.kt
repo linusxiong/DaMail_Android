@@ -107,18 +107,27 @@ sealed interface ServerSupport {
     data object Unknown : ServerSupport
 }
 
+/** What one look at the server found out. */
+data class ServerChannels(
+    val support: ServerSupport,
+    /** The ids of the channels the server lists; null when the list could not be read. */
+    val channelIds: Set<Long>?,
+)
+
 /** The `webpush` channel on the DaMail server. Failures are [app.damail.android.core.network.DamailException]. */
 interface ChannelGateway {
-    suspend fun support(): ServerSupport
+    /**
+     * Asks the server what it can do and which channels it has: one list request, plus the VAPID key request only when the
+     * list says the server has Web Push. The list is the one route every version has; a route an older server lacks
+     * is answered with its web page, so it is never requested to find out.
+     */
+    suspend fun probe(): ServerChannels
 
     /** Creates the channel and returns its id. */
     suspend fun create(name: String, config: WebPushConfig): Long
 
     /** False when the channel does not exist any more (the server deletes one itself when its endpoint is gone). */
     suspend fun update(id: Long, config: WebPushConfig): Boolean
-
-    /** Whether channel [id] is still on the server; null when that could not be found out (leave things as they are). */
-    suspend fun exists(id: Long): Boolean?
 
     suspend fun delete(id: Long)
 }
@@ -219,11 +228,12 @@ class PushRegistrar(
         var support: ServerSupport? = null
         var gone: PushRegistration? = null
         if (first is Wish.On) {
-            support = channels.support()
+            val probe = channels.probe()
+            support = probe.support
             if (support is ServerSupport.Supported) {
                 val saved = registrations.load()?.takeIf { it.userKey == first.user }
                 // Only a clear "not listed" counts; an error or an unknown answer changes nothing.
-                if (saved != null && channels.exists(saved.channelId) == false) gone = saved
+                if (saved != null && probe.channelIds?.contains(saved.channelId) == false) gone = saved
             }
         }
         lock.withLock {

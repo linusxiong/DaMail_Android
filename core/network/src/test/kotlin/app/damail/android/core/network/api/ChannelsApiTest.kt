@@ -113,12 +113,15 @@ class ChannelsApiTest {
         assertEquals("GET", req.method)
         assertEquals("/api/admin/channels", req.url.encodedPath)
         assertEquals(listOf(ChannelRef(3), ChannelRef(7)), list.items)
+        assertEquals(listOf("webhook", "webpush"), list.types)
     }
 
     @Test
     fun `list tolerates an empty answer`() = runBlocking {
         server.enqueue(json("""{"events":[],"types":[]}"""))
-        assertEquals(emptyList<ChannelRef>(), api.list().items)
+        val list = api.list()
+        assertEquals(emptyList<ChannelRef>(), list.items)
+        assertEquals(emptyList<String>(), list.types) // an older answer without `types`: no Web Push
     }
 
     @Test

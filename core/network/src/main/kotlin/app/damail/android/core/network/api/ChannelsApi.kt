@@ -14,14 +14,15 @@ import retrofit2.http.Path
 
 /**
  * The `webpush` notification channel (UnifiedPush, ADR 0026). Session cookie only, like the rest of `/api/admin`.
- * A server without this feature answers 404 on [vapid]; that is how the app finds out.
+ * Whether the server has the feature is read from [list] (`types` contains `webpush`). Never probe [vapid] to find out:
+ * a server without the route does not answer 404 but with its web page (200 HTML), which looks like an access gate.
  */
 interface ChannelsApi {
-    /** The server's VAPID public key; the first call creates the key pair. */
+    /** The server's VAPID public key; the first call creates the key pair. Only call it when [list] shows `webpush`. */
     @GET("api/admin/channels/webpush/vapid")
     suspend fun vapid(): VapidKey
 
-    /** Every channel, newest shape `{items, events, types}`; the app only checks that its own id is among `items`. */
+    /** `{items, events, types}`: the app reads `types` (does the server do Web Push?) and checks its own id is among `items`. */
     @GET("api/admin/channels")
     suspend fun list(): ChannelList
 

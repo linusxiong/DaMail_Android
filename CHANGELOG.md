@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 
-- 新增：UnifiedPush 实时推送。服务端有 Web Push 渠道（`/api/admin/channels/webpush/vapid` 返回 200）时，设置 → 通知多一行「UnifiedPush」：
+- 新增：UnifiedPush 实时推送。服务端有 Web Push 渠道（`GET /api/admin/channels` 的 `types` 含 `webpush`）时，设置 → 通知多一行「UnifiedPush」：
   装了 UnifiedPush 分发器就自动注册，新邮件几秒内到达；有 Google 服务的手机推荐 gCompat-UP（经 Play 服务送达，没有常驻通知），
   ntfy 也能用但会保持自己的连接和常驻通知；没装时点击打开对应的安装页。15 分钟后台检查保留作兜底，不会重复通知；
   服务端删掉了这个渠道时会自动重建。服务端的测试、验证码、规则命中、日报等事件也会作为通知显示（每个事件一条）。

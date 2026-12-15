@@ -30,21 +30,23 @@ DaMail 服务端 ──Web Push──▶ 推送服务器 ──▶ 分发器 ─
   任何 UnifiedPush 分发器都能用（如 NextPush）。DaMail 本身不含 Google 服务、不需要任何 FCM 凭据。
 - **库**：`org.unifiedpush.android:connector:3.3.6`（Apache-2.0，Maven Central，间接依赖 Tink 用于解密）。
   `PushService` 子类 `UnifiedPushService` 接收事件，不导出。
-- **接口**（只认会话 Cookie，`/api/admin` 下）：`GET /api/admin/channels/webpush/vapid` 取服务端的 VAPID 公钥（404 = 服务端不支持，设置里不显示入口）；
-  `GET /api/admin/channels` 只读 `items[].id`，用来确认自己的渠道还在；
+- **接口**（只认会话 Cookie，`/api/admin` 下）：`GET /api/admin/channels` 每个版本都有、永远回 JSON，App 读它的 `types`（含 `"webpush"` 才表示服务端支持，
+  否则设置里不显示入口）和 `items[].id`（确认自己的渠道还在）；只有 `types` 含 `webpush` 时才请求 `GET /api/admin/channels/webpush/vapid` 取服务端的 VAPID 公钥。
+  **不能靠请求一个旧服务端可能没有的路由来探测**：官方镜像对未知的 `/api/admin/...` 路由不回 404，而回 SPA 的网页（`200 text/html`），网络层的访问网关检测
+  （「本该是 JSON 的成功回答是 HTML」）会把它当成网关，App 每次启动都弹「需要访问权限」；
   `POST/PATCH/DELETE /api/admin/channels` 管理本机自己的 `webpush` 渠道，配置是 `{endpoint, p256dh, auth}`，事件只订阅 `message.received`
   （用户可以在网页端给这个渠道加别的事件，所以 PATCH 只发 `config`，不发 `events`、`enabled`、`name`），渠道名 `DaMail Android · <机型>`。
 - **何时启用**：已登录、App 里的通知开关开着、服务端支持 Web Push、系统里有分发器。其余情况只有原来的 15 分钟检查，
   它**一直保留**作兜底，两者共用 `NewMailChecker` 的基线，不会重复通知。
 - **注册流程（`PushRegistrar`，纯逻辑，用假实现做单元测试）**：
-  1. 会话、开关变化，或 App 启动、设置页回到前台、15 分钟检查跑一次时 `reconcile`：先 `GET …/vapid`，通过后向分发器 `register(vapid = 公钥)`。
+  1. 会话、开关变化，或 App 启动、设置页回到前台、15 分钟检查跑一次时 `reconcile`：先 `GET /api/admin/channels`（看 `types`，同一个回答也用来核对自己的渠道，见 3），支持时再 `GET …/vapid`，通过后向分发器 `register(vapid = 公钥)`。
   2. 分发器回 `onNewEndpoint`（每次启动都会再回一次）。没有登记 → `POST` 建渠道；有登记且端点或密钥的摘要变了 → `PATCH`
      （404 说明渠道已被服务端删除，改为 `POST`）；摘要没变 → 什么都不做。登记 `{用户, 渠道 id, 摘要}` 存在私有 DataStore，
      **不保存端点本身**（它是能力 URL，相当于口令），只存 SHA-256 摘要。网络类失败按 30 秒、2 分钟、10 分钟重试，之后留给下次 `reconcile`。
   3. **渠道被服务端删掉后的自愈**：服务端在推送服务器对端点回 404/410 时会删除渠道，而分发器之后仍然报同一个端点、摘要没变，
      只看摘要永远不会重建。所以 `reconcile` 在服务端支持、且本机有这个用户的登记时，先 `GET /api/admin/channels` 看登记的渠道 id 还在不在：
      明确不在 → `unregister`（保留用户选的分发器）、清登记、再 `register`，分发器给出全新的端点和密钥，随后 `POST`。
-     网络错误、未知或 5xx 一律什么都不改；每次 `reconcile` 最多重新注册一次。周期性的 `NewMailWorker`（不含推送触发的那次）每次也调用 `refresh()`，
+     列表请求失败、未知或 5xx 一律什么都不改；每次 `reconcile` 最多一次列表请求加一次 vapid 请求，最多重新注册一次。周期性的 `NewMailWorker`（不含推送触发的那次）每次也调用 `refresh()`，
      所以即使进程一直活着，约 15 分钟内也会发现并修复。
   4. 关闭开关：先 `DELETE` 渠道（会话仍有效），再 `unregister`。退出登录：`DELETE` 在清除 Cookie **之前**，最多等 3 秒，
      失败或超时照样退出，本地注册随后由会话变化清掉。401 导致的退出登录只能在本地注销（Cookie 已无效）；
@@ -78,6 +80,7 @@ DaMail 服务端 ──Web Push──▶ 推送服务器 ──▶ 分发器 ─
 - **只靠 15 分钟 WorkManager**：延迟太大，是本 ADR 要解决的问题；保留它作为兜底。
 - **推送正文直接当通知内容（新邮件）**：与 15 分钟检查两套内容与去重规则，容易重复或漏；改成「推送只是触发检查」更简单可靠。
 - **库内置的 `embedded_fcm_distributor`**：把 Play 服务和 Firebase 带进 APK，违反 ADR 0003。
+- **用请求 vapid 路由的结果（404）来探测服务端是否支持**：官方镜像对未知路由回 200 的 HTML 页面，被当成访问网关，每次启动都弹「需要访问权限」。
 - **只比较端点摘要来判断渠道是否在**：服务端删了渠道后分发器仍报同一个端点，永远不会重建（模拟器端到端里发生过一次）。
 
 ## 影响
@@ -88,7 +91,7 @@ DaMail 服务端 ──Web Push──▶ 推送服务器 ──▶ 分发器 ─
 - 数据：连接库自己的 SQLite 库与密钥（私钥用 Android Keystore 的 AES 密钥加密）都在应用私有目录，已排除备份。
 - 「退出登录」不再完全是本地操作：会对服务端发一次 `DELETE /api/admin/channels/:id`（与 [ADR 0005](0005-session-auth.md) 一致的一点是仍不调用服务端的登出）。
 - 同一机型的多台手机在网页里的渠道名相同；以渠道 id 区分，不会互相覆盖。
-- 服务端要求 DaMail 带有 `webpush` 渠道的版本；旧服务端 404 时一切照旧。
+- 服务端要求 DaMail 带有 `webpush` 渠道的版本；旧服务端（列表的 `types` 不含 `webpush`）一切照旧，不再请求任何它没有的路由。
 - 周期检查多了一次渠道列表请求和一次向分发器的重新登记（每 15 分钟一次，只在已启用推送时）。
 - 已在模拟器上验证（release 包，本地测试实例）：ntfy 与 gCompat-UP 的注册、渠道 POST/PATCH、新邮件约 2–3 秒到达、网页「测试」显示为服务器事件、经系统选择器切换分发器、release 包解密。
   需要真机验证：Doze 下的加急任务、退出登录与关开关的服务端清理、分发器被卸载时的行为、gCompat-UP 在真实 Play 服务上的长期送达。

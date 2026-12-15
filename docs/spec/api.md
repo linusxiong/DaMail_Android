@@ -206,8 +206,8 @@ PATCH 的请求体：**每次发送全部可编辑字段**（`DraftFields.toPatc
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/admin/channels/webpush/vapid` | `{publicKey}`（base64url，未压缩 P-256，87 字符）；第一次调用时服务端生成密钥对。**404 = 服务端不支持 Web Push**，App 据此不显示入口也不注册；200 但不是 JSON 同样按不支持处理；网络错误、5xx、网关、401 按「未知」处理，什么都不改 |
-| GET | `/api/admin/channels` | `{items: [{id, name, type, events, enabled, …}], events, types}`；App **只读 `items[].id`**（`ChannelList`/`ChannelRef`，其余忽略），用来确认登记的渠道还在。服务端在端点回 404/410 时会删除渠道，分发器之后仍报同一个端点，所以只看端点摘要发现不了；明确不在 → 重新注册并 `POST`；请求失败或读不出 → 什么都不改 |
+| GET | `/api/admin/channels` | `{items: [{id, name, type, events, enabled, …}], events, types}`，**每个版本都有、永远回 JSON**。App 读两样：**`types` 含 `"webpush"` 才表示服务端支持 Web Push**（`ChannelList.types`，没有该字段按不支持；这是判断功能的唯一依据），和 `items[].id`（`ChannelRef`，其余忽略），用来确认登记的渠道还在——服务端在端点回 404/410 时会删除渠道，分发器之后仍报同一个端点，所以只看端点摘要发现不了；明确不在 → 重新注册并 `POST`。一次 `reconcile` 最多一次列表请求加一次 vapid 请求；列表失败或读不出 → 「未知」，什么都不改 |
+| GET | `/api/admin/channels/webpush/vapid` | `{publicKey}`（base64url，未压缩 P-256，87 字符）；第一次调用时服务端生成密钥对。**只在上面的列表 `types` 含 `webpush` 之后才请求**：没有这个路由的服务端（官方镜像）对任何未知路由回 SPA 的网页（`200 text/html`，不是 404），网络层会把它当成访问网关，App 就会每次启动都弹「需要访问权限」。仍保留保护：这个请求回 404 或不是 JSON 按不支持处理；网络错误、5xx、网关、401 按「未知」处理 |
 | POST | `/api/admin/channels` | `{name: "DaMail Android · <机型>", type: "webpush", config: {endpoint, p256dh, auth}, events: ["message.received"], enabled: true}` → 201，只用返回的 `id` |
 | PATCH | `/api/admin/channels/:id` | `{config: {endpoint, p256dh, auth}}`（端点或密钥变了）→ 200；**只发 `config`**，不发 `events`、`enabled`、`name`（那是用户在网页端设置的，会被覆盖）；**404 = 渠道已不存在**（服务端在推送服务器回 404/410 时自己删除），App 改为 `POST` |
 | DELETE | `/api/admin/channels/:id` | `{ok:true}`，渠道不存在时也是 200。退出登录前和关闭开关时调用（最多等 3 秒，失败照常继续） |

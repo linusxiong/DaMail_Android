@@ -51,32 +51,48 @@ class ApiChannelGatewayTest {
     private fun reply(code: Int, body: String, type: String = "application/json") =
         MockResponse.Builder().code(code).addHeader("Content-Type", type).body(body).build()
 
+    private fun list(types: String, ids: String = "") = """{"items":[$ids],"events":["message.received","test"],"types":$types}"""
+
     @Test
-    fun `a 200 with a key means the server supports Web Push`() = runBlocking {
+    fun `a server that lists webpush and answers the key supports Web Push`() = runBlocking {
+        server.enqueue(reply(200, list("""["webhook","webpush"]""", """{"id":3,"type":"webhook"},{"id":7,"type":"webpush"}""")))
         server.enqueue(reply(200, """{"publicKey":"BKEY"}"""))
-        assertEquals(ServerSupport.Supported("BKEY"), gateway.support())
+        val probe = gateway.probe()
+        assertEquals(ServerChannels(ServerSupport.Supported("BKEY"), setOf(3L, 7L)), probe)
+        // One list request, then the key; nothing else.
+        assertEquals(
+            listOf("/api/admin/channels", "/api/admin/channels/webpush/vapid"),
+            (1..server.requestCount).map {
+                server.takeRequest().url.encodedPath
+            },
+        )
     }
 
     @Test
-    fun `a 404 means an older server`() = runBlocking {
-        server.enqueue(reply(404, """{"error":"not found"}"""))
-        assertEquals(ServerSupport.Unsupported, gateway.support())
-        server.enqueue(reply(404, "404 Not Found", "text/plain"))
-        assertEquals(ServerSupport.Unsupported, gateway.support())
+    fun `a server without webpush in its types is unsupported and the VAPID route is never requested`() = runBlocking {
+        server.enqueue(reply(200, list("""["webhook","feishu"]""", """{"id":3,"type":"webhook"}""")))
+        assertEquals(ServerChannels(ServerSupport.Unsupported, setOf(3L)), gateway.probe())
+        assertEquals(1, server.requestCount)
+        assertEquals("/api/admin/channels", server.takeRequest().url.encodedPath)
+
+        // An older answer without `types` at all says the same.
+        server.enqueue(reply(200, """{"items":[],"events":[]}"""))
+        assertEquals(ServerSupport.Unsupported, gateway.probe().support)
+        assertEquals(2, server.requestCount)
     }
 
     @Test
-    fun `an HTML page where JSON should be is not a server with Web Push`() = runBlocking {
-        server.enqueue(reply(200, "<html><body>Sign in</body></html>", "text/html"))
-        assertEquals(ServerSupport.Unsupported, gateway.support())
-    }
-
-    @Test
-    fun `trouble leaves the support unknown`() = runBlocking {
+    fun `a list that cannot be read leaves the support unknown and asks for nothing more`() = runBlocking {
+        val unknown = ServerChannels(ServerSupport.Unknown, null)
         server.enqueue(reply(500, """{"error":"boom"}"""))
-        assertEquals(ServerSupport.Unknown, gateway.support())
+        assertEquals(unknown, gateway.probe())
         server.enqueue(reply(401, """{"error":"unauthorized"}"""))
-        assertEquals(ServerSupport.Unknown, gateway.support())
+        assertEquals(unknown, gateway.probe())
+        server.enqueue(reply(404, "404 Not Found", "text/plain"))
+        assertEquals(unknown, gateway.probe())
+        server.enqueue(reply(200, "<html><body>Sign in</body></html>", "text/html"))
+        assertEquals(unknown, gateway.probe())
+        assertEquals(4, server.requestCount) // the VAPID route was never requested
     }
 
     @Test
@@ -89,7 +105,24 @@ class ApiChannelGatewayTest {
                 .addConverterFactory(DamailJson.asConverterFactory("application/json".toMediaType()))
                 .build()
                 .create(ChannelsApi::class.java)
-        assertEquals(ServerSupport.Unknown, ApiChannelGateway(api).support())
+        assertEquals(ServerChannels(ServerSupport.Unknown, null), ApiChannelGateway(api).probe())
+    }
+
+    @Test
+    fun `the key request of a server that lists webpush can still fail in three ways`() = runBlocking {
+        val webpush = list("""["webpush"]""", """{"id":7}""")
+        server.enqueue(reply(200, webpush))
+        server.enqueue(reply(404, """{"error":"not found"}"""))
+        assertEquals(ServerChannels(ServerSupport.Unsupported, setOf(7L)), gateway.probe())
+
+        server.enqueue(reply(200, webpush))
+        server.enqueue(reply(500, """{"error":"boom"}"""))
+        assertEquals(ServerChannels(ServerSupport.Unknown, setOf(7L)), gateway.probe())
+
+        // Not JSON where the key should be: not a server with Web Push (no gate in this plain client).
+        server.enqueue(reply(200, webpush))
+        server.enqueue(reply(200, "<html><body>Sign in</body></html>", "text/html"))
+        assertEquals(ServerChannels(ServerSupport.Unsupported, setOf(7L)), gateway.probe())
     }
 
     @Test
@@ -117,28 +150,6 @@ class ApiChannelGatewayTest {
         server.enqueue(reply(200, """{"ok":true}"""))
         gateway.delete(12)
         assertEquals("/api/admin/channels/12", server.takeRequest().url.encodedPath)
-    }
-
-    @Test
-    fun `exists looks the id up in the list`() = runBlocking {
-        val list = """{"items":[{"id":3,"type":"webhook"},{"id":7,"type":"webpush"}],"events":[],"types":["webpush"]}"""
-        server.enqueue(reply(200, list))
-        assertEquals(true, gateway.exists(7))
-        assertEquals("/api/admin/channels", server.takeRequest().url.encodedPath)
-        server.enqueue(reply(200, list))
-        assertEquals(false, gateway.exists(9))
-    }
-
-    @Test
-    fun `exists is unknown when the list cannot be read`() = runBlocking {
-        server.enqueue(reply(500, """{"error":"boom"}"""))
-        assertEquals(null, gateway.exists(7))
-        server.enqueue(reply(401, """{"error":"unauthorized"}"""))
-        assertEquals(null, gateway.exists(7))
-        server.enqueue(reply(404, "404 Not Found", "text/plain"))
-        assertEquals(null, gateway.exists(7))
-        server.enqueue(reply(200, "<html>Sign in</html>", "text/html"))
-        assertEquals(null, gateway.exists(7))
     }
 
     @Test
