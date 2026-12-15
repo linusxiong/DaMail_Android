@@ -74,6 +74,33 @@ class GlassTabBarTest {
     fun `a tap on a tab selects it with blur on`() = tapThirdTab(blur = true)
 
     @Test
+    fun `a tap on the selected tab is a reselect, not a selection`() {
+        val picked = mutableListOf<Int>()
+        val reselected = mutableListOf<Int>()
+        compose.setContent {
+            DamailTheme(blur = false) {
+                Box(Modifier.size(400.dp, 200.dp), contentAlignment = Alignment.BottomCenter) {
+                    GlassTabBar(
+                        selectedIndex = 2,
+                        onSelect = { picked += it },
+                        tabsCount = labels.size,
+                        backdrop = null,
+                        modifier = Modifier.fillMaxWidth(),
+                        onReselect = { reselected += it },
+                    ) {
+                        labels.forEachIndexed { i, label -> GlassTab(selected = i == 2, onClick = {}) { Text(label) } }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput { click(Offset(width * 0.62f, height - 40f)) }
+        compose.waitForIdle()
+        assertEquals(emptyList<Int>(), picked)
+        assertEquals(listOf(2), reselected)
+    }
+
+    @Test
     fun `a tap on a tab selects it with blur off`() = tapThirdTab(blur = false)
 
     @Test

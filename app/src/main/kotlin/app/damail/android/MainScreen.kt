@@ -91,6 +91,7 @@ fun MainScreen() {
         GlassTabBar(
             selectedIndex = navigator.tab.ordinal,
             onSelect = { navigator.tapTab(tabs[it]) },
+            onReselect = { navigator.tapTab(tabs[it]) },
             tabsCount = tabs.size,
             backdrop = backdrop,
             modifier =

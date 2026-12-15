@@ -91,6 +91,10 @@ object GlassTabBarDefaults {
 
 private val IndicatorHeight = 56.dp
 private val BarPadding = 4.dp
+
+/** Finger travel below which a press on the selected tab counts as a tap (a re-tap: scroll to top). */
+private val TapSlop = 8.dp
+
 private val RubberBand = 4.dp
 
 /** Scale of the tab contents while the indicator is pressed; read in a graphicsLayer. */
@@ -114,6 +118,7 @@ fun GlassTabBar(
     tabsCount: Int,
     backdrop: Backdrop?,
     modifier: Modifier = Modifier,
+    onReselect: (index: Int) -> Unit = {},
     content: @Composable RowScope.() -> Unit,
 ) {
     val glass = LocalBlurEnabled.current
@@ -130,6 +135,8 @@ fun GlassTabBar(
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val animationScope = rememberCoroutineScope()
     val onSelectState by rememberUpdatedState(onSelect)
+    val onReselectState by rememberUpdatedState(onReselect)
+    val tapSlopPx = with(LocalDensity.current) { TapSlop.toPx() }
 
     BoxWithConstraints(modifier, contentAlignment = Alignment.CenterStart) {
         val totalWidthPx = constraints.maxWidth.toFloat()
@@ -151,7 +158,10 @@ fun GlassTabBar(
         val settle = remember { spring<Float>(1f, 300f, 0.5f) }
 
         val drag =
-            remember(animationScope, tabsCount, density, isLtr) {
+            remember(animationScope, tabsCount, density, isLtr, tapSlopPx) {
+                // Presses and taps on the bar all arrive here (the indicator is draggable), so a tap on
+                // the tab that is already selected is told apart by the finger barely moving.
+                var travelled = 0f
                 DampedDragAnimation(
                     animationScope = animationScope,
                     initialValue = selectedIndex.toFloat(),
@@ -160,6 +170,7 @@ fun GlassTabBar(
                     initialScale = 1f,
                     pressedScale = 78f / 56f,
                     onDragStarted = { position ->
+                        travelled = 0f
                         val inner = tabWidth
                         if (inner > 0f) {
                             val x = if (isLtr) position.x else totalWidth - position.x
@@ -172,6 +183,8 @@ fun GlassTabBar(
                         if (currentIndex != target) {
                             currentIndex = target
                             onSelectState(target)
+                        } else if (travelled < tapSlopPx) {
+                            onReselectState(target)
                         }
                         updateValue(target.toFloat())
                         animationScope.launch { offsetAnimation.animateTo(0f, settle) }
@@ -181,6 +194,7 @@ fun GlassTabBar(
                         animationScope.launch { offsetAnimation.animateTo(0f, settle) }
                     },
                     onDrag = { _, dragAmount ->
+                        travelled += abs(dragAmount.x)
                         if (tabWidth > 0f && dragAmount.x != 0f) {
                             updateValue((targetValue + dragAmount.x / tabWidth * if (isLtr) 1f else -1f).coerceIn(valueRange))
                             animationScope.launch { offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x) }
