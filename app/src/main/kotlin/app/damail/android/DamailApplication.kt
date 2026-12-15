@@ -14,6 +14,7 @@ import app.damail.android.core.data.AppGraph
 import app.damail.android.crash.crashConfig
 import app.damail.android.crash.startCrashReporting
 import app.damail.android.feature.settings.notifications.NewMailBackground
+import app.damail.android.feature.settings.update.UpdateConfig
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
@@ -54,6 +55,8 @@ class DamailApplication :
             StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().detectAll().penaltyLog().build())
         }
         graph = AppGraph(this, isDebug = BuildConfig.DEBUG, versionName = BuildConfig.VERSION_NAME)
+        // Before anything asks for the updater (ADR 0027).
+        graph.singleton(UpdateConfig::class) { UpdateConfig(BuildConfig.UPDATE_INDEX, BuildConfig.UPDATE_SIGNER) }
 
         // SSE only while visible (ADR 0007).
         ProcessLifecycleOwner.get().lifecycle.addObserver(

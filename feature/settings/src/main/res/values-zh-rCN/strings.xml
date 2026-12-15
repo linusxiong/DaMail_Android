@@ -52,11 +52,11 @@
 
     <!-- 关于 -->
     <string name="settings_version">版本 %1$s</string>
-    <string name="settings_latest_is">GitHub 上的最新版本是 %1$s</string>
-    <string name="settings_no_remote_release">GitHub 上还没有发布版本</string>
+    <string name="settings_latest_is">服务端最新版本 %1$s</string>
+    <string name="settings_no_remote_release">服务端还没有发布版本</string>
     <string name="settings_check_failed">检查失败：%1$s</string>
-    <string name="settings_check_disabled">已关闭检查更新</string>
-    <string name="settings_check_updates">检查更新</string>
+    <string name="settings_check_disabled">服务端已关闭检查更新</string>
+    <string name="settings_check_updates">检查服务端更新</string>
     <string name="settings_view_changes">查看更新内容</string>
     <string name="settings_github">GitHub</string>
     <string name="settings_feedback">反馈问题</string>
@@ -121,4 +121,19 @@
     <string name="settings_unifiedpush">UnifiedPush</string>
     <string name="settings_push_off">未启用</string>
     <string name="settings_channel_server_events">服务器事件</string>
+
+    <!-- 应用自身的更新（ADR 0027） -->
+    <string name="settings_app_check">检查应用更新</string>
+    <string name="settings_app_up_to_date">已是最新版本，上次检查 %1$s</string>
+    <string name="settings_app_update_to">更新到 %1$s</string>
+    <string name="settings_app_downloading">正在下载 %1$s</string>
+    <string name="settings_app_installing">正在安装 %1$s</string>
+    <string name="settings_app_check_failed">检查更新失败</string>
+    <string name="settings_app_download_failed">下载失败</string>
+    <string name="settings_app_verify_failed">安装包校验失败</string>
+    <string name="settings_app_install_failed">安装失败</string>
+    <string name="settings_app_auto_check">自动检查更新</string>
+    <string name="settings_app_new_version">新版本 %1$s</string>
+    <string name="settings_app_later">以后再说</string>
+    <string name="settings_app_update">更新</string>
 </resources>

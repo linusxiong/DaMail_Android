@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.data.settings.ThemeMode
+import app.damail.android.core.ui.LocalAppGraph
 import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.LocalNavigator
@@ -43,6 +44,8 @@ import app.damail.android.feature.settings.language.PlatformAppLanguageControlle
 import app.damail.android.feature.settings.notifications.pushControl
 import app.damail.android.feature.settings.notifications.rememberNotificationAccess
 import app.damail.android.feature.settings.notifications.signOutAfterCleanup
+import app.damail.android.feature.settings.update.appUpdater
+import app.damail.android.feature.settings.update.release
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -74,6 +77,10 @@ fun SettingsTab(bottomInset: Dp) {
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     // On means switched on here and allowed by the system (permission, app and channel settings).
     val notificationsOn = state.notifications && rememberNotificationAccess().allowed
+    // This app's own update, once a check has found one (ADR 0027).
+    val graph = LocalAppGraph.current
+    val updater = remember(graph) { graph.appUpdater() }
+    val newVersion = updater.state.collectAsStateWithLifecycle().value.release?.versionName
 
     ToastEffect(if (state.localeSaveFailed) stringResource(R.string.settings_locale_save_failed) else null, vm::consumeLocaleSaveFailed)
 
@@ -136,6 +143,7 @@ fun SettingsTab(bottomInset: Dp) {
                 SettingsCard {
                     ArrowPreference(
                         title = stringResource(R.string.settings_about),
+                        summary = newVersion?.let { stringResource(R.string.settings_app_new_version, it) },
                         startAction = { RowIcon(DamailIcons.Info) },
                         onClick = { navigator.push(Route.About) },
                     )

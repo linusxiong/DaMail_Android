@@ -47,6 +47,15 @@ keytool -genkeypair -v -keystore release.jks -alias damail -keyalg RSA -keysize 
 ## Baseline Profile（待办）
 新增 `:baselineprofile` 模块（需要模拟器），覆盖冷启动、收件箱滚动、打开会话。生成的 `baseline-prof.txt` 提交到仓库。
 
+## 应用内更新（ADR 0027）
+- 正式版读自建 F-Droid 源的 `index-v2.json`，所以**新版本在 GitHub Pages 部署完成后才会出现在应用里**；Pages 部署失败要重跑 `fdroid-repo`/`pages` 两个任务。
+- 每版的 `fastlane/metadata/android/<语言>/changelogs/<versionCode>.txt` 就是应用里「新版本」对话框和关于页显示的说明：写短、写给用户看。
+- Gradle 属性：`damail.updateIndex`（索引地址，空值关闭功能）、`damail.updateSigner`（发版证书 SHA-256）。换发版密钥要用 v3 密钥轮换，否则旧版本无法应用内更新。
+- 端到端验证（不碰正式密钥）：用一次性测试密钥签两个 release 包（版本号临时加一的那个用 Edit 改、构建后改回，不要用 `git checkout` 还原——文件里可能有未提交的改动），
+  `-Pdamail.updateIndex=http://127.0.0.1:18990/repo/index-v2.json -Pdamail.updateSigner=<测试证书指纹>`；在电脑上放一个手写的 `index-v2.json` 和新包，
+  `python3 -m http.server 18990`，设备上 `adb reverse tcp:18990 tcp:18990`。装旧包、登录测试实例，等自动检查弹窗。Pixel 上 Play Protect 对没见过的包要求扫描，
+  「不扫描直接安装」要指纹验证（需要机主操作）；不要选「扫描」，那会把测试包上传给 Google。测完卸载测试包（它的签名会挡住以后安装正式版）。
+
 ## F-Droid（ADR 0009、0025）
 ### 自建源（当前）
 - 地址：`https://linusxiong.github.io/DaMail_Android/repo`，指纹见 ADR 0025。在 F-Droid / Droid-ify / Neo Store 里添加。
@@ -64,6 +73,7 @@ keytool -genkeypair -v -keystore release.jks -alias damail -keyalg RSA -keysize 
 - 默认由 F-Droid 自行构建并用它的密钥签名，与 GitHub Release 的安装包签名不同，不能互相覆盖安装；想共用签名需开启可复现构建
   （`Binaries:` 指向 GitHub Release 的 APK，同一提交在干净目录构建两次未签名 APK 应一致）。
 - `UpdateCheckMode: Tags` + `AutoUpdateMode: Version`：上架后推送新的 `vX.Y.Z` 标签，F-Droid 自动构建新版本。
+- 配方里的 `gradleprops: damail.updateIndex=` 关闭应用内更新（ADR 0027）：F-Droid 构建由 F-Droid 签名，更新交给 F-Droid 客户端；收录政策要求自更新必须是用户主动开启。
 - 配方里的 `scandelete: build-logic/build`：F-Droid 先跑 `gradle clean`，会顺带编译 `build-logic` 这个 included build，留下的 class/jar
   被扫描器当成预编译二进制（它只自动清 `buildSrc/build`）。
 - IzzyOnDroid 不收由生成式 AI 参与编写或接入 LLM 的应用，不提交。

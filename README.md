@@ -30,6 +30,8 @@
   https://linusxiong.github.io/DaMail_Android/repo?fingerprint=cc22c5297dcb4f582981e379476f2c96eaa120f028cfc00dcfe65142e6c0d3ed
   ```
 
+从 GitHub Releases 下载安装的版本会在应用内检查并安装更新（设置 → 关于）；几个渠道是同一个安装包、同一个签名，可以互相覆盖升级。
+
 需要 Android 12 及以上，以及一台 DaMail 服务器。
 
 ## 文档

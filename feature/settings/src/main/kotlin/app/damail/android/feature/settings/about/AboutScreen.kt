@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -18,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.damail.android.core.ui.LocalAppGraph
 import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.LocalNavigator
@@ -31,6 +33,7 @@ import app.damail.android.feature.settings.R
 import app.damail.android.feature.settings.RowIcon
 import app.damail.android.feature.settings.SettingsCard
 import app.damail.android.feature.settings.settingsRepository
+import app.damail.android.feature.settings.update.appUpdater
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
@@ -41,10 +44,12 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /** This Android client's repository: source, releases and the issue tracker for app feedback. */
 internal const val PROJECT_URL = "https://github.com/linusxiong/DaMail_Android"
 
-/** App version, the server's update status with release notes, project links, and licenses. */
+/** App version, this app's own update, the server's update status, project links, and licenses. */
 @Composable
 fun AboutScreen() {
     val vm = graphViewModel { AboutViewModel(it.settingsRepository(), it.versionName) }
+    val graph = LocalAppGraph.current
+    val updater = remember(graph) { graph.appUpdater() }
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val navigator = LocalNavigator.current
@@ -63,6 +68,9 @@ fun AboutScreen() {
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
+            }
+            if (updater.enabled) {
+                item(key = "app_update", contentType = "card") { AppUpdateCard(updater) }
             }
             item(key = "server", contentType = "card") {
                 SettingsCard {

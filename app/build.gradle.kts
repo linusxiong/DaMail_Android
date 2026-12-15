@@ -14,6 +14,13 @@ val releaseKeystore: String? = System.getenv("DAMAIL_KEYSTORE_PATH")
 val crashDsn: String =
     providers.gradleProperty("damail.crashDsn").getOrElse("https://99ba3401cdf24b798f2829c839c6a261@app.glitchtip.com/30550")
 
+// In-app updates (ADR 0027) read the self-hosted F-Droid repository and only install APKs signed with the release key.
+// Official F-Droid builds pass -Pdamail.updateIndex= (empty), which switches the updater off; so does any other signer.
+val updateIndex: String =
+    providers.gradleProperty("damail.updateIndex").getOrElse("https://linusxiong.github.io/DaMail_Android/repo/index-v2.json")
+val updateSigner: String =
+    providers.gradleProperty("damail.updateSigner").getOrElse("564338bd3eab48c2594cde9865ae496848b39c093d06044dd04954e30e603004")
+
 android {
     namespace = "app.damail.android"
 
@@ -25,6 +32,8 @@ android {
         versionCode = 10100
         versionName = "1.1.0"
         buildConfigField("String", "CRASH_DSN", "\"$crashDsn\"")
+        buildConfigField("String", "UPDATE_INDEX", "\"$updateIndex\"")
+        buildConfigField("String", "UPDATE_SIGNER", "\"$updateSigner\"")
     }
 
     androidResources {

@@ -88,6 +88,8 @@
 
 - **往测试实例手工插 `message_insights` 时 `extracted` 写成 `{}`，`view=all` 的列表接口直接 500**（`Cannot read properties of undefined (reading 'length')`，服务端读 `extracted.codes.length`）。
   标签名最多 20 个字、颜色只能是预设名（blue、green、orange、purple、cyan、magenta、gold、geekblue、volcano、lime）。规则：造数据脚本（`tools/testenv/seed_drawer.py`）补全 `extracted` 的全部字段，插完立刻 GET 一次列表确认没坏。
+- **用 `git checkout <文件>` 还原临时改动，而这个文件里还有本次任务没提交的修改。** 为端到端测试临时把 `versionCode` 加一，打算构建后 `git checkout app/build.gradle.kts`，
+  会连同刚写的更新配置一起丢掉（被权限检查拦下，没有发生）。规则：临时改动用 Edit 改、再用 Edit 精确改回，改回后 `git diff` 确认只剩应有的改动；不要用 checkout/restore 还原有未提交工作的文件。
 - **用 `sed 's/=.*/=<hidden>/'` 给凭据文件打码，文件却是 `键: 值` 格式，密码原样打印进了会话输出。** 规则：不要为了看格式而输出凭据文件；
   只需要键名时用 `cut -d: -f1`（或 `grep -o '^[^:=]*'`）这种只取键名的命令，并且先用不含秘密的样例确认打码规则真的生效；
   构建时直接从文件读进环境变量，不回显。

@@ -66,6 +66,16 @@
 - **退出登录**：先 `DELETE` 服务端渠道（会话 Cookie 还在，最多 3 秒），再清 Cookie；会话被服务端结束（401）时只在本地注销，渠道由服务端在端点回 404/410 时删除。
 - 没有任何新的 Intent 入口：`MainActivity` 仍是唯一导出的 Activity。
 
+## 应用内更新（ADR 0027）
+- **信任根是发版证书**：构建时写入证书 SHA-256（`BuildConfig.UPDATE_SIGNER`）。已安装的包不是这个证书签名的（调试版、F-Droid 构建、别人的构建），整个功能不出现。
+  索引只取签名指纹相同的版本；下载后核对大小、SHA-256，再用 `getPackageArchiveInfo` 核对包名、`versionCode`、签名证书；最后系统安装器再要求同签名。
+- 索引（`index-v2.json`）不做签名校验，只当作「去哪里下载」的提示：限 1 MB；文件名只能是 `[A-Za-z0-9._-]+.apk`，按索引地址解析后必须同协议、同主机、同端口。
+- 请求用独立的 OkHttp 客户端：不带会话 Cookie、访问网关的服务令牌头、实例地址改写；只发 `User-Agent: DaMail-Android/<版本>`。
+- 安装走 `PackageInstaller` 会话，每次都要用户在系统界面确认；权限只有 `REQUEST_INSTALL_PACKAGES`（不申请静默更新）。
+  结果接收器 `UpdateInstallReceiver` 不导出，`PendingIntent` 显式指向它（`FLAG_MUTABLE` 是因为系统要写入状态）；收到的确认 Intent 启动前检查：
+  不指向本应用、没有 selector、不带 URI 授权标志。
+- 下载文件在 `cache/updates/`（应用私有），同时只有一个，启动时删除已安装或更旧的版本。
+
 ## 网络
 - 见 ADR 0008：允许 http（界面提示）、信任用户证书。
 - 不跟随跨主机重定向到非 http(s) scheme；服务器主机的跨主机重定向按「访问网关」处理（上节）：不跟随，作为 `Gated` 失败。

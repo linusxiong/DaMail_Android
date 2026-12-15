@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- In-app updates (ADR 0027): hands the downloaded release to the system installer, which asks the user. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Whether Google Play services are there decides which distributor the push row offers to install (ADR 0026). -->
     <queries>
         <package android:name="com.google.android.gms" />
@@ -32,5 +35,13 @@
                 <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
             </intent-filter>
         </service>
+
+        <!--
+            Status of the in-app update's installer session (ADR 0027). Not exported: only the system sends it, through
+            an explicit PendingIntent; when it asks for confirmation, the receiver starts the system's own screen.
+        -->
+        <receiver
+            android:name=".update.UpdateInstallReceiver"
+            android:exported="false" />
     </application>
 </manifest>

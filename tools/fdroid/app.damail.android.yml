@@ -18,6 +18,9 @@ Builds:
     subdir: app
     gradle:
       - yes
+    # In-app updates off: F-Droid signs this build and its client handles updates (ADR 0027).
+    gradleprops:
+      - damail.updateIndex=
     scandelete:
       - build-logic/build
 
