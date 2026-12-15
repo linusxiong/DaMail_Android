@@ -70,6 +70,12 @@ adb exec-out screencap -p > screen.png
 ## 真机
 - 无线调试走 Tailscale：`adb pair <手机 Tailscale IP>:<配对端口> <配对码>`，再 `adb connect <IP>:<连接端口>`。
 - 真机上登录的是真实账号：只做只读操作（切页面、滚动、截图），不打开未读邮件、不发信、不改服务器设置。
+- 配对端口和连接端口都会变：手机重新打开无线调试后，对手机 IP 做一次 TCP 端口扫描（30000–65535）就能找到，
+  不用让用户抄端口；两个端口里能 `adb pair` 成功的是配对端口，另一个用来 `adb connect`。
+- **USB 调试在 WSL 里看不到设备**：WSL 的 Linux adb 服务监听 127.0.0.1:5037，Windows 侧由 `wslrelay.exe` 占住同一端口，
+  所以 Windows 的 `adb.exe` 连到的也是 Linux 服务，而 Linux 服务看不到插在 Windows 上的 USB 设备。要用 USB，
+  装 usbipd-win，把手机 `usbipd bind`（管理员，一次）后 `usbipd attach --wsl --busid <id> --auto-attach`，
+  手机就出现在 WSL 的 `adb devices` 里；不想装就继续用无线调试。
 
 ## 图标
 `tools/icons/fetch.sh <material-symbol-name>...`，然后在 `DamailIcons` 加 getter。

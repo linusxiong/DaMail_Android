@@ -59,6 +59,10 @@
   规则：每一步前用 `uiautomator dump` 按文字/`content-desc` 找控件再点（脚本里带等待），返回用点「返回」按钮而不是返回键，
   找不到就停；应用冷启动在机器负载高时要等几十秒，先等到标签栏出现再操作。
 
+- **以为 USB 没反应是手机或驱动的问题。** 实际是 Windows 的 5037 端口被 `wslrelay.exe`（WSL 端口转发）占着，
+  Windows 的 `adb.exe` 连上的是 WSL 里的 Linux adb 服务，它看不到 Windows 的 USB 设备。规则：先看
+  `netstat -ano | findstr :5037` 的 PID 属于谁，再查手机；WSL 里用 USB 设备走 usbipd-win（`docs/dev/setup.md`）。
+
 ## Kotlin 与 Lint
 
 - **Kotlin 的块注释会嵌套：KDoc 里写 `/api/admin/*` 里的 `/*` 会再开一层注释**，文件末尾报 `Unclosed comment`，
