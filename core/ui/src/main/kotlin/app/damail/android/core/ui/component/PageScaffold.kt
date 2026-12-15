@@ -57,6 +57,7 @@ fun PageScaffold(
     largeTitle: Boolean = true,
     bottomInset: Dp = 0.dp,
     blurBar: Boolean = true,
+    navigationIcon: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
@@ -67,7 +68,8 @@ fun PageScaffold(
     val surface = MiuixTheme.colorScheme.surface
     val barColor = if (backdrop != null) surface.copy(alpha = GLASS_BAR_ALPHA) else surface
     val barModifier = remember(backdrop) { if (backdrop != null) Modifier.blurredBarBackground(backdrop) else Modifier }
-    val navigationIcon: @Composable () -> Unit = {
+    // A page may supply its own leading icon (the mail tab's drawer button); otherwise Back when there is one.
+    val leadingIcon: @Composable () -> Unit = navigationIcon ?: {
         if (onBack != null) {
             IconButton(onClick = onBack, modifier = Modifier.padding(start = 12.dp)) {
                 Icon(DamailIcons.Back, contentDescription = stringResource(R.string.common_back))
@@ -83,7 +85,7 @@ fun PageScaffold(
                     modifier = barModifier,
                     color = barColor,
                     subtitle = subtitle,
-                    navigationIcon = navigationIcon,
+                    navigationIcon = leadingIcon,
                     actions = actions,
                     scrollBehavior = scrollBehavior,
                 )
@@ -93,7 +95,7 @@ fun PageScaffold(
                     modifier = barModifier,
                     color = barColor,
                     subtitle = subtitle,
-                    navigationIcon = navigationIcon,
+                    navigationIcon = leadingIcon,
                     actions = actions,
                 )
             }
