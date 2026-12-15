@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.damail.android.core.model.AssistantConversationSummary
 import app.damail.android.core.network.DamailException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -39,15 +40,32 @@ class ConversationListViewModel(private val gateway: AssistantGateway) : ViewMod
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ConversationListUiState())
 
-    /** Refreshes from the server; a cached list stays visible if this fails. */
+    private var refreshing: Job? = null
+
+    /**
+     * Refreshes from the server; a cached list stays visible if this fails. Conversations also change on the web and
+     * the server sends no event for them, so the screen calls this whenever the tab comes to the front.
+     * A refresh already on its way is not started twice.
+     */
     fun refresh() {
-        viewModelScope.launch {
-            try {
-                gateway.refreshConversations()
-                status.update { Status(actionError = it.actionError) }
-            } catch (e: DamailException) {
-                status.update { Status(error = e, actionError = it.actionError) }
-            }
+        if (refreshing?.isActive == true) return
+        refreshing = viewModelScope.launch { load() }
+    }
+
+    /** Pull to refresh: waits for the fetch (joining one already running) so the indicator stays until it is done. */
+    suspend fun refreshNow() {
+        refreshing?.takeIf { it.isActive }?.let { return it.join() }
+        val job = viewModelScope.launch { load() }
+        refreshing = job
+        job.join()
+    }
+
+    private suspend fun load() {
+        try {
+            gateway.refreshConversations()
+            status.update { Status(actionError = it.actionError) }
+        } catch (e: DamailException) {
+            status.update { Status(error = e, actionError = it.actionError) }
         }
     }
 

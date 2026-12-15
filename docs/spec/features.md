@@ -89,7 +89,7 @@
 
 | 功能 | 接口 | 状态 |
 |---|---|---|
-| 会话列表（缓存优先）、新对话、重命名、删除（长按菜单，乐观更新） | `/api/admin/assistant/conversations` | ✅ |
+| 会话列表（缓存优先）、新对话、重命名、删除（长按菜单，乐观更新）；和网页同步：标签在前台时重新取、下拉刷新，对话页回到前台时重新取 | `/api/admin/assistant/conversations` | ✅ [ADR 0012](../adr/0012-assistant-streaming.md) 第 10 条 |
 | 对话：流式回答（SSE）、工具步骤一行显示、引用来源（`[#id]` 行内链接与芯片）跳转会话、Markdown 渲染、停止生成、失败重试 | `POST /api/admin/assistant/chat` | ✅ |
 | 模型与推理强度选择（顶栏菜单，只在有可选项时出现，选择记住） | `GET /api/admin/assistant/models` | ✅ |
 | 对话页顶栏：标题、副标题（当前模型与强度）、模型菜单、更多菜单（重命名、删除；新对话在有 id 之前不出现） | `PATCH/DELETE /api/admin/assistant/conversations/:id` | ✅ |

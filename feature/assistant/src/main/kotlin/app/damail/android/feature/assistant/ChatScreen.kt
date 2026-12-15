@@ -27,7 +27,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.PageScaffold
@@ -92,6 +95,9 @@ fun ChatScreen(route: Route.AssistantChat) {
     }
     val pop = rememberPop()
     LaunchedEffect(state.deleted) { if (state.deleted) pop() }
+    // Back in front (from the background or another screen): pick up questions asked on the web meanwhile.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(vm, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.refresh() } }
     var dialog by remember { mutableStateOf<DialogKind?>(null) }
     var dialogShown by remember { mutableStateOf(false) }
     val showDialog: (DialogKind) -> Unit = { kind ->

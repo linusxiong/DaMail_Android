@@ -57,10 +57,6 @@
     <string name="home_needs_reply_empty">Nothing waiting for your reply</string>
     <string name="home_no_subject">(no subject)</string>
     <string name="home_partial">counted up to %1$s</string>
-    <string name="home_pull_down">Pull down to refresh</string>
-    <string name="home_pull_release">Release to refresh</string>
-    <string name="home_pull_refreshing">Refreshing…</string>
-    <string name="home_pull_done">Refreshed</string>
     <string name="home_range_7">7 days</string>
     <string name="home_range_30">30 days</string>
     <string name="home_range_90">90 days</string>

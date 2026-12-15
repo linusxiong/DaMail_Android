@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.model.Analytics
 import app.damail.android.core.model.MailView
 import app.damail.android.core.ui.component.PageScaffold
+import app.damail.android.core.ui.component.PullRefresh
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.MailFilter
 import app.damail.android.core.ui.navigation.Route
@@ -31,7 +32,6 @@ import app.damail.android.feature.home.common.InlineError
 import app.damail.android.feature.home.common.InlineLoading
 import app.damail.android.feature.home.common.LegendDot
 import app.damail.android.feature.home.common.PageMargin
-import app.damail.android.feature.home.common.PullRefresh
 import app.damail.android.feature.home.common.Section
 import app.damail.android.feature.home.common.Tile
 import app.damail.android.feature.home.common.TileGrid

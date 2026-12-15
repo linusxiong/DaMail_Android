@@ -206,6 +206,10 @@
 - **miuix 的 `OverlayBottomSheet` 不避开导航栏**（默认 `insideMargin` 底部为 0，只做 `imePadding`），六个底部弹层的最后一行都压在手势条上，用户在真机上才报告（收件人卡片的「写邮件」贴着手势条）。
   对话框没有这个问题（miuix 的对话框自己加了 `navigationBarsPadding`），所以只看对话框看不出来。规则：底部弹层一律用 `core:ui` 的 `AppBottomSheet`（内容后补导航栏高度与 8 dp）；
   用第三方容器时先读它的源码确认它处理了哪些 inset，并在手势导航的真机上看最后一行。
+- **标签页根里写 `LaunchedEffect(vm) { vm.refresh() }`，以为每次进入标签都会刷新。** 主页的 pager 让四个标签常驻组合，这个效果每次启动只跑一次；
+  服务端不推事件的数据（AI 助手会话）于是从不更新，网页上新问的对话在手机上看不到，代码注释还写着「每次聊天后重新进入标签」。
+  规则：「回到前台就刷新」用 `lifecycle.repeatOnLifecycle(RESUMED)`，标签页再加「当前选中」的条件（`navigator.tab == MainTab.X`）；
+  验证时真的在另一端改数据，再分别试切标签、退到后台再回来。
 - **自定义浮层的返回手势：用 miuix-nav 公开的 `PredictiveBackHandler`（`enabled = show`），写在宿主内容里。** 它走共享的 navigation-event 分发器，
   「后注册且启用的先收到」，所以浮层打开时它先于页面和 `NavDisplay` 的处理器收到返回；关着时 `enabled = false`，返回键照常往下传（Robolectric 里 `onBackPressedDispatcher.onBackPressed()` 也能验证）。
 
@@ -258,6 +262,11 @@
   任何新请求都要在「旧服务端」上测过（回退页面是 200 HTML，不是 404），测试里用真实的网络层加会回 HTML 的假服务端，断言没有网关上报、没请求新路由。
 
 ## 测试
+
+- **`SubscriptionsViewModelTest.filterChangeRequestsThatFilterAndKeepsCountsMeanwhile` 在机器有负载时偶发失败，至今没修好**（`CoroutinesInternalError … UnconfinedTestDispatcher … SubscriptionsRepository.load`；
+  单独跑能过，2026-12-15 全量并行时两次）。方向：测试把 `UnconfinedTestDispatcher` 当仓库的 io，而 Retrofit 在 OkHttp 线程上恢复，切换筛选取消进行中的加载时跨线程。
+  试过把 io 换成 `Dispatchers.IO`（连同 `ContactsViewModelTest`）：`flowOn(io)` 的缓存流在 IO 线程上结束、回到 unconfined 的 Main，同类异常**每次**出现，已撤回。
+  规则：别再这样改；要修就让这类测试不走真 HTTP（假 API 同步返回），或整套改用一个 `StandardTestDispatcher` 并显式等待；先在负载下复现（`--rerun-tasks` 加并行模块）再改。
 
 - **`runTest` 里 `advanceUntilIdle()` 不会推进 `backgroundScope` 里的任务**（只剩后台任务就算空闲），被测协程永远不执行（两个代理都遇到）。
   规则：要靠 `advanceUntilIdle()` 推进的被测对象（含当作 `appScope` 传入的作用域）用 `TestScope` 本身；`backgroundScope` 只给永不结束的收集器。

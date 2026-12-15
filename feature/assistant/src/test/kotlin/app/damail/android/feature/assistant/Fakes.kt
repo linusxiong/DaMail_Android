@@ -7,6 +7,7 @@ import app.damail.android.core.model.AssistantEvent
 import app.damail.android.core.model.AssistantMessageRef
 import app.damail.android.core.model.AssistantModels
 import app.damail.android.core.network.DamailException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +19,9 @@ class FakeGateway : AssistantGateway {
     val list = MutableStateFlow<List<AssistantConversationSummary>?>(null)
     var refreshError: DamailException? = null
     var refreshCalls = 0
+
+    /** When set, list refreshes wait for it: lets a test hold one refresh "on its way". */
+    var refreshGate: CompletableDeferred<Unit>? = null
     var actionError: DamailException? = null
     val renames = mutableListOf<Pair<Long, String>>()
     val deletes = mutableListOf<Long>()
@@ -25,6 +29,10 @@ class FakeGateway : AssistantGateway {
     val cachedConversations = mutableMapOf<Long, AssistantConversation>()
     val serverConversations = mutableMapOf<Long, AssistantConversation>()
     var conversationError: DamailException? = null
+    var fetchCalls = 0
+
+    /** When set, conversation fetches wait for it. */
+    var fetchGate: CompletableDeferred<Unit>? = null
     val saved = mutableListOf<AssistantConversation>()
 
     var cachedModels: AssistantModels? = null
@@ -45,6 +53,7 @@ class FakeGateway : AssistantGateway {
 
     override suspend fun refreshConversations() {
         refreshCalls++
+        refreshGate?.await()
         refreshError?.let { throw it }
     }
 
@@ -64,6 +73,8 @@ class FakeGateway : AssistantGateway {
     override suspend fun cachedConversation(id: Long): AssistantConversation? = cachedConversations[id]
 
     override suspend fun fetchConversation(id: Long): AssistantConversation {
+        fetchCalls++
+        fetchGate?.await()
         conversationError?.let { throw it }
         return serverConversations[id] ?: throw DamailException.Http(404, "Conversation not found")
     }

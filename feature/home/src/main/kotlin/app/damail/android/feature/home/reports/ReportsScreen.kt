@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.model.ReportKind
 import app.damail.android.core.model.ReportSummary
 import app.damail.android.core.ui.component.PageScaffold
+import app.damail.android.core.ui.component.PullRefresh
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.navigation.rememberPop
@@ -33,7 +34,6 @@ import app.damail.android.feature.home.R
 import app.damail.android.feature.home.common.InlineError
 import app.damail.android.feature.home.common.InlineLoading
 import app.damail.android.feature.home.common.PageMargin
-import app.damail.android.feature.home.common.PullRefresh
 import app.damail.android.feature.home.common.WithSnackbar
 import app.damail.android.feature.home.common.rememberListPadding
 import app.damail.android.feature.home.common.rememberOpen

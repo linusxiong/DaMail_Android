@@ -28,6 +28,7 @@ import app.damail.android.core.model.ThreadSummary
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.PageScaffold
+import app.damail.android.core.ui.component.PullRefresh
 import app.damail.android.core.ui.component.SenderAvatar
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.MailFilter
@@ -39,7 +40,6 @@ import app.damail.android.core.ui.util.userMessage
 import app.damail.android.feature.home.R
 import app.damail.android.feature.home.common.DayPart
 import app.damail.android.feature.home.common.PageMargin
-import app.damail.android.feature.home.common.PullRefresh
 import app.damail.android.feature.home.common.Section
 import app.damail.android.feature.home.common.SummaryText
 import app.damail.android.feature.home.common.Tile

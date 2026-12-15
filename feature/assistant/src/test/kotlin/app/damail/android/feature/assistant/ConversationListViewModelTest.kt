@@ -3,9 +3,12 @@ package app.damail.android.feature.assistant
 import app.cash.turbine.test
 import app.damail.android.core.model.AssistantConversationSummary
 import app.damail.android.core.network.DamailException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -129,5 +132,31 @@ class ConversationListViewModelTest {
             assertNull(awaitItem().actionError)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `a refresh on its way is not started twice, and pull to refresh waits for it`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        gateway.refreshGate = gate
+        vm.refresh()
+        vm.refresh()
+        assertEquals(1, gateway.refreshCalls)
+
+        var pulled = false
+        launch {
+            vm.refreshNow()
+            pulled = true
+        }
+        advanceUntilIdle()
+        assertEquals(1, gateway.refreshCalls)
+        assertFalse(pulled)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(pulled)
+
+        // Coming back to the tab later fetches again.
+        vm.refresh()
+        assertEquals(2, gateway.refreshCalls)
     }
 }

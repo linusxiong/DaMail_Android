@@ -32,6 +32,7 @@ import app.damail.android.core.model.ReportKind
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.PageScaffold
+import app.damail.android.core.ui.component.PullRefresh
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.MailFilter
 import app.damail.android.core.ui.navigation.Route
@@ -46,7 +47,6 @@ import app.damail.android.feature.home.analytics.deltaText
 import app.damail.android.feature.home.common.BarEntry
 import app.damail.android.feature.home.common.BarList
 import app.damail.android.feature.home.common.LegendDot
-import app.damail.android.feature.home.common.PullRefresh
 import app.damail.android.feature.home.common.Section
 import app.damail.android.feature.home.common.SummaryText
 import app.damail.android.feature.home.common.Tile

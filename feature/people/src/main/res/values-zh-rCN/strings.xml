@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="people_pull_down">下拉刷新</string>
-    <string name="people_pull_release">松开刷新</string>
-    <string name="people_pull_refreshing">正在刷新…</string>
-    <string name="people_pull_done">刷新完成</string>
     <string name="people_contacts_title">通讯录</string>
     <string name="people_contacts_search">搜索名字或地址</string>
     <string name="people_sort_count">按往来</string>

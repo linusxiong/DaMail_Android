@@ -29,14 +29,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import app.damail.android.core.model.AssistantConversationSummary
 import app.damail.android.core.ui.component.EmptyState
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.PageScaffold
+import app.damail.android.core.ui.component.PullRefresh
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.LocalNavigator
+import app.damail.android.core.ui.navigation.MainTab
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.navigation.ScrollToTopOnTabReselect
 import app.damail.android.core.ui.theme.DamailIcons
@@ -70,8 +75,14 @@ fun AssistantTab(bottomInset: Dp) {
     val navigator = LocalNavigator.current
     val context = LocalContext.current
 
-    // The tab is re-entered after every chat; cheap GET, the cached list stays on screen meanwhile.
-    LaunchedEffect(vm) { vm.refresh() }
+    // Conversations also change on the web and the server sends no event for them: fetch whenever this tab is in
+    // front (tab selected, app back from the background, back from a chat). Cheap GET; the cached list stays meanwhile.
+    // The pager keeps every tab composed, so a one-off effect here would run once per launch.
+    val selected = navigator.tab == MainTab.Assistant
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(vm, selected, lifecycle) {
+        if (selected) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.refresh() }
+    }
     state.actionError?.let { error ->
         val text = error.userMessage()
         LaunchedEffect(error) {
@@ -106,6 +117,7 @@ fun AssistantTab(bottomInset: Dp) {
                 ConversationList(
                     conversations = conversations,
                     padding = padding,
+                    onRefresh = vm::refreshNow,
                     onOpen = { navigator.push(Route.AssistantChat(conversationId = it)) },
                     onRename = {
                         dialogTarget = it
@@ -147,6 +159,7 @@ fun AssistantTab(bottomInset: Dp) {
 private fun ConversationList(
     conversations: List<AssistantConversationSummary>,
     padding: PaddingValues,
+    onRefresh: suspend () -> Unit,
     onOpen: (Long) -> Unit,
     onRename: (AssistantConversationSummary) -> Unit,
     onDelete: (AssistantConversationSummary) -> Unit,
@@ -164,14 +177,16 @@ private fun ConversationList(
     val delete = stringResource(CoreR.string.common_delete)
     val listState = rememberLazyListState()
     ScrollToTopOnTabReselect(listState)
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        state = listState,
-        contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(conversations, key = { it.id }, contentType = { CONTENT_CONVERSATION }) { conversation ->
-            ConversationRow(conversation, rename, delete, menuColors, onOpen, onRename, onDelete)
+    PullRefresh(onRefresh = onRefresh, contentPadding = padding) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = listState,
+            contentPadding = contentPadding,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(conversations, key = { it.id }, contentType = { CONTENT_CONVERSATION }) { conversation ->
+                ConversationRow(conversation, rename, delete, menuColors, onOpen, onRename, onDelete)
+            }
         }
     }
 }

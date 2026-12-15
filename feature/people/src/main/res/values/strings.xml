@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="people_pull_down">Pull down to refresh</string>
-    <string name="people_pull_release">Release to refresh</string>
-    <string name="people_pull_refreshing">Refreshing…</string>
-    <string name="people_pull_done">Refreshed</string>
     <string name="people_contacts_title">Contacts</string>
     <string name="people_contacts_search">Search name or address</string>
     <string name="people_sort_count">Most emails</string>

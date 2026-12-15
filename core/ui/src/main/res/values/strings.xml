@@ -21,4 +21,8 @@
     <string name="common_error_network">Network unavailable</string>
     <string name="common_error_protocol">Unsupported server version</string>
     <string name="common_error_unknown">Something went wrong</string>
+    <string name="common_pull_down">Pull down to refresh</string>
+    <string name="common_pull_release">Release to refresh</string>
+    <string name="common_pull_refreshing">Refreshing…</string>
+    <string name="common_pull_done">Refreshed</string>
 </resources>

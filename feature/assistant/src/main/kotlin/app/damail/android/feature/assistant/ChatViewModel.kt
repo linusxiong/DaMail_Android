@@ -77,6 +77,9 @@ class ChatViewModel(
 
     private var chatJob: Job? = null
 
+    /** The history load in flight; declared before `init`, which starts the first one. */
+    private var historyJob: Job? = null
+
     /** Messages as last loaded from the server or cache, to skip identical reloads. */
     private var loadedHistory: List<AssistantMessage>? = null
 
@@ -254,9 +257,28 @@ class ChatViewModel(
         loadHistory(id)
     }
 
+    /**
+     * Fetches the conversation again when the screen comes back to the front: questions asked on the web in the
+     * meantime show up here (the server sends no event for them). Nothing happens for a chat without an id yet,
+     * while an answer is streaming, or while a load is already on its way (the one started when the screen opened).
+     */
+    fun refresh() {
+        val s = _state.value
+        val id = s.conversationId ?: return
+        if (s.streaming || historyJob?.isActive == true) return
+        historyJob =
+            viewModelScope.launch {
+                try {
+                    applyHistory(gateway.fetchConversation(id))
+                } catch (e: DamailException) {
+                    // What is on screen stays; the next return to the screen tries again.
+                }
+            }
+    }
+
     private fun loadHistory(id: Long) {
         _state.update { it.copy(historyError = null, loadingHistory = it.messages.isEmpty()) }
-        viewModelScope.launch {
+        historyJob = viewModelScope.launch {
             val cached = gateway.cachedConversation(id)
             if (cached != null) applyHistory(cached)
             try {

@@ -79,42 +79,6 @@ internal fun WithSnackbar(state: SnackbarHostState, padding: PaddingValues, cont
     }
 }
 
-/**
- * Pull to refresh around a scrolling list. [onRefresh] runs in a coroutine; the indicator stays until it returns.
- * Background refreshes (opening the screen) do not show it.
- */
-@Composable
-internal fun PullRefresh(onRefresh: suspend () -> Unit, contentPadding: PaddingValues, content: @Composable () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var pulling by remember { mutableStateOf(false) }
-    val texts =
-        listOf(
-            stringResource(R.string.people_pull_down),
-            stringResource(R.string.people_pull_release),
-            stringResource(R.string.people_pull_refreshing),
-            stringResource(R.string.people_pull_done),
-        )
-    PullToRefresh(
-        isRefreshing = pulling,
-        onRefresh = {
-            if (!pulling) {
-                pulling = true
-                scope.launch {
-                    try {
-                        onRefresh()
-                    } finally {
-                        pulling = false
-                    }
-                }
-            }
-        },
-        pullToRefreshState = rememberPullToRefreshState(),
-        contentPadding = contentPadding,
-        refreshTexts = texts,
-        content = content,
-    )
-}
-
 /** Loading indicator for one block inside a scrolling list (the full-screen one needs bounded height). */
 @Composable
 internal fun InlineLoading(modifier: Modifier = Modifier, height: Dp = 240.dp) {

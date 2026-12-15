@@ -32,6 +32,7 @@ import app.damail.android.core.model.SubscriptionFilter
 import app.damail.android.core.model.SubscriptionMethod
 import app.damail.android.core.model.SubscriptionRow
 import app.damail.android.core.ui.component.PageScaffold
+import app.damail.android.core.ui.component.PullRefresh
 import app.damail.android.core.ui.component.SenderAvatar
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.MailFilter
@@ -46,7 +47,6 @@ import app.damail.android.feature.people.common.InlineEmpty
 import app.damail.android.feature.people.common.InlineError
 import app.damail.android.feature.people.common.InlineLoading
 import app.damail.android.feature.people.common.PageMargin
-import app.damail.android.feature.people.common.PullRefresh
 import app.damail.android.feature.people.common.WithSnackbar
 import app.damail.android.feature.people.common.rememberListPadding
 import app.damail.android.feature.people.common.rememberOpen

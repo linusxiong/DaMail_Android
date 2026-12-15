@@ -78,42 +78,6 @@ internal fun rememberOpen(): (Route) -> Unit {
 @Composable
 internal fun rememberNumberFormat(): NumberFormat = remember { NumberFormat.getIntegerInstance() }
 
-/**
- * Pull to refresh around a scrolling list. [onRefresh] runs in a coroutine; the indicator stays until it returns.
- * Background refreshes (opening the screen, live events) do not show it.
- */
-@Composable
-internal fun PullRefresh(onRefresh: suspend () -> Unit, contentPadding: PaddingValues, content: @Composable () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var pulling by remember { mutableStateOf(false) }
-    val texts =
-        listOf(
-            stringResource(R.string.home_pull_down),
-            stringResource(R.string.home_pull_release),
-            stringResource(R.string.home_pull_refreshing),
-            stringResource(R.string.home_pull_done),
-        )
-    PullToRefresh(
-        isRefreshing = pulling,
-        onRefresh = {
-            if (!pulling) {
-                pulling = true
-                scope.launch {
-                    try {
-                        onRefresh()
-                    } finally {
-                        pulling = false
-                    }
-                }
-            }
-        },
-        pullToRefreshState = rememberPullToRefreshState(),
-        contentPadding = contentPadding,
-        refreshTexts = texts,
-        content = content,
-    )
-}
-
 /** Big number with a title, optionally tappable. [highlight] colors the number as a call for attention. */
 @Composable
 internal fun StatTile(

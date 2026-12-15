@@ -14,6 +14,7 @@ import app.damail.android.core.model.AssistantRole
 import app.damail.android.core.model.AssistantStepStatus
 import app.damail.android.core.model.AssistantUsage
 import app.damail.android.core.network.DamailException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -510,5 +511,59 @@ class ChatViewModelTest {
         val vm = vm()
         assertEquals("thread-12", vm.threadOfCitedMessage(12))
         assertNull(vm.threadOfCitedMessage(13))
+    }
+
+    // ---- coming back to the screen ----
+
+    private fun conversation(id: Long, vararg contents: String) = AssistantConversation(
+        id,
+        "Bills",
+        contents.mapIndexed { i, text -> AssistantMessage(if (i % 2 == 0) AssistantRole.User else AssistantRole.Assistant, text) },
+    )
+
+    @Test
+    fun `coming back shows questions asked on the web meanwhile`() {
+        gateway.serverConversations[5] = conversation(5, "What is due?", "Two bills.")
+        val vm = vm(conversationId = 5)
+        assertEquals(2, vm.state.value.messages.size)
+
+        gateway.serverConversations[5] = conversation(5, "What is due?", "Two bills.", "And next week?", "One more.")
+        vm.refresh()
+        val messages = vm.state.value.messages
+        assertEquals(listOf("What is due?", "Two bills.", "And next week?", "One more."), messages.map { it.message.content })
+        assertEquals(listOf(0L, 1L, 2L, 3L), messages.map { it.key })
+    }
+
+    @Test
+    fun `no refetch for a chat without an id, while an answer streams, or while the first load is still on its way`() {
+        val fresh = vm()
+        fresh.refresh()
+        assertEquals(0, gateway.fetchCalls)
+
+        val gate = CompletableDeferred<Unit>()
+        gateway.fetchGate = gate
+        gateway.serverConversations[5] = conversation(5, "What is due?", "Two bills.")
+        val opening = vm(conversationId = 5)
+        // The screen's first resume comes while the load started on open is still running.
+        opening.refresh()
+        assertEquals(1, gateway.fetchCalls)
+        gate.complete(Unit)
+        assertEquals(2, opening.state.value.messages.size)
+
+        gateway.fetchGate = null
+        assertTrue(opening.send("And next week?"))
+        opening.refresh()
+        assertEquals(1, gateway.fetchCalls)
+        assertTrue(opening.state.value.streaming)
+    }
+
+    @Test
+    fun `a failed refetch keeps what is on screen`() {
+        gateway.serverConversations[5] = conversation(5, "What is due?", "Two bills.")
+        val vm = vm(conversationId = 5)
+        gateway.conversationError = DamailException.Network(IOException("offline"))
+        vm.refresh()
+        assertEquals(2, vm.state.value.messages.size)
+        assertNull(vm.state.value.historyError)
     }
 }
