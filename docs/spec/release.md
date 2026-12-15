@@ -43,4 +43,6 @@ keytool -genkeypair -v -keystore release.jks -alias damail -keyalg RSA -keysize 
 - 由 F-Droid 自行构建并用它的密钥签名（暂不启用可复现构建），所以与 GitHub Release 的安装包签名不同，不能互相覆盖安装。
 - `UpdateCheckMode: Tags` + `AutoUpdateMode: Version`：推送新的 `vX.Y.Z` 标签后，F-Droid 会自动发现并构建新版本，无需再提交合并请求。
 - 首次上架：fork fdroiddata，加入配方，提交合并请求；本地可用 `fdroid build -l app.damail.android` 预先验证配方。
+- 配方里的 `scandelete: build-logic/build`：F-Droid 先跑 `gradle clean`，会顺带编译 `build-logic` 这个 included build，留下的 class/jar
+  被扫描器当成预编译二进制（它只自动清 `buildSrc/build`）。本地 `fdroid build` 已验证通过（产物约 5.9 MB）。
 

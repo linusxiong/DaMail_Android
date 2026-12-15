@@ -17,6 +17,8 @@ Builds:
     subdir: app
     gradle:
       - yes
+    scandelete:
+      - build-logic/build
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
