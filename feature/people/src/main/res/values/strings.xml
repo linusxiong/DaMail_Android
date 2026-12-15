@@ -22,7 +22,7 @@
     <string name="people_ignored_removed">New mail from %1$s will be analyzed again</string>
     <string name="people_subscriptions_title">Subscriptions</string>
     <string name="people_filter_all">All %1$d</string>
-    <string name="people_filter_rarely">Rarely opened %1$d</string>
+    <string name="people_filter_rarely">Rarely %1$d</string>
     <string name="people_filter_unsubscribed">Unsubscribed %1$d</string>
     <string name="people_subs_empty_all">No mail with unsubscribe info in the last 90 days</string>
     <string name="people_subs_empty">No matching subscriptions</string>

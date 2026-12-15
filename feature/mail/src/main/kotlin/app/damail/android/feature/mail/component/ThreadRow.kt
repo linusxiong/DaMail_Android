@@ -229,19 +229,23 @@ private fun Tags(thread: ThreadSummary, texts: RowTexts, nav: MailNav, showSourc
     val category = insight?.category?.takeIf { it.isNotBlank() && it !in QuietCategories }
     val needsReply = thread.hasNeedsReply || insight?.needsReply == true
     val important = insight?.priority == Priority.High
-    if (!important && category == null && !needsReply && thread.labels.isEmpty() && sources.isEmpty()) return
+    val hasTags = important || category != null || needsReply || thread.labels.isNotEmpty()
+    if (!hasTags && sources.isEmpty()) return
     // One line: the tags give way (a second line would make busy rows taller than quiet ones), the mailbox keeps its place.
     Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FlowRow(
-            Modifier.weight(1f, fill = false),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-            maxLines = 1,
-        ) {
-            if (important) Tag(texts.tagImportant, MiuixTheme.colorScheme.error)
-            if (category != null) Tag(nav.categoryName(category), ServerColors.parse(nav.categoryColor(category)))
-            if (needsReply) Tag(texts.tagNeedsReply, Orange)
-            LabelTags(thread.labels, texts.lang)
+        // Only when there are tags: an empty FlowRow would still take the gap to the mailbox.
+        if (hasTags) {
+            FlowRow(
+                Modifier.weight(1f, fill = false),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+                maxLines = 1,
+            ) {
+                if (important) Tag(texts.tagImportant, MiuixTheme.colorScheme.error)
+                if (category != null) Tag(nav.categoryName(category), ServerColors.parse(nav.categoryColor(category)))
+                if (needsReply) Tag(texts.tagNeedsReply, Orange)
+                LabelTags(thread.labels, texts.lang)
+            }
         }
         if (sources.isNotEmpty()) {
             Source(
