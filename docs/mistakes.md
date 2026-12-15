@@ -20,6 +20,11 @@
   `local.properties` 复制到 worktree 根目录（不提交）。
 - **Spotless 的 `**/*.kt` 会扫到 `.claude/worktrees/` 里其他代理的代码。** 规则：`targetExclude` 包含 `.claude/**`（已配置）。
 
+- **1.0.0 正式版上线后，标记已读等 10 个接口全部失败（「服务器版本不兼容」），调试版一切正常。** R8 完整模式删掉了
+  只靠反射创建、代码里没人读取的 `@Serializable` 返回类型（例如批量操作的 `MailBatchResult`、只被传递的 `List<PendingDraft>`），
+  把 Retrofit 方法泛型签名里的类型改成 `Object`，请求发出前就抛 `Unable to create converter`。发布前只验证过调试版和崩溃流程。
+  规则：`app/proguard-rules.pro` 保留所有 `@Serializable` 类；CI 与发布流程在 `assembleRelease` 后运行
+  `tools/check-release-signatures.py`；发版前把 release 包装到模拟器，至少走一遍登录、列表批量操作、阅读页操作、概览、设置。
 ## 资源与文案
 
 - **Material Symbols 的 XML 视口不统一（960 或 24），`<vector>` 标签在哪一行闭合也不固定。** 按单一格式写的

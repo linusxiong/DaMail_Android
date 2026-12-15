@@ -54,6 +54,9 @@ jobs:
           DAMAIL_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: ./gradlew assembleRelease
 
+      - name: Check R8 kept Retrofit types
+        run: python3 tools/check-release-signatures.py app/build/outputs/apk/release/app-release.apk app/build/outputs/mapping/release/mapping.txt
+
       - name: Collect artifacts
         run: |
           mkdir -p dist

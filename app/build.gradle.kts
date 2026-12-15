@@ -22,8 +22,8 @@ android {
         // Literal values on purpose: F-Droid's update checker reads them from this file.
         // Bump both, then tag vX.Y.Z (docs/spec/release.md).
         // Code scheme: major * 10000 + minor * 100 + patch.
-        versionCode = 10000
-        versionName = "1.0.0"
+        versionCode = 10001
+        versionName = "1.0.1"
         buildConfigField("String", "CRASH_DSN", "\"$crashDsn\"")
     }
 

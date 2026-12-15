@@ -1,0 +1,1 @@
+Fix: marking read, starring, archiving, deleting, manual sync and pending drafts failed with "Unsupported server version".
