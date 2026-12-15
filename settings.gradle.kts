@@ -32,7 +32,7 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 rootProject.name = "damail-android"
 
 include(":app")
-include(":core:model", ":core:network", ":core:data", ":core:ui")
+include(":core:model", ":core:network", ":core:data", ":core:ui", ":core:crash")
 include(
     ":feature:auth",
     ":feature:mail",

@@ -89,6 +89,13 @@ sealed interface Route : NavKey {
     // feature:reader (continued): original RFC 822 source of one message
     @Serializable
     data class MessageSource(val messageId: Long) : Route
+
+    // feature:settings (continued): crash and ANR reports kept on the device
+    @Serializable
+    data object Diagnostics : Route
+
+    @Serializable
+    data class DiagnosticReport(val id: String) : Route
 }
 
 /** What a thread list shows. Maps 1:1 to GET /api/v1/threads query parameters. */

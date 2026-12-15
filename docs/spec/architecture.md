@@ -8,6 +8,7 @@
 :core:network        OkHttp/Retrofit/SSE、Cookie、实例地址改写、访问网关检测、错误映射、各功能的 *Api 接口
 :core:data           AppGraph（手动 DI）、会话、设置、Room 缓存、LiveEvents、各功能的仓库
 :core:ui             主题、DamailIcons、路由 Route、Navigator、PageScaffold、通用组件、通用文案
+:core:crash          崩溃/ANR/原生崩溃的收集、脱敏、Sentry 信封与上传、征得同意的发送规则（不依赖其他项目模块）
 :feature:auth        首次引导向导、访问网关（浏览器登录、服务令牌、重新验证）、账号登录
 :feature:mail        邮件标签页、各视图列表、搜索（含 AI 语义搜索）、批量操作
 :feature:reader      会话详情、HTML 正文、附件、AI 洞察/翻译/安全/退订/跟进/标签
@@ -20,7 +21,8 @@
 ```
 
 依赖方向：`feature → core:ui → core:data → core:network → core:model`。功能模块之间**不互相依赖**，
-跨功能跳转只通过 `Route`。
+跨功能跳转只通过 `Route`。`:core:crash` 在依赖图之外：只被 `:app`（安装处理器、配置、注册到 `AppGraph`）与 `:feature:settings`（诊断页、提示）依赖。
+`CrashReporter` 由 `DamailApplication` 预先注册为图里的单例，页面通过 `AppGraph.crashReporter()` 取。
 
 ## 数据流
 

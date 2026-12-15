@@ -134,6 +134,11 @@ fun AboutScreen() {
             item(key = "licenses", contentType = "card") {
                 SettingsCard {
                     ArrowPreference(
+                        title = stringResource(R.string.settings_diagnostics),
+                        startAction = { RowIcon(DamailIcons.BugReport) },
+                        onClick = { navigator.push(Route.Diagnostics) },
+                    )
+                    ArrowPreference(
                         title = stringResource(R.string.settings_licenses),
                         startAction = { RowIcon(DamailIcons.Report) },
                         onClick = { navigator.push(Route.Licenses) },

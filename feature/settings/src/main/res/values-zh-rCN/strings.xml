@@ -91,4 +91,29 @@
     <string name="settings_web_notify_deliveries">推送记录</string>
     <string name="settings_web_reports">报告设置</string>
     <string name="settings_web_audit">审计日志</string>
+
+    <!-- 诊断：保存在本机的崩溃、原生崩溃与无响应报告 -->
+    <string name="settings_diagnostics">诊断报告</string>
+    <string name="settings_diag_policy">发送崩溃报告</string>
+    <string name="settings_diag_policy_ask">每次询问</string>
+    <string name="settings_diag_policy_always">总是发送</string>
+    <string name="settings_diag_policy_never">从不发送</string>
+    <string name="settings_diag_empty">暂无报告</string>
+    <string name="settings_diag_kind_crash">崩溃</string>
+    <string name="settings_diag_kind_native">原生崩溃</string>
+    <string name="settings_diag_kind_anr">无响应</string>
+    <string name="settings_diag_sent">已发送</string>
+    <string name="settings_diag_send">发送</string>
+    <string name="settings_diag_share">分享</string>
+    <string name="settings_diag_github">在 GitHub 反馈</string>
+    <string name="settings_diag_clear">清除全部</string>
+    <string name="settings_diag_clear_title">清除全部报告？</string>
+    <string name="settings_diag_send_ok">已发送</string>
+    <string name="settings_diag_send_failed">发送失败</string>
+    <string name="settings_diag_share_title">分享报告</string>
+    <string name="settings_diag_share_subject">DaMail 诊断报告</string>
+    <string name="settings_crash_title">DaMail 上次意外退出</string>
+    <string name="settings_crash_view">查看报告</string>
+    <string name="settings_crash_remember">记住我的选择</string>
+    <string name="settings_crash_dont_send">不发送</string>
 </resources>

@@ -15,6 +15,8 @@ import app.damail.android.core.ui.LocalAppGraph
 import app.damail.android.core.ui.navigation.MailtoLink
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.theme.DamailTheme
+import app.damail.android.crash.debugCrashTools
+import app.damail.android.feature.settings.diagnostics.LocalDiagnosticsDebugTools
 import app.damail.android.feature.settings.notifications.NotificationIntents
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -43,7 +45,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settings by graph.settingsStore.settings.collectAsStateWithLifecycle(AppSettings())
-            CompositionLocalProvider(LocalAppGraph provides graph) {
+            CompositionLocalProvider(LocalAppGraph provides graph, LocalDiagnosticsDebugTools provides debugCrashTools) {
                 DamailTheme(settings) {
                     AppRoot(pendingRoute)
                 }

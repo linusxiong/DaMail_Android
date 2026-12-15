@@ -29,11 +29,25 @@
   链接在 `security.links` 中带风险标记时，先弹确认框显示真实目标地址。其他 scheme 一律忽略。
 - 深色模式下用 `WebSettingsCompat` 的算法变暗（支持时）。
 
+## 崩溃与诊断报告（`:core:crash`，ADR 0024）
+- **不经同意不发送。** 报告先存在本机（`filesDir/crashes/`，最多 10 份，应用私有，备份排除）；上传只发生在用户点「发送」、在诊断页点「发送」，或用户曾选择「总是发送」之后。
+  默认「每次询问」；「从不发送」只保存。没有任何后台、启动或定时上传。
+- **发送的内容**：应用版本、versionCode、构建类型；Android 版本与 SDK；厂商、型号、ABI；应用语言；时间；线程名；异常链与栈（或 ANR/原生崩溃的 trace 文本）。
+  **不发送**：服务器地址、账号、邮件内容、设备或安装 id、IP（事件里没有；服务器作为网络请求的对端能看到 IP）、面包屑、logcat。用户在发送前可以读到完整文本。
+- **脱敏**在存储前和发送前各做一次（幂等）：URL、邮箱、IP、主机名、`Cookie`/`Authorization` 头、`Bearer …`、JWT、`dm_session`/`CF_Authorization` 等键值、长令牌、序列化错误里的响应片段，
+  以及当前与上次使用的服务器主机（已知值）。原生崩溃的墓碑只读白名单字段（信号、abort 信息、崩溃线程的回溯），不读 logcat 与内存转储。
+- **上传通道**：只有 `EnvelopeUploader`，用自己的 OkHttp 客户端（无 Cookie、无服务器凭证、无拦截器），HTTPS 到 DSN 指定的地址；DSN 的公钥只能写入事件，写在源码里；
+  `-Pdamail.crashDsn=` 可在构建时关闭。
+- **分享**：`.txt` 经 `DiagnosticsFileProvider`（`exported=false`、`grantUriPermissions=true`、路径只限 `cache/crash-reports/`，只留最新一份），授予单次读取；
+  GitHub 反馈是预填 URL，用户在 GitHub 页面上自己确认提交。
+- **崩溃处理器**不用 DI 与协程，吞掉自身全部异常并总是交给原处理器。debug 包的触发器和 logcat 输出不存在于 release 包。
+
 ## Intent 与组件
 - 只有 `MainActivity` 导出（启动器、`mailto:`）。所有传入 Intent 视为不可信：只接受已知形状，长度校验，`onNewIntent` 同样校验。
 - `mailto:` 只读 `to/cc/bcc/subject/body`，其余头字段忽略；主题去掉控制字符，各字段有长度上限；Intent 附加项读取失败不影响启动（`MailtoLink`，ADR 0021）。
 - 通知点击用显式 Intent + `PendingIntent.FLAG_IMMUTABLE`；携带的 threadId 只用于打开会话。
 - 附件分享用 `FileProvider`：`exported=false`、`grantUriPermissions=true`，路径仅限 `cache/attachments/`，分享后定期清理。
+- 诊断报告分享用另一个 `FileProvider`（`DiagnosticsFileProvider`，权限 `<应用 id>.diagnostics.fileprovider`），路径仅限 `cache/crash-reports/`，同时只有最新一份。
 
 ## 网络
 - 见 ADR 0008：允许 http（界面提示）、信任用户证书。

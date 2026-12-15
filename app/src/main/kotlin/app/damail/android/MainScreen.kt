@@ -31,6 +31,7 @@ import app.damail.android.feature.assistant.AssistantTab
 import app.damail.android.feature.home.HomeTab
 import app.damail.android.feature.mail.MailTab
 import app.damail.android.feature.settings.SettingsTab
+import app.damail.android.feature.settings.diagnostics.CrashReportPrompt
 import app.damail.android.feature.settings.notifications.NotificationPermissionPrompt
 import com.kyant.backdrop.backdrops.layerBackdrop
 import kotlinx.coroutines.flow.filter
@@ -63,6 +64,8 @@ fun MainScreen() {
     val inset = GlassTabBarDefaults.occupied(navigationBarInset)
     // One-time notification permission request after sign-in (Android 13+).
     NotificationPermissionPrompt()
+    // After a crash: asks once whether to send the report (here, so never during the setup wizard).
+    CrashReportPrompt()
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(
             state = pagerState,

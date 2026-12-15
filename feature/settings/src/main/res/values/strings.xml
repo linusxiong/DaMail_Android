@@ -95,4 +95,29 @@
     <string name="settings_web_notify_deliveries">Delivery log</string>
     <string name="settings_web_reports">Report settings</string>
     <string name="settings_web_audit">Audit log</string>
+
+    <!-- Diagnostics: crash, native crash and ANR reports kept on the device -->
+    <string name="settings_diagnostics">Diagnostic reports</string>
+    <string name="settings_diag_policy">Send crash reports</string>
+    <string name="settings_diag_policy_ask">Ask each time</string>
+    <string name="settings_diag_policy_always">Always</string>
+    <string name="settings_diag_policy_never">Never</string>
+    <string name="settings_diag_empty">No reports</string>
+    <string name="settings_diag_kind_crash">Crash</string>
+    <string name="settings_diag_kind_native">Native crash</string>
+    <string name="settings_diag_kind_anr">Not responding</string>
+    <string name="settings_diag_sent">Sent</string>
+    <string name="settings_diag_send">Send</string>
+    <string name="settings_diag_share">Share</string>
+    <string name="settings_diag_github">Report on GitHub</string>
+    <string name="settings_diag_clear">Clear all</string>
+    <string name="settings_diag_clear_title">Clear all reports?</string>
+    <string name="settings_diag_send_ok">Sent</string>
+    <string name="settings_diag_send_failed">Couldn\'t send</string>
+    <string name="settings_diag_share_title">Share report</string>
+    <string name="settings_diag_share_subject">DaMail diagnostic report</string>
+    <string name="settings_crash_title">DaMail quit unexpectedly</string>
+    <string name="settings_crash_view">View report</string>
+    <string name="settings_crash_remember">Remember my choice</string>
+    <string name="settings_crash_dont_send">Don\'t send</string>
 </resources>

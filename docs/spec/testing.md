@@ -23,6 +23,15 @@
 2. **真实实例（只读）**：仓库根目录 `.env` 里的 `DAMAIL_REAL_URL` / `DAMAIL_REAL_KEY`（API Key，只能访问 `/api/v1`）。
    只允许 GET；只用来核对接口返回结构（打印字段和类型，不打印内容）。不得写入任何文件。
 
+## 崩溃收集的手工验证（debug 包，见 ADR 0024）
+诊断页底部「Crash now (debug)」有四个触发器；验证时用 `-Pdamail.crashDsn=http://k@127.0.0.1:<端口>/1` 把上传指到本机的桩（`adb reverse` 该端口），不要发到真实的 GlitchTip（额度有限）：
+- **异常**：点一下，进程结束；重新打开应用（`am start`，若系统先弹「已停止运行」对话框，先点「Close app」）后弹提示。
+- **ANR**：点「ANR」（主线程阻塞 45 秒）→ 再点一次屏幕 → 约 6 秒后出现「DaMail isn't responding」→ 点「Close app」（`uiautomator dump` 找控件）。系统记为 `REASON_ANR`，描述 `user request after error`，trace 可读。
+  阻塞期间 `adb` 命令变慢，别用固定的 `sleep` 去数秒，轮询 logcat 里的 `Application Not Responding` 再截图。
+- **原生崩溃**：点「native」→ `Process.sendSignal(SIGABRT)`，系统记为 `REASON_CRASH_NATIVE`（`dumpsys activity exit-info <包名>` 里 `trace=null` 不代表读不到，`getTraceInputStream()` 返回墓碑）。
+- 发布包没有触发器：用 `adb shell am crash <包名>`（shell 用户可用）制造一次 JVM 崩溃。
+- 验证清单：提示出现且「查看报告」里已脱敏；「不发送」不上传；「发送」后桩收到一个信封；勾选「记住我的选择」后下次不再弹窗；诊断页的分享、复制、GitHub、深浅色、中英文。
+
 ## 命令
 ```bash
 ./gradlew testDebugUnitTest          # 全部单元测试

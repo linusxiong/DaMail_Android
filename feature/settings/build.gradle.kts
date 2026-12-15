@@ -5,6 +5,7 @@ plugins {
 android { namespace = "app.damail.android.feature.settings" }
 
 dependencies {
+    implementation(projects.core.crash)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.browser)
     implementation(libs.androidx.core.ktx)

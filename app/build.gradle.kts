@@ -8,6 +8,12 @@ plugins {
 // Without it, release builds are unsigned (that is what F-Droid builds and then verifies).
 val releaseKeystore: String? = System.getenv("DAMAIL_KEYSTORE_PATH")
 
+// Crash reports go to this Sentry-compatible project, and only after the user agrees (ADR crash reporting).
+// It is an ingest-only public key: it can send events and read nothing, so it is safe to commit.
+// -Pdamail.crashDsn=<dsn> points a build elsewhere; -Pdamail.crashDsn= (empty) turns uploading off.
+val crashDsn: String =
+    providers.gradleProperty("damail.crashDsn").getOrElse("https://99ba3401cdf24b798f2829c839c6a261@app.glitchtip.com/30550")
+
 android {
     namespace = "app.damail.android"
 
@@ -18,6 +24,7 @@ android {
         // Code scheme: major * 10000 + minor * 100 + patch.
         versionCode = 10000
         versionName = "1.0.0"
+        buildConfigField("String", "CRASH_DSN", "\"$crashDsn\"")
     }
 
     androidResources {
@@ -65,6 +72,7 @@ dependencies {
     implementation(projects.core.network)
     implementation(projects.core.data)
     implementation(projects.core.ui)
+    implementation(projects.core.crash)
     implementation(projects.feature.auth)
     implementation(projects.feature.mail)
     implementation(projects.feature.reader)

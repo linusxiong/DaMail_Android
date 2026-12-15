@@ -2,13 +2,17 @@ package app.damail.android
 
 import android.app.Application
 import android.content.ComponentName
+import android.content.Context
 import android.os.StrictMode
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Configuration
+import app.damail.android.core.crash.CrashHandler
 import app.damail.android.core.data.AppGraph
+import app.damail.android.crash.crashConfig
+import app.damail.android.crash.startCrashReporting
 import app.damail.android.feature.settings.notifications.NewMailBackground
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -36,6 +40,13 @@ class DamailApplication :
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(newMail.workerFactory).build()
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        // First thing: before the graph, WorkManager or any screen exists. Needs no DI and no coroutines;
+        // it writes the report to private storage and hands the crash on (ADR crash reporting).
+        CrashHandler.install(base, crashConfig())
+    }
+
     override fun onCreate() {
         super.onCreate()
         if (BuildConfig.DEBUG) {
@@ -53,6 +64,7 @@ class DamailApplication :
             },
         )
         graph.appScope.launch { graph.cache.trim(TimeUnit.DAYS.toMillis(30)) }
+        startCrashReporting(graph)
         newMail.start()
     }
 
