@@ -181,6 +181,8 @@ private fun ConversationRow(
     val date = remember(conversation.updatedAt) { Dates.short(conversation.updatedAt) }
     Card(
         modifier = Modifier.fillMaxWidth(),
+        // miuix cards have no inner margin by default: without it the row is a thin strip with text on the edge.
+        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         pressFeedbackType = PressFeedbackType.Sink,
         showIndication = true,
         onClick = { onOpen(conversation.id) },

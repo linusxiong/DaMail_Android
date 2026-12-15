@@ -78,7 +78,6 @@
     <string name="home_senders">发件人</string>
     <string name="home_sent">发出</string>
     <string name="home_stats_title">数据统计</string>
-    <string name="home_subtitle">%1$s · %2$s</string>
     <string name="home_sync_error">%1$s 同步出错</string>
     <string name="home_tile_follow_ups">跟进到期</string>
     <string name="home_tile_risky">风险未读</string>

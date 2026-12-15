@@ -100,7 +100,8 @@ internal fun OverviewScreen(
     val today = remember { LocalDate.now() }
     val date = remember(today) { dateLine(today) }
     // The greeting alone is the large title (greeting plus a long user name wrapped onto two lines); who and when go below it.
-    val subtitle = if (state.username.isBlank()) date else stringResource(R.string.home_subtitle, state.username, date)
+    // Date only: usernames are often full addresses, and the miuix subtitle wraps instead of ellipsizing.
+    val subtitle = date
     PageScaffold(title = greeting, subtitle = subtitle, onBack = null, bottomInset = bottomInset) { padding ->
         when {
             !state.hasData && state.error != null -> ErrorState(state.error.userMessage(), onRetry, Modifier.padding(padding))

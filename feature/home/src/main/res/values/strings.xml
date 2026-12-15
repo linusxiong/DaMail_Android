@@ -78,7 +78,6 @@
     <string name="home_senders">Senders</string>
     <string name="home_sent">Sent</string>
     <string name="home_stats_title">Stats</string>
-    <string name="home_subtitle">%1$s · %2$s</string>
     <string name="home_sync_error">Sync failed for %1$s</string>
     <string name="home_tile_follow_ups">Follow-ups due</string>
     <string name="home_tile_risky">Risky unread</string>

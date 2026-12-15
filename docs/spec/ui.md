@@ -9,7 +9,8 @@
 
 ## 页面结构
 - 推入页面用 `PageScaffold(title, onBack = rememberPop())`；标签页根用 `onBack = null` 并传 `bottomInset`。
-- 默认大标题随滚动折叠；表单、对话类页面用 `largeTitle = false`。大标题要短，一行放得下（概览的大标题只是问候语，用户名和日期放副标题）。
+- 默认大标题随滚动折叠；表单、对话类页面用 `largeTitle = false`。大标题要短，一行放得下（概览的大标题只是问候语，副标题只放日期：miuix 副标题不会省略号截断，用户名常是完整邮箱地址，放进去会折行）。
+- miuix `Card` 默认没有内边距（`insideMargin` 为 0）：卡片里直接放文字时必须给 `insideMargin`，否则就是一条贴边的窄条（助手会话列表踩过）。
 - 对话页（助手）的顶栏：标题 = 会话标题，副标题 = 当前模型与强度，右侧依次是模型菜单、更多菜单（重命名、删除）。
 - 列表把 `PageScaffold` 给的 padding 传给 `LazyColumn(contentPadding = …)`，不要用 `Modifier.padding` 包住列表（edge-to-edge 规则）。
   这也是让内容在模糊顶栏下方滚动的前提：内容铺满整页，顶栏和底部标签栏只是盖在上面。
