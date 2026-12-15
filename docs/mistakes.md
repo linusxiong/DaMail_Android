@@ -142,12 +142,15 @@
 - **玻璃效果的取样源只录页面内容，不能包含画它的栏。** 把 `layerBackdrop` 套在整页（含顶栏）上，栏会取样到自己上一帧的画面。
   规则：`layerBackdrop` 只加在内容容器上，栏是它的兄弟；多个栏共用一份录制（`GlassBackdropHost`），不要各录一份。
 
-- **顶栏渐变带不要比栏本身更高（`GradientBar` 曾经多铺 14dp 的「溢出」）。** 带比测量出的栏高多画一截，模拟器（swiftshader）的渲染线程在键盘弹出时原生段错误，
-  整个模拟器进程消失，重启后用户数据也回滚（已装的 App 没了）。真机未必会，但没有必要冒险：目标本来就是「渐变在栏的下沿归零」，不需要溢出。
-  规则：渐变带与栏等高；改动含 RenderEffect/离屏层的绘制后，先在**自己的**模拟器实例上试（见下一条），不要在共享模拟器上试。
-- **共享模拟器上试可能让它崩溃的改动，会害到所有人。** 自己起一个私有实例：复制 `damail33.avd` 到别处，`ANDROID_AVD_HOME=<目录> emulator -avd <名字> -port 5556 -no-window -gpu swiftshader_indirect -memory 2560 -no-snapshot`，
-  序列号换成 `emulator-5556`（不是共享的 5554，更不是真机）；崩溃后重启它，已装的 App 和登录会丢，用脚本重装并走一遍向导。
+- **共享模拟器（`-gpu swiftshader_indirect`）在我们改动的构建上反复原生段错误，整个模拟器进程消失，重启后装好的 App 也没了。** `dmesg` 里是 `qemu-system-x86_64-headless: RenderThread: potentially unexpected fatal signal 11`
+  （swiftshader 的纹理采样代码按表偏移读内存）。同一台宿主上，基线 APK 的对照没崩；我们的构建几分钟内崩了七八次，触发点随构建变化：带比栏高 14dp 且键盘弹出时、pager 主页首帧、甚至欢迎页，
+  没有稳定的最小复现，所以**没有定位到根因**：用临时开关关掉溢出、模糊录制、`DstIn` 蒙版、渐变、pager 预载的各种组合，仍有崩在欢迎页（那里没有我们的任何界面）；只有 `-gpu guest` 下一直稳定。怀疑与宿主满载（负载 10–28）下的并发渲染有关，没能证实。
+  规则：改了含 `RenderEffect`、离屏层、渐变的绘制后，**先在自己的模拟器实例上试**，不要在共享模拟器上试（会害所有人）：复制 `damail33.avd` 到别处，
+  `ANDROID_AVD_HOME=<目录> emulator -avd <名字> -port 5556 -no-window -no-audio -gpu guest -memory 2560 -no-snapshot`（`guest` 慢但不经过宿主的 swiftshader，要配 `settings put global hide_error_dialogs 1`
+  挡住 SystemUI 的无响应弹窗），序列号用 `emulator-5556`（不是共享的 5554，更不是真机）。崩溃后 App 与登录会丢，用脚本重装并走一遍向导。
   `run-as <包名> sh -c '…'` 能给调试版写文件，拿来做临时的开关（用完删掉）。
+- **顶栏渐变带与栏等高，不要多铺一截。** 曾让带比测得的栏高多 14dp（画到父级边界外）；它没有必要（渐变本来就在栏的下沿归零），而且是上面那串崩溃里最先复现的一个组合。
+
 - **miuix 的 `colorScheme.surface` 不是「卡片色」。** 浅色下它是页面灰（F7F7F7），深色下是纯黑，抽屉面板用它与页面分不出层次（深色下只剩遮罩后页面的文字轮廓）。
   规则：浮层面板、卡片用 `surfaceContainer`（浅色白、深色 242424）；`primaryContainer` 是饱和蓝不是浅底，选中底色用 `primary.copy(alpha = 0.14f)`。
 - **边缘到边缘的滚动列表从状态栏、手势条下面滚过去时，文字与时钟、手势条叠在一起。** 规则：用面板色的渐变盖住两条栏的 inset（`BarFade`，只画不拦截触摸），列表本身仍用 `contentPadding` 承接 inset。

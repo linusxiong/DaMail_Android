@@ -30,15 +30,15 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal object GradientBarStops {
     /** How much of the blurred copy of the content is kept. */
     val BlurMask: List<Pair<Float, Float>> =
-        listOf(0f to 1f, 0.4f to 0.96f, 0.65f to 0.7f, 0.85f to 0.32f, 0.95f to 0.1f, 1f to 0f)
+        listOf(0f to 1f, 0.5f to 0.98f, 0.72f to 0.85f, 0.88f to 0.4f, 0.96f to 0.12f, 1f to 0f)
 
     /** Page color laid over the blurred copy. */
     val BlurScrim: List<Pair<Float, Float>> =
-        listOf(0f to 0.78f, 0.35f to 0.7f, 0.6f to 0.5f, 0.8f to 0.24f, 0.93f to 0.07f, 1f to 0f)
+        listOf(0f to 0.8f, 0.5f to 0.72f, 0.72f to 0.58f, 0.87f to 0.3f, 0.96f to 0.1f, 1f to 0f)
 
     /** Page color alone (blur off, or a page that must not be recorded): dense behind the title, then gone. */
     val Flat: List<Pair<Float, Float>> =
-        listOf(0f to 0.97f, 0.5f to 0.92f, 0.72f to 0.6f, 0.88f to 0.22f, 1f to 0f)
+        listOf(0f to 0.98f, 0.72f to 0.95f, 0.86f to 0.6f, 0.95f to 0.22f, 1f to 0f)
 }
 
 private val BarBlur = 28.dp

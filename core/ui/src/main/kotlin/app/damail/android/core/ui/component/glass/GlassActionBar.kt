@@ -207,7 +207,7 @@ fun GlassActionBarScope.GlassAction(icon: ImageVector, label: String, onClick: (
 }
 
 /** Opacity of the capsule color: the page shows through a little, as through the tab bar. */
-private const val TINT_ALPHA = 0.9f
+private const val TINT_ALPHA = 0.94f
 
 /** How many dp the capsule grows by while an action is held. */
 private const val SWELL = 8

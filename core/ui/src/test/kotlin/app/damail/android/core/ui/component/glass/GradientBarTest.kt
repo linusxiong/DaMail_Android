@@ -56,8 +56,10 @@ class GradientBarTest {
             return a.second + (b.second - a.second) * (p - a.first) / (b.first - a.first)
         }
         assertTrue(at(GradientBarStops.Flat, 0.5f) >= 0.9f)
-        assertTrue(at(GradientBarStops.Flat, 0.95f) <= 0.2f)
+        assertTrue(at(GradientBarStops.Flat, 0.7f) >= 0.9f)
+        assertTrue(at(GradientBarStops.Flat, 0.97f) <= 0.2f)
         assertTrue(at(GradientBarStops.BlurScrim, 0.5f) >= 0.5f)
+        assertTrue(at(GradientBarStops.BlurMask, 0.7f) >= 0.8f)
     }
 
     @Test

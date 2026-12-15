@@ -32,11 +32,11 @@
    `heightOffsetLimit` 保持默认的 `-Float.MAX_VALUE`，miuix 的 ExitUntilCollapsed 会一直「折叠」不存在的栏并吞掉所有上滑（回归测试在 core:ui）。
 
 8. **渐变顶栏（KernelSU 的 `GlassTopAppBar(progressiveBlur = true)` 的样子）**。旧的顶栏是一整条半透明色加硬下边，用户觉得「生硬」。
-   现在 `GradientBar`（`core/ui/.../glass/GradientBar.kt`）在栏后面铺一块「栏高 + 14dp」的带：
+   现在 `GradientBar`（`core/ui/.../glass/GradientBar.kt`）在栏后面铺一块与栏等高的带（不溢出：曾试过多铺 14dp，见错题本）：
    - 模糊开：`drawPlainBackdrop(blur 28dp)` 取样页面录制，随后在同一个离屏层里先用 `drawRect(纵向渐变, BlendMode.DstIn)` 把模糊图按
-     1 → 0 淡出，再叠页面色的纵向渐变（顶部约 78%，到栏的下沿为 0）。顶部（状态栏、标题）模糊与着色最强，往下逐渐透出内容，
+     1 → 0 淡出（标题行处仍约 85%），再叠页面色的纵向渐变（顶部约 80%，到栏的下沿为 0）。顶部（状态栏、标题）模糊与着色最强，往下逐渐透出内容，
      下沿没有边。内容一页没滚动时栏后面只有页面色，带完全不可见，所以展开的大标题是干净的。
-   - 模糊关、或 `blurBar = false`（WebView 页）：只有页面色渐变（标题行约 92–97% 不透明，下沿为 0），不录制、不模糊。
+   - 模糊关、或 `blurBar = false`（WebView 页）：只有页面色渐变（标题行约 95% 不透明，下沿为 0；渐变只在最下面约三成里退去），不录制、不模糊。
    - 实现是「模糊图 × alpha 蒙版」的淡入淡出，不是 miuix-blur 那种变半径核。好处是一次 `blur` 加一次 `DstIn`，没有 RuntimeShader，API 31+ 都能跑，
      也不引入第二套 Backdrop 类型（miuix-blur 有自己的 `LayerBackdrop`，会和 Kyant 的录制并存、录两遍）。代价是渐变中段能看到一点锐利图叠在模糊图上；
      顶部的页面色足够浓，标题行读起来不受影响。若以后要真正的变半径，在 `GradientBar` 里换实现即可，调用方不变。
@@ -77,3 +77,6 @@
   软件 GL 不代表真机，只作相对比较。给录制内容套一层空 `graphicsLayer`（让 `layerBackdrop` 画两次时都只是引用）在这个环境里没有可测的差别，保留是因为它不增加成本。
   含 WebView 的页面**必须**传 `PageScaffold(blurBar = false)` 不录制：录制会把 WebView 画进离屏图层，
   hwui 在 `GLFunctorDrawable::onDraw` 原生崩溃（Android 13 上复现；阅读页、网关登录页已关闭）。
+- 本次（pager、渐变顶栏、回复条）的验证环境：共享模拟器的 swiftshader 渲染线程在我们的构建上反复原生段错误（见错题本），改用私有的 `-gpu guest` 模拟器逐屏截图验证
+  （浅色、深色；标签页切换中途、收件箱在栏下滚动、设置→关于、HTML 长邮件打开/滚到底/回复）。guest 渲染加宿主满载，`dumpsys gfxinfo` 的帧时间没有意义，
+  这次**没有**给出新的帧时间数字；真机上的流畅度需要用户自己看。
