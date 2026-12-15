@@ -64,6 +64,9 @@
   Windows 的 `adb.exe` 连上的是 WSL 里的 Linux adb 服务，它看不到 Windows 的 USB 设备。规则：先看
   `netstat -ano | findstr :5037` 的 PID 属于谁，再查手机；WSL 里用 USB 设备走 usbipd-win（`docs/dev/setup.md`）。
 
+- **往测试实例手工插 `message_insights` 时 `extracted` 写成 `{}`，`view=all` 的列表接口直接 500**（`Cannot read properties of undefined (reading 'length')`，服务端读 `extracted.codes.length`）。
+  标签名最多 20 个字、颜色只能是预设名（blue、green、orange、purple、cyan、magenta、gold、geekblue、volcano、lime）。规则：造数据脚本（`tools/testenv/seed_drawer.py`）补全 `extracted` 的全部字段，插完立刻 GET 一次列表确认没坏。
+
 ## Kotlin 与 Lint
 
 - **Kotlin 的块注释会嵌套：KDoc 里写 `/api/admin/*` 里的 `/*` 会再开一层注释**，文件末尾报 `Unclosed comment`，
@@ -135,6 +138,12 @@
 - **玻璃效果的取样源只录页面内容，不能包含画它的栏。** 把 `layerBackdrop` 套在整页（含顶栏）上，栏会取样到自己上一帧的画面。
   规则：`layerBackdrop` 只加在内容容器上，栏是它的兄弟；多个栏共用一份录制（`GlassBackdropHost`），不要各录一份。
 
+- **miuix 的 `colorScheme.surface` 不是「卡片色」。** 浅色下它是页面灰（F7F7F7），深色下是纯黑，抽屉面板用它与页面分不出层次（深色下只剩遮罩后页面的文字轮廓）。
+  规则：浮层面板、卡片用 `surfaceContainer`（浅色白、深色 242424）；`primaryContainer` 是饱和蓝不是浅底，选中底色用 `primary.copy(alpha = 0.14f)`。
+- **边缘到边缘的滚动列表从状态栏、手势条下面滚过去时，文字与时钟、手势条叠在一起。** 规则：用面板色的渐变盖住两条栏的 inset（`BarFade`，只画不拦截触摸），列表本身仍用 `contentPadding` 承接 inset。
+- **自定义浮层的返回手势：用 miuix-nav 公开的 `PredictiveBackHandler`（`enabled = show`），写在宿主内容里。** 它走共享的 navigation-event 分发器，
+  「后注册且启用的先收到」，所以浮层打开时它先于页面和 `NavDisplay` 的处理器收到返回；关着时 `enabled = false`，返回键照常往下传（Robolectric 里 `onBackPressedDispatcher.onBackPressed()` 也能验证）。
+
 ## 网络与接口
 
 - **两个模块各自在 `core/model`（同一个包）定义了同名的 `MessageBatchRequest`**，合并后 Redeclaration。
@@ -194,3 +203,6 @@
 - **Turbine 里「等到状态里某字段变回初始值」会被缓冲里更早的状态提前满足。** 例如 `until { it.working.isEmpty() }` 先收到请求发出前的旧状态，
   随后断言「请求已发送一次」读到 0（`webPageUnsubscribeOpensTheLinkFirstThenRecordsIt` 在机器有负载时十有八九失败）。
   规则：等待条件里同时带上副作用已发生的证据（请求已被记录），不要只看状态字段。
+- **Compose 整屏测试里，`waitUntil { 读假 API 的记录 }` 等不到 ViewModel 的协程**（主线程 Looper 没人跑，点击后的筛选请求要等到测试结束才发出，表现为「点了没反应」）。
+  规则：轮询里调 `compose.waitForIdle()`；需要 `.activity`（发系统返回）用 `createAndroidComposeRule<ComponentActivity>()`；整屏测试用 `AppGraph.singleton(MailRepository::class) { 带假 API 的仓库 }` 预先注册，不必起 MockWebServer。
+- **屏幕测试里有两个可滚动节点（背后的列表和浮层的列表），`onNode(hasScrollAction())` 报「找到 2 个」。** 规则：用 `hasScrollAction() and hasAnyDescendant(hasText(…))` 限定。

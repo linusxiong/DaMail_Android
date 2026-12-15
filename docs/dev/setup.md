@@ -12,6 +12,7 @@ tools/testenv/up.sh          # 启动，首次生成随机 MASTER_KEY 到 tools/
 python3 tools/testenv/seed.py          # 初始化管理员、添加两个 GreenMail 邮箱、投递 30 封测试邮件
 python3 tools/testenv/seed.py --mail   # 再投递一批
 python3 tools/testenv/seed_reader.py   # 阅读页测试邮件：附件、内嵌图、远程图、风险链接、退订头、三封的会话（再同步一次邮箱）
+python3 tools/testenv/seed_drawer.py   # 邮件页抽屉：二十多个标签（含长名）、分类计数、多个邮箱（含一个失败的）、自定义文件夹；可只跑 --accounts/--folders/--labels/--categories
 docker compose -f tools/testenv/docker-compose.yml down -v   # 清空
 ```
 | 项 | 值 |

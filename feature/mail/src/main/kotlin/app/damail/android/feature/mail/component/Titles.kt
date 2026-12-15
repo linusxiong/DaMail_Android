@@ -50,9 +50,11 @@ private fun folderRes(specialUse: String?): Int? = when (specialUse) {
 
 /** System folders get the UI language's name, custom folders keep theirs. */
 @Composable
-internal fun folderName(folder: Folder): String {
+internal fun folderName(folder: Folder): String = folderTitle(LocalResources.current, folder)
+
+internal fun folderTitle(resources: Resources, folder: Folder): String {
     val res = if (folder.path.equals("INBOX", ignoreCase = true)) R.string.mail_folder_inbox else folderRes(folder.specialUse)
-    return if (res != null) stringResource(res) else folder.name
+    return if (res != null) resources.getString(res) else folder.name
 }
 
 private fun MailFilter.sameAs(other: MailFilter) = copy(title = null) == other
