@@ -1,0 +1,1 @@
+New: check for and install app updates inside the app (Settings → About). Fixed: bottom sheets no longer sit under the gesture bar. Search: recent searches as chips, cleaner search box.
