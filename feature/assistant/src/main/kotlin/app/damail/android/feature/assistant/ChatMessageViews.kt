@@ -1,21 +1,33 @@
 package app.damail.android.feature.assistant
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -23,6 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -31,16 +47,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.damail.android.core.model.ASSISTANT_STOPPED
 import app.damail.android.core.model.AssistantContext
+import app.damail.android.core.model.AssistantMessageRef
 import app.damail.android.core.model.AssistantStep
 import app.damail.android.core.model.AssistantStepStatus
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.userMessage
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlin.math.roundToInt
 import app.damail.android.core.ui.R as CoreR
 
 /** Everything a message row can do; one instance per screen so rows are skipped while it is unchanged. */
@@ -48,10 +67,26 @@ internal class ChatActions(
     val markdown: MarkdownStyle,
     val onOpenThread: (String) -> Unit,
     val onCitation: (Long) -> Unit,
+    /** The email behind a citation for the sources list; null when it is gone or the lookup failed. */
+    val lookup: suspend (Long) -> AssistantMessageRef?,
     val onCopy: (String) -> Unit,
+    val onShare: (String) -> Unit,
     val onRetry: () -> Unit,
     val onOpenOutbox: () -> Unit,
 )
+
+/** Hands [text] to the system share sheet. */
+internal fun Context.shareText(text: String) {
+    val chooser = Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)
+    if (!isInActivity()) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        startActivity(chooser)
+    } catch (e: ActivityNotFoundException) {
+        // Nothing can take text: the sheet has nothing to offer, so there is nothing to show either.
+    }
+}
+
+private fun Context.isInActivity(): Boolean = generateSequence(this) { (it as? ContextWrapper)?.baseContext }.any { it is Activity }
 
 @Composable
 internal fun ChatMessageRow(message: ChatMessage, isLast: Boolean, actions: ChatActions) {
@@ -62,15 +97,21 @@ internal fun ChatMessageRow(message: ChatMessage, isLast: Boolean, actions: Chat
     }
 }
 
+/**
+ * The question: a neutral grey bubble like ChatGPT's and Claude's, not the saturated primary container.
+ * It takes at most 85% of the row (and always leaves the 48 dp start gap); the email it was asked about
+ * stays inside, in a subdued colour.
+ */
 @Composable
 private fun UserBubble(text: String, context: AssistantContext?, onOpenThread: (String) -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(start = 48.dp), contentAlignment = Alignment.CenterEnd) {
+    val colors = MiuixTheme.colorScheme
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         Column(
             Modifier
-                .widthIn(max = 520.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(MiuixTheme.colorScheme.primaryContainer)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .bubbleWidth()
+                .clip(RoundedCornerShape(BUBBLE_CORNER))
+                .background(colors.surfaceContainerHighest)
+                .padding(horizontal = BUBBLE_PADDING_H, vertical = BUBBLE_PADDING_V),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (context != null) {
@@ -79,37 +120,50 @@ private fun UserBubble(text: String, context: AssistantContext?, onOpenThread: (
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(
-                        DamailIcons.Mail,
-                        contentDescription = null,
-                        Modifier.size(16.dp),
-                        tint = MiuixTheme.colorScheme.onPrimaryContainer,
-                    )
+                    Icon(DamailIcons.Mail, contentDescription = null, Modifier.size(16.dp), tint = colors.onSurfaceVariantSummary)
                     Text(
                         context.subject.ifBlank { stringResource(R.string.assistant_no_subject) },
-                        color = MiuixTheme.colorScheme.onPrimaryContainer,
+                        color = colors.onSurfaceVariantSummary,
                         fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            Text(text, color = MiuixTheme.colorScheme.onPrimaryContainer)
+            Text(text, color = colors.onSurface, fontSize = 16.sp, lineHeight = 22.sp)
         }
     }
+}
+
+/** At most [BUBBLE_SHARE] of the row, and never into the [BUBBLE_GAP] kept free on the start side. */
+private fun Modifier.bubbleWidth(): Modifier = layout { measurable, constraints ->
+    val widest =
+        if (constraints.hasBoundedWidth) {
+            minOf((constraints.maxWidth * BUBBLE_SHARE).roundToInt(), constraints.maxWidth - BUBBLE_GAP.roundToPx())
+                .coerceAtLeast(constraints.minWidth)
+        } else {
+            constraints.maxWidth
+        }
+    val placeable = measurable.measure(constraints.copy(maxWidth = widest))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
 @Composable
 private fun AssistantAnswer(message: ChatMessage, isLast: Boolean, actions: ChatActions) {
     val m = message.message
+    val thinking = m.thinking
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!message.streaming && !thinking.isNullOrBlank()) ThinkingBlock(thinking, m.thinkingMs)
         if (m.steps.isNotEmpty()) ToolSteps(m.steps, actions.onOpenOutbox)
         if (m.content.isNotEmpty()) {
-            AssistantMarkdown(m.content, message.streaming, actions.markdown, Modifier.fillMaxWidth())
+            AssistantMarkdown(m.content, message.streaming, actions.markdown, Modifier.fillMaxWidth(), actions.onCopy)
         } else if (message.streaming && m.steps.none { it.status == AssistantStepStatus.Running }) {
             Thinking()
         }
-        if (message.streaming) return@Column
+        if (message.streaming) {
+            if (m.content.isNotEmpty()) StreamingDot()
+            return@Column
+        }
 
         val failure = message.failure?.userMessage() ?: message.serverError
         if (failure != null) {
@@ -118,18 +172,48 @@ private fun AssistantAnswer(message: ChatMessage, isLast: Boolean, actions: Chat
             Text(stringResource(R.string.assistant_stopped), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp)
         }
         if (m.content.isNotEmpty()) {
-            Citations(m.content, actions.onCitation)
+            val cited = remember(m.content) { citedMessageIds(m.content) }
+            AnswerSources(cited, actions.lookup, actions.onCitation)
             AnswerActions(m.content, canRegenerate = isLast && failure == null, actions)
         }
     }
 }
 
+/** Waiting for the first words: the spinner and how long it has been, counted here so only this line redraws. */
 @Composable
 private fun Thinking() {
+    var seconds by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(TICK_MILLIS)
+            seconds++
+        }
+    }
+    val label =
+        if (seconds < 1) {
+            stringResource(R.string.assistant_thinking)
+        } else {
+            pluralStringResource(R.plurals.assistant_thinking_seconds, seconds, seconds)
+        }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         InfiniteProgressIndicator(color = MiuixTheme.colorScheme.primary, size = 16.dp, strokeWidth = 2.dp, orbitingDotSize = 3.dp)
-        Text(stringResource(R.string.assistant_thinking), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp)
+        Text(label, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp)
     }
+}
+
+/** A dot that pulses under the text while the answer is still coming, like Claude's; gone when it finishes. */
+@Composable
+private fun StreamingDot() {
+    val transition = rememberInfiniteTransition(label = "streaming dot")
+    val alpha by transition.animateFloat(
+        initialValue = DOT_ALPHA_LOW,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(DOT_PULSE_MILLIS, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "streaming dot alpha",
+    )
+    val color = MiuixTheme.colorScheme.onSurface
+    // The alpha is read while drawing, so the pulse never recomposes the row.
+    Box(Modifier.padding(vertical = 4.dp).size(DOT_SIZE).graphicsLayer { this.alpha = alpha }.background(color, CircleShape))
 }
 
 /** One short line, never a wall of text: the server's AI errors can carry a whole upstream response. */
@@ -148,54 +232,24 @@ private fun FailureLine(text: String, onRetry: (() -> Unit)?) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Citations(content: String, onCitation: (Long) -> Unit) {
-    val ids = remember(content) { citedMessageIds(content) }
-    if (ids.isEmpty()) return
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ids.forEach { id -> CitationChip(id, onCitation) }
-    }
-}
-
-@Composable
-private fun CitationChip(id: Long, onCitation: (Long) -> Unit) {
-    val label = stringResource(R.string.assistant_open_email)
-    Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-        Row(
-            Modifier
-                .clip(RoundedCornerShape(50))
-                .background(MiuixTheme.colorScheme.surfaceContainer)
-                .clickable(onClickLabel = label, role = Role.Button) { onCitation(id) }
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(DamailIcons.Mail, contentDescription = null, Modifier.size(14.dp), tint = MiuixTheme.colorScheme.primary)
-            Text("#$id", color = MiuixTheme.colorScheme.primary, fontSize = 13.sp)
-        }
-    }
-}
-
+/**
+ * Copy, share and (last answer only) regenerate. The icons are 20 dp in 44 dp targets; the row is pulled
+ * back by the space between the target's edge and the first icon's ink, so the ink starts where the text does.
+ */
 @Composable
 private fun AnswerActions(content: String, canRegenerate: Boolean, actions: ChatActions) {
-    Row {
-        IconButton(onClick = { actions.onCopy(content) }) {
-            Icon(
-                DamailIcons.Copy,
-                contentDescription = stringResource(CoreR.string.common_copy),
-                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-            )
-        }
-        if (canRegenerate) {
-            IconButton(onClick = actions.onRetry) {
-                Icon(
-                    DamailIcons.Refresh,
-                    contentDescription = stringResource(R.string.assistant_regenerate),
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                )
-            }
-        }
+    val tint = MiuixTheme.colorScheme.onSurfaceVariantActions
+    Row(Modifier.offset(x = -ACTION_INSET)) {
+        ActionButton(DamailIcons.Copy, stringResource(CoreR.string.common_copy), tint) { actions.onCopy(content) }
+        ActionButton(DamailIcons.Share, stringResource(R.string.assistant_share), tint) { actions.onShare(content) }
+        if (canRegenerate) ActionButton(DamailIcons.Refresh, stringResource(R.string.assistant_regenerate), tint, actions.onRetry)
+    }
+}
+
+@Composable
+private fun ActionButton(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit) {
+    IconButton(onClick = onClick, minWidth = ACTION_TARGET, minHeight = ACTION_TARGET) {
+        Icon(icon, contentDescription = description, Modifier.size(ACTION_ICON), tint = tint)
     }
 }
 
@@ -294,3 +348,20 @@ private fun StepRow(step: AssistantStep) {
 }
 
 private const val EXPANDED_ROTATION = 180f
+
+private val BUBBLE_CORNER = 20.dp
+private val BUBBLE_PADDING_H = 16.dp
+private val BUBBLE_PADDING_V = 10.dp
+private val BUBBLE_GAP = 48.dp
+private const val BUBBLE_SHARE = 0.85f
+
+private val ACTION_TARGET = 44.dp
+private val ACTION_ICON = 20.dp
+
+// (target - icon) / 2 plus the empty margin Material Symbols leave left of the glyph (120 of 960 units).
+private val ACTION_INSET = 14.dp
+
+private val DOT_SIZE = 9.dp
+private const val DOT_ALPHA_LOW = 0.25f
+private const val DOT_PULSE_MILLIS = 700
+private const val TICK_MILLIS = 1000L

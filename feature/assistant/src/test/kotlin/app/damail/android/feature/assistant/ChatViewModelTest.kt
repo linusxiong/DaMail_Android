@@ -513,6 +513,15 @@ class ChatViewModelTest {
         assertNull(vm.threadOfCitedMessage(13))
     }
 
+    @Test
+    fun `a cited email can be looked up for the sources list, null when it is gone`() = runTest {
+        val email = AssistantMessageRef(12, "thread-12", "Invoice")
+        gateway.citations[12] = email
+        val vm = vm()
+        assertEquals(email, vm.citedMessage(12))
+        assertNull(vm.citedMessage(13))
+    }
+
     // ---- coming back to the screen ----
 
     private fun conversation(id: Long, vararg contents: String) = AssistantConversation(

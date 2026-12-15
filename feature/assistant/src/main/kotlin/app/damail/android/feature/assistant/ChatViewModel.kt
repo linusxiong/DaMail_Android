@@ -9,6 +9,7 @@ import app.damail.android.core.model.AssistantConversation
 import app.damail.android.core.model.AssistantEffort
 import app.damail.android.core.model.AssistantEvent
 import app.damail.android.core.model.AssistantMessage
+import app.damail.android.core.model.AssistantMessageRef
 import app.damail.android.core.model.AssistantModels
 import app.damail.android.core.model.AssistantRole
 import app.damail.android.core.network.DamailException
@@ -243,12 +244,15 @@ class ChatViewModel(
 
     // ---- citations ----
 
-    /** Finds the thread of an email an answer cites (`[#123]`); null when it is gone or the lookup failed. */
-    suspend fun threadOfCitedMessage(messageId: Long): String? = try {
-        gateway.cited(messageId).threadId
+    /** The email an answer cites (`[#123]`); null when it is gone or the lookup failed. The repository remembers answers. */
+    suspend fun citedMessage(messageId: Long): AssistantMessageRef? = try {
+        gateway.cited(messageId)
     } catch (e: DamailException) {
         null
     }
+
+    /** Finds the thread of an email an answer cites; null when it is gone or the lookup failed. */
+    suspend fun threadOfCitedMessage(messageId: Long): String? = citedMessage(messageId)?.threadId
 
     // ---- loading ----
 

@@ -49,4 +49,15 @@
     <string name="assistant_suggest_draft_prompt">挑一封最需要我回复的邮件，帮我起草回复</string>
     <string name="assistant_suggest_draft_this">回复这封邮件</string>
     <string name="assistant_suggest_draft_this_prompt">帮我起草这封邮件的回复</string>
+
+    <string name="assistant_sources">来源</string>
+    <string name="assistant_sources_show_all">显示全部（%1$d）</string>
+    <string name="assistant_share">分享</string>
+    <string name="assistant_thought_process">思考过程</string>
+    <plurals name="assistant_thought_seconds">
+        <item quantity="other">已思考 %1$d 秒</item>
+    </plurals>
+    <plurals name="assistant_thinking_seconds">
+        <item quantity="other">正在思考… %1$d 秒</item>
+    </plurals>
 </resources>
