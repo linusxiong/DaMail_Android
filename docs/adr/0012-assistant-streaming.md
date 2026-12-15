@@ -37,6 +37,18 @@
     - 会话列表：助手标签**被选中且应用在前台**时取（`repeatOnLifecycle(RESUMED)`，切到这个标签、从后台回来、从对话页返回都会触发）；另有下拉刷新。
       正在进行的刷新不会再发一次。最初只写了 `LaunchedEffect(vm) { refresh() }`：标签页在 pager 里常驻组合，它每次启动只跑一次。
     - 对话页：回到前台时重新取这个会话；新对话还没有 id、正在生成回答、打开时的那次加载还没回来时都不取。取到的内容和已显示的相同则不重组。
+11. **回答的呈现**（2026-12-15，参照 ChatGPT、Claude 手机端；细节与尺寸见 [ui.md](../spec/ui.md)「助手对话」）：
+    - **引用改为编号**：`withCitationLinks` 把 `[#id]` 写成 `[n](damail-mail://id)`，n 是该邮件在**这条回答里**首次出现的顺序（流式时已出现的编号不会变，输出到一半的 `[#12` 仍被隐藏）。
+      行内小号上抬标记由自定义 `MarkdownAnnotator` 画：只改写这种链接，网页链接不受影响；全局的 `textLink` 样式不能用，它对所有链接生效。
+      回答下方不再是一堵 `#537 #538…` 的芯片墙，而是来源列表（编号徽标、主题、「发件人 · 日期」，先显示 3 行）；每行用 `produceState` 自己取邮件（`ChatActions.lookup` → `ChatViewModel.citedMessage` → `gateway.cited`，
+      仓库在进程内记住结果），所以只有显示出来的行才发请求，仍然是第 5 条「点击时才查 threadId」的同一条路径；取不到的行置灰不可点。
+    - **块间距自己排**：库的 `MarkdownSuccess` 在每个节点前放一个固定间距，换行符节点也算，首块上方还多一截；`block` 设成 12 dp 会变成 36 dp 的段间距。改用自己的 `success`（`answerBlocks`）逐块排，跳过换行符，
+      标题上方多留、下方少留；文字样式、内边距、尺寸全部走库的 `markdownTypography`/`markdownPadding`/`markdownDimens`，列表标记、代码块、表格用库给的组件钩子（`markdownComponents`）替换。
+    - **代码块复制**走 `LocalCodeCopy`（`AssistantMarkdown` 提供，值是 `ChatActions.onCopy`），组件本身是全屏一份的无状态实例，不随行变化。
+    - **思考折叠行**只给已结束且 `thinking` 非空的回答；仍然不为思考增量保留状态（第 3 条），所以本机刚流式生成完的回答没有思考文字，要等会话重新取回（回到前台）才显示。
+      等待首字时的秒数用该小组件内部的 `LaunchedEffect` 每秒一次，不进 ViewModel 状态。
+    - **流式指示**（脉动圆点）与秒数计时只让各自的小组件重组：圆点的透明度在 `graphicsLayer` 里读取；只有最后一行（流式那一行）的参数在变，其余行仍被跳过。
+    - 新增 `ChatActions.lookup`、`ChatActions.onShare`，仍是每个界面一份被 `remember` 的实例。
 
 ## 放弃的方案
 - **`navigator.replace` 带 id**：见 2。

@@ -75,12 +75,14 @@ fun ChatScreen(route: Route.AssistantChat) {
                 markdown = markdown,
                 onOpenThread = { navigator.push(Route.Thread(it)) },
                 onCitation = openCitation,
+                lookup = vm::citedMessage,
                 onCopy = { text ->
                     scope.launch {
                         clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, text)))
                         Toast.makeText(context, CoreR.string.common_copied, Toast.LENGTH_SHORT).show()
                     }
                 },
+                onShare = context::shareText,
                 onRetry = vm::retry,
                 onOpenOutbox = { navigator.push(Route.Outbox) },
             )
