@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -31,6 +32,7 @@ import app.damail.android.core.ui.component.SenderAvatar
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.MailFilter
 import app.damail.android.core.ui.navigation.Route
+import app.damail.android.core.ui.navigation.ScrollToTopOnTabReselect
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.Dates
 import app.damail.android.core.ui.util.userMessage
@@ -126,7 +128,9 @@ private fun OverviewList(state: OverviewUiState, today: LocalDate, padding: Padd
     val needsReplyTitle = stringResource(R.string.home_needs_reply)
     val importantTitle = stringResource(R.string.home_important_unread)
     val all = stringResource(R.string.home_all)
-    LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val listState = rememberLazyListState()
+    ScrollToTopOnTabReselect(listState)
+    LazyColumn(state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (state.error != null) {
             item(key = "error", contentType = "error") {
                 Row(

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -22,6 +24,7 @@ import app.damail.android.core.ui.component.glass.GlassTabBar
 import app.damail.android.core.ui.component.glass.GlassTabBarDefaults
 import app.damail.android.core.ui.component.glass.rememberGlassBackdrop
 import app.damail.android.core.ui.navigation.LocalNavigator
+import app.damail.android.core.ui.navigation.LocalTabReselect
 import app.damail.android.core.ui.navigation.MainTab
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.feature.assistant.AssistantTab
@@ -30,6 +33,8 @@ import app.damail.android.feature.mail.MailTab
 import app.damail.android.feature.settings.SettingsTab
 import app.damail.android.feature.settings.notifications.NotificationPermissionPrompt
 import com.kyant.backdrop.backdrops.layerBackdrop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 
@@ -71,16 +76,21 @@ fun MainScreen() {
             userScrollEnabled = false,
             overscrollEffect = null,
         ) { page ->
-            when (tabs[page]) {
-                MainTab.Mail -> MailTab(bottomInset = inset)
-                MainTab.Home -> HomeTab(bottomInset = inset)
-                MainTab.Assistant -> AssistantTab(bottomInset = inset)
-                MainTab.Settings -> SettingsTab(bottomInset = inset)
+            val tab = tabs[page]
+            // Re-taps on this page's own tab: its list scrolls to the top and its title expands again.
+            val reselect = remember(navigator, tab) { navigator.reselections.filter { it == tab }.map { } }
+            CompositionLocalProvider(LocalTabReselect provides reselect) {
+                when (tab) {
+                    MainTab.Mail -> MailTab(bottomInset = inset)
+                    MainTab.Home -> HomeTab(bottomInset = inset)
+                    MainTab.Assistant -> AssistantTab(bottomInset = inset)
+                    MainTab.Settings -> SettingsTab(bottomInset = inset)
+                }
             }
         }
         GlassTabBar(
             selectedIndex = navigator.tab.ordinal,
-            onSelect = { navigator.selectTab(tabs[it]) },
+            onSelect = { navigator.tapTab(tabs[it]) },
             tabsCount = tabs.size,
             backdrop = backdrop,
             modifier =
@@ -92,7 +102,7 @@ fun MainScreen() {
                 .fillMaxWidth(),
         ) {
             tabs.forEach { tab ->
-                GlassTab(selected = navigator.tab == tab, onClick = { navigator.selectTab(tab) }) {
+                GlassTab(selected = navigator.tab == tab, onClick = { navigator.tapTab(tab) }) {
                     val label = stringResource(tab.label())
                     Icon(tab.icon(), contentDescription = null)
                     Text(

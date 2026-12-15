@@ -1,5 +1,6 @@
 package app.damail.android.core.ui.component
 
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -19,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import app.damail.android.core.ui.R
 import app.damail.android.core.ui.component.glass.GradientBar
 import app.damail.android.core.ui.component.glass.rememberGlassBackdrop
+import app.damail.android.core.ui.navigation.LocalTabReselect
 import app.damail.android.core.ui.theme.DamailIcons
 import com.kyant.backdrop.backdrops.layerBackdrop
 import top.yukonga.miuix.kmp.basic.Icon
@@ -63,6 +66,18 @@ fun PageScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
+    if (largeTitle) {
+        // A re-tap on this page's tab (tab roots only) scrolls the list to the top; the collapsed
+        // title follows it back open, which a programmatic scroll would not do through nested scroll.
+        val reselect = LocalTabReselect.current
+        LaunchedEffect(reselect, scrollBehavior) {
+            reselect.collect {
+                val state = scrollBehavior.state
+                animate(initialValue = state.heightOffset, targetValue = 0f) { value, _ -> state.heightOffset = value }
+                state.contentOffset = 0f
+            }
+        }
+    }
     val backdrop = if (blurBar) rememberGlassBackdrop() else null
     // A page may supply its own leading icon (the mail tab's drawer button); otherwise Back when there is one.
     val leadingIcon: @Composable () -> Unit = navigationIcon ?: {

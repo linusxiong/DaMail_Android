@@ -38,8 +38,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** The DaMail project (the same repository the web app's About page links to). */
-internal const val PROJECT_URL = "https://github.com/gopkg-dev/damail"
+/** This Android client's repository: source, releases and the issue tracker for app feedback. */
+internal const val PROJECT_URL = "https://github.com/linusxiong/DaMail_Android"
 
 /** App version, the server's update status with release notes, project links, and licenses. */
 @Composable

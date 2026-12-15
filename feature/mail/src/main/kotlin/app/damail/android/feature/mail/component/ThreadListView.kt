@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import app.damail.android.core.ui.component.EmptyState
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
+import app.damail.android.core.ui.navigation.ScrollToTopOnTabReselect
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.userMessage
 import app.damail.android.feature.mail.R
@@ -78,6 +79,7 @@ internal fun ThreadListView(
     // A different list starts at the top, with its own scroll position.
     key(state.filter, state.unreadOnly) {
         val listState = rememberLazyListState()
+        ScrollToTopOnTabReselect(listState)
         val current = rememberUpdatedState(state)
         LaunchedEffect(listState) {
             snapshotFlow {

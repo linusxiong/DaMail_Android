@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +36,7 @@ import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.Route
+import app.damail.android.core.ui.navigation.ScrollToTopOnTabReselect
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.feature.settings.language.AppLanguage
 import app.damail.android.feature.settings.language.PlatformAppLanguageController
@@ -73,8 +75,10 @@ fun SettingsTab(bottomInset: Dp) {
 
     ToastEffect(if (state.localeSaveFailed) stringResource(R.string.settings_locale_save_failed) else null, vm::consumeLocaleSaveFailed)
 
+    val listState = rememberLazyListState()
+    ScrollToTopOnTabReselect(listState)
     PageScaffold(title = stringResource(R.string.settings_title), onBack = null, bottomInset = bottomInset) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = padding) {
             state.account?.let { account ->
                 item(key = "account", contentType = "card") {
                     SettingsCard {

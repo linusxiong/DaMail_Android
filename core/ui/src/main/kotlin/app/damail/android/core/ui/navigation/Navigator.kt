@@ -5,6 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import top.yukonga.miuix.kmp.nav.core.NavBackStack
 import top.yukonga.miuix.kmp.nav.core.NavKey
 
@@ -36,6 +39,16 @@ class Navigator(val backStack: NavBackStack, initialTab: MainTab = MainTab.Mail)
 
     fun selectTab(tab: MainTab) {
         this.tab = tab
+    }
+
+    private val reselectedTabs = MutableSharedFlow<MainTab>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Re-taps on the tab that is already selected ([LocalTabReselect]). */
+    val reselections: SharedFlow<MainTab> = reselectedTabs
+
+    /** A tap on the bottom bar: selects [tab], or asks it to scroll back to the top when it is already selected. */
+    fun tapTab(tab: MainTab) {
+        if (this.tab == tab) reselectedTabs.tryEmit(tab) else this.tab = tab
     }
 
     fun current(): NavKey? = backStack.lastOrNull()
