@@ -23,7 +23,7 @@
 |---|---|
 | 重定向到**另一个主机**（Cloudflare：`<team>.cloudflareaccess.com/cdn-cgi/access/login/…`） | 网关；**不跟随**，抛 `DamailException.Gated` |
 | 401/403 且 `Content-Type` 不是 JSON（DaMail 的错误永远是 `{"error"}`） | 网关 |
-| `/api/` 下 2xx 的 `text/html`（附件、`/raw`、`/api/auth/status` 除外） | 网关（登录页冒充 API） |
+| `/api/` 下 2xx 的 `text/html`（附件、`/raw`、`/api/auth/status`、`/api/admin/channels/webpush/vapid` 除外） | 网关（登录页冒充 API） |
 | 同主机的重定向（http→https、斜杠） | 普通重定向，照常跟随 |
 
 - 服务令牌：每个请求带 `CF-Access-Client-Id` 与 `CF-Access-Client-Secret`，**只发给与服务器协议、主机、端口完全一致的请求**；网关仍然拒绝则是「令牌被拒绝」。

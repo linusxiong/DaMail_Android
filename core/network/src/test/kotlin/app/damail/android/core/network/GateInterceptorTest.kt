@@ -141,7 +141,7 @@ class GateInterceptorTest {
     }
 
     @Test
-    fun `an HTML page where the API should answer JSON is a gate, except downloads and the status probe`() = runTest {
+    fun `an HTML page where the API should answer JSON is a gate, except downloads, the status probe and the Web Push key`() = runTest {
         val page = MockResponse.Builder().addHeader("Content-Type", "text/html; charset=utf-8").body("<html>sign in</html>").build()
         server.enqueue(page)
         gated()
@@ -161,6 +161,14 @@ class GateInterceptorTest {
         ).execute()
         assertEquals(200, response.code)
         response.close()
+
+        // The Web Push key (ADR 0026): a server without the route answers its web page; that means no push, not a gate.
+        server.enqueue(page)
+        val key = network.client.newCall(
+            Request.Builder().url("${PLACEHOLDER_BASE_URL}api/admin/channels/webpush/vapid").build(),
+        ).execute()
+        assertEquals(200, key.code)
+        key.close()
     }
 
     private suspend fun <T> protocolOrNull(block: suspend () -> T): Throwable = try {

@@ -34,6 +34,8 @@ DaMail 服务端 ──Web Push──▶ 推送服务器 ──▶ 分发器 ─
   否则设置里不显示入口）和 `items[].id`（确认自己的渠道还在）；只有 `types` 含 `webpush` 时才请求 `GET /api/admin/channels/webpush/vapid` 取服务端的 VAPID 公钥。
   **不能靠请求一个旧服务端可能没有的路由来探测**：官方镜像对未知的 `/api/admin/...` 路由不回 404，而回 SPA 的网页（`200 text/html`），网络层的访问网关检测
   （「本该是 JSON 的成功回答是 HTML」）会把它当成网关，App 每次启动都弹「需要访问权限」；
+  vapid 路由本身也不参与网关检测：它只在列表请求通过网关之后才请求，若列表含 `webpush` 而 vapid 回网页（比如上游评审时改了路由），
+  说明服务端没有这个路由，按「不支持」处理，不弹「需要访问权限」。这样服务端接口还没定稿时发布的 App 也不会出问题。
   `POST/PATCH/DELETE /api/admin/channels` 管理本机自己的 `webpush` 渠道，配置是 `{endpoint, p256dh, auth}`，事件只订阅 `message.received`
   （用户可以在网页端给这个渠道加别的事件，所以 PATCH 只发 `config`，不发 `events`、`enabled`、`name`），渠道名 `DaMail Android · <机型>`。
 - **何时启用**：已登录、App 里的通知开关开着、服务端支持 Web Push、系统里有分发器。其余情况只有原来的 15 分钟检查，

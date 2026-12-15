@@ -42,7 +42,7 @@
 2. **识别网关的回答**（`GateDetector`，对服务器主机的每一跳）：
    - 重定向到**另一个主机**（Cloudflare 的团队域，或 Authelia/Authentik 等的登录主机）；同主机重定向（http→https、斜杠）照常跟随；
    - 401/403 且**不是 JSON**（DaMail 的错误永远是 `{"error"}`）；
-   - `/api/` 下返回 `text/html`（附件与 `raw` 下载、`/api/auth/status` 除外）：登录页冒充了 API。
+   - `/api/` 下返回 `text/html`（附件与 `raw` 下载、`/api/auth/status`、Web Push 公钥 `…/webpush/vapid` 除外，后者见 ADR 0026）：登录页冒充了 API。
    命中就关闭响应并抛 `GateSignal`（继承 `ProtocolException`，OkHttp 不会重试），**不跟随重定向**，所以令牌和 Cookie 不会到达网关主机。
 3. **映射**：`apiCall`、`LiveEventSource`、`AssistantStream` 把 `GateSignal` 变成新的 `DamailException.Gated(info)`。它**继承 `Unauthorized`**：
    后台新邮件检查（`NewMailChecker` 对 `Unauthorized` 返回 Skipped）和 SSE 重连（遇到就停）不用改就会安静地跳过，不会循环、不会刷屏；

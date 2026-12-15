@@ -5,6 +5,7 @@ import app.damail.android.core.network.DamailException
 import app.damail.android.core.network.DamailNetwork
 import app.damail.android.core.network.ServerUrlSource
 import app.damail.android.core.network.SessionCookieJar
+import app.damail.android.core.network.api.AssistantApi
 import app.damail.android.core.network.api.ChannelsApi
 import app.damail.android.core.network.apiCall
 import kotlinx.coroutines.runBlocking
@@ -103,8 +104,18 @@ class ApiChannelGatewayGateTest {
     }
 
     @Test
-    fun `this is why the VAPID route is never probed - the web page looks like an access gate`() = runBlocking {
-        assertThrows(DamailException.Gated::class.java) { runBlocking { apiCall { network.service<ChannelsApi>().vapid() } } }
+    fun `a server that lists webpush but has no VAPID route is unsupported, not a gate`() = runBlocking {
+        // The API changed (for example in review upstream): the list says webpush, the key route is the web page.
+        channelsAnswer = """{"items":[{"id":7,"type":"webpush"}],"events":["test"],"types":["webhook","webpush"]}"""
+        val probe = gateway.probe()
+        assertEquals(ServerSupport.Unsupported, probe.support)
+        assertEquals(listOf("GET /api/admin/channels", "GET /api/admin/channels/webpush/vapid"), requests.toList())
+        assertNull("the app must not ask for access", network.accessGate.challenge.value)
+    }
+
+    @Test
+    fun `any other unknown API route still reads as a gate, which is why only the list is used to find out`() = runBlocking {
+        assertThrows(DamailException.Gated::class.java) { runBlocking { apiCall { network.service<AssistantApi>().models() } } }
         assertNotNull(network.accessGate.challenge.value)
     }
 }

@@ -87,12 +87,21 @@ internal object GateDetector {
 
     /**
      * Everything under `/api/` answers JSON except attachment and raw-message downloads, which may be any type.
-     * The sign-in probe (`/api/auth/status`) is left out: a site that answers it with HTML is simply not DaMail.
+     * Left out as well:
+     * - the sign-in probe (`/api/auth/status`): a site that answers it with HTML is simply not DaMail;
+     * - the Web Push key (ADR 0026): it is only asked for right after the channel list came through the gate, and a
+     *   server whose web page answers it does not have the route (its API changed), which means "no push", not a gate.
      */
     private fun expectsJson(url: HttpUrl, server: HttpUrl): Boolean {
         val path = url.encodedPath.removePrefix(server.encodedPath.trimEnd('/'))
-        return path.startsWith("/api/") && path != "/api/auth/status" && !path.contains("/attachments/") && !path.endsWith("/raw")
+        return path.startsWith("/api/") &&
+            path != "/api/auth/status" &&
+            path != WEB_PUSH_KEY_PATH &&
+            !path.contains("/attachments/") &&
+            !path.endsWith("/raw")
     }
+
+    private const val WEB_PUSH_KEY_PATH = "/api/admin/channels/webpush/vapid"
 
     private const val CLOUDFLARE_ACCESS_DOMAIN = ".cloudflareaccess.com"
 }
