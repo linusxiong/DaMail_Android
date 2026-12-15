@@ -38,15 +38,24 @@
 
 ## 模糊与液态玻璃
 - 依赖 Kyant 的 `io.github.kyant0:backdrop`（Apache-2.0，ADR 见 [adr](../adr/README.md) 的「主题与液态玻璃」）。我们停在 miuix 0.9.4，不用 0.9.5 的移植版。
-- **顶栏**：模糊开启时，`PageScaffold` 把内容录进一个 `layerBackdrop`，顶栏半透明（页面色 72%）叠在其模糊图上；
-  关闭时是不透明页面色。内容在顶栏下方滚动才看得到模糊；用 `Modifier.padding` 包住的内容只会看到页面色。
-  含 WebView 的页面（阅读页、网关登录页）**必须**传 `PageScaffold(blurBar = false)`：顶栏保持不透明，也不录制内容；
+- **顶栏**：渐变（KernelSU 的 `progressiveBlur` 顶栏的样子）。栏本身透明，背后是 `GradientBar`：模糊开启时，`PageScaffold` 把内容录进一个
+  `layerBackdrop`，栏后面铺「模糊图 × 纵向 alpha 蒙版 + 页面色渐变」，状态栏与标题处模糊、着色最强，向下逐渐透出内容，栏的下沿完全透明、没有边。
+  内容一页没滚动时栏后面只有页面色，所以展开的大标题是干净的。用 `Modifier.padding` 包住的内容只会看到页面色。
+  模糊关闭时只有页面色渐变（标题行几乎不透明，下沿为 0），不是一整条实色栏。
+  含 WebView 的页面（阅读页、网关登录页）**必须**传 `PageScaffold(blurBar = false)`：栏背后只有页面色渐变，不录制内容；
   WebView 被画进离屏图层会原生崩溃（ADR 0020）。
+- **标签页切换**：`MainScreen` 是一个 `HorizontalPager`，**只能点底栏切换，不能滑动**（邮件列表的行用横滑），切换用 miuix 的 `springAnimateToPage`，
+  四个标签始终存活（状态、滚动位置保留）。`Navigator.tab` 是唯一事实来源：pager 跟随它，底栏直接读它，所以点按的瞬间就是选中态，
+  不等动画结束；深链接、通知调用 `selectTab` 同样有滑动动画。
 - **底部标签栏**：悬浮胶囊（iOS 26 / Kyant `LiquidBottomTabs` 风格），在导航栏 inset 之上，两侧留边，最大宽度 420dp。图标 + 标签，
-  指示器可点按、可拖动，按下时放大并折射。标签页根把自己内容的录制结果通过 `GlassBackdropHost` 交给标签栏，**同一份录制**同时给顶栏和底栏，不重复录。
+  指示器可点按、可拖动，按下时放大并折射。`MainScreen` 对整个 pager 录一份交给标签栏（两页滑动错开时也对），每个页面另录自己的内容给自己的顶栏；栏从不进自己采样的录制。
+- **悬浮回复条（阅读页）**：「回复 / 全部回复（收件人多于一个才有）/ 转发」悬浮在阅读页底部，导航栏 inset 之上，作用于焦点邮件、否则最新展开的一封、否则最新一封；
+  每封邮件的「⋯」菜单里也有这三项。它是 `GlassActionBar`：与标签栏同一套胶囊、阴影、高光和按压动画，但**不取样背后的内容**（这一页有 WebView，不能录制）。
+  内容底部留 `GlassActionBarDefaults.Occupied`，最后几行不被盖住。
 - 降级：API 33+ 为 模糊 + 饱和 + 透镜折射；API 31–32 没有 RuntimeShader，库自己跳过透镜，只剩模糊与着色；
   设置里关闭模糊则是不透明的扁平胶囊，指示器仍可拖动。
-- 性能：动画值只在 draw/layout lambda 里读，不触发重组；录制只发生在页面内容（一份）和标签栏自身（小块）。
+- 性能：动画值只在 draw/layout lambda 里读，不触发重组（pager 的偏移量、栏高、按压进度都只在 draw/layout 里读）；
+  录制只发生在 pager（一份）、各页内容（每页一份，只给自己的顶栏）和标签栏自身（小块）。
 
 ## 文案
 - 所有文字放 `strings.xml`，英文在 `values/`，简体中文在 `values-zh-rCN/`，两份必须同步。

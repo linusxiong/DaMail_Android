@@ -135,8 +135,21 @@
 - **Kyant `rememberLayerBackdrop(onDraw = …)` 的 lambda 必须 `remember`。** 它按 lambda 的身份缓存 `LayerBackdrop`，每次重组都传新 lambda，
   录制结果就被丢掉重来（顶栏闪烁）。同理，`drawBackdrop` 的 `shape`/`effects` lambda 若捕获会变的值，要提到外面或 `remember`，
   否则每次重组都重建效果（`ShapeProvider` 没有 `equals`）。
+- **用 `HorizontalPager` 做标签页后，「谁把录制交给标签栏」要重新想。** 原来每个页面的 `PageScaffold` 把自己的录制发布给标签栏；pager 同时组合四页，
+  最后一个发布的赢，滑动中两页错开时也只有一页的画面。规则：标签栏用对整个 pager 的一份录制；页面各自的录制只给自己的顶栏。
+- **`ThreadScreen` 的回复按钮在每封邮件的正文里，长邮件要滚到底才能点。** 改成悬浮条（`GlassActionBar`）之后，页面底部要留 `Occupied` 的空间，Snackbar 也要抬到条的上方；
+  这一页有 WebView，条**不能取样**（`drawBackdrop(emptyBackdrop())`，只画色、高光、阴影）。
 - **玻璃效果的取样源只录页面内容，不能包含画它的栏。** 把 `layerBackdrop` 套在整页（含顶栏）上，栏会取样到自己上一帧的画面。
   规则：`layerBackdrop` 只加在内容容器上，栏是它的兄弟；多个栏共用一份录制（`GlassBackdropHost`），不要各录一份。
+
+- **共享模拟器（`-gpu swiftshader_indirect`）在我们改动的构建上反复原生段错误，整个模拟器进程消失，重启后装好的 App 也没了。** `dmesg` 里是 `qemu-system-x86_64-headless: RenderThread: potentially unexpected fatal signal 11`
+  （swiftshader 的纹理采样代码按表偏移读内存）。同一台宿主上，基线 APK 的对照没崩；我们的构建几分钟内崩了七八次，触发点随构建变化：带比栏高 14dp 且键盘弹出时、pager 主页首帧、甚至欢迎页，
+  没有稳定的最小复现，所以**没有定位到根因**：用临时开关关掉溢出、模糊录制、`DstIn` 蒙版、渐变、pager 预载的各种组合，仍有崩在欢迎页（那里没有我们的任何界面）；只有 `-gpu guest` 下一直稳定。怀疑与宿主满载（负载 10–28）下的并发渲染有关，没能证实。
+  规则：改了含 `RenderEffect`、离屏层、渐变的绘制后，**先在自己的模拟器实例上试**，不要在共享模拟器上试（会害所有人）：复制 `damail33.avd` 到别处，
+  `ANDROID_AVD_HOME=<目录> emulator -avd <名字> -port 5556 -no-window -no-audio -gpu guest -memory 2560 -no-snapshot`（`guest` 慢但不经过宿主的 swiftshader，要配 `settings put global hide_error_dialogs 1`
+  挡住 SystemUI 的无响应弹窗），序列号用 `emulator-5556`（不是共享的 5554，更不是真机）。崩溃后 App 与登录会丢，用脚本重装并走一遍向导。
+  `run-as <包名> sh -c '…'` 能给调试版写文件，拿来做临时的开关（用完删掉）。
+- **顶栏渐变带与栏等高，不要多铺一截。** 曾让带比测得的栏高多 14dp（画到父级边界外）；它没有必要（渐变本来就在栏的下沿归零），而且是上面那串崩溃里最先复现的一个组合。
 
 - **miuix 的 `colorScheme.surface` 不是「卡片色」。** 浅色下它是页面灰（F7F7F7），深色下是纯黑，抽屉面板用它与页面分不出层次（深色下只剩遮罩后页面的文字轮廓）。
   规则：浮层面板、卡片用 `surfaceContainer`（浅色白、深色 242424）；`primaryContainer` 是饱和蓝不是浅底，选中底色用 `primary.copy(alpha = 0.14f)`。

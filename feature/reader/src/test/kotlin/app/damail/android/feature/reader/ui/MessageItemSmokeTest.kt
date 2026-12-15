@@ -57,7 +57,8 @@ class MessageItemSmokeTest {
             }
         }
         compose.onNodeWithText("High risk: suspected phishing email").assertExists()
-        compose.onNodeWithText("Reply").assertExists()
+        // Reply and Forward float over the page (ThreadScreen); a message no longer carries buttons of its own.
+        compose.onAllNodesWithText("Reply").assertCountEquals(0)
         compose.onNodeWithText("Short summary").assertExists()
         compose.onNodeWithText("123456", substring = true).assertExists()
         compose.onNodeWithText("text 2").assertExists()
@@ -100,6 +101,6 @@ class MessageItemSmokeTest {
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithText("Reply").assertExists()
+        compose.onAllNodesWithText("Forward").assertCountEquals(0)
     }
 }
