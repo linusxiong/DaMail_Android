@@ -1,6 +1,10 @@
 package app.damail.android.feature.reader.data
 
 import app.damail.android.core.network.DamailException
+import app.damail.android.core.network.GateInfo
+import app.damail.android.core.network.GateProvider
+import app.damail.android.core.network.GateReason
+import app.damail.android.core.network.GateSignal
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -86,6 +90,27 @@ class AttachmentFilesTest {
         } catch (e: DamailException.Unauthorized) {
             // expected
         }
+    }
+
+    @Test fun `an access gate in front of the server is reported as a gate, not a network failure`() = runBlocking {
+        val gate = GateInfo(GateReason.SignInRequired, GateProvider.Cloudflare, "team.example.com")
+        val gated =
+            AttachmentFiles(
+                client = OkHttpClient.Builder().addNetworkInterceptor { throw GateSignal(gate) }.build(),
+                cacheRoot = { cacheRoot },
+                urlFor = { server.url(it) },
+                saver = { _, _, _ -> true },
+                mimeType = { _, declared -> declared },
+                clock = { now },
+            )
+        server.enqueue(MockResponse.Builder().body("never read").build())
+        try {
+            gated.download(1, 0, "a.txt")
+            fail("expected a failure")
+        } catch (e: DamailException.Gated) {
+            assertEquals(gate, e.info)
+        }
+        assertEquals(emptyList<String>(), File(cacheRoot, "attachments/1-0").list()?.toList().orEmpty())
     }
 
     @Test fun `the original source downloads as an eml`() = runBlocking {

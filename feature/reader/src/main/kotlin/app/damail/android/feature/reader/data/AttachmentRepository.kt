@@ -2,6 +2,7 @@ package app.damail.android.feature.reader.data
 
 import app.damail.android.core.data.AppGraph
 import app.damail.android.core.network.DamailException
+import app.damail.android.core.network.toDamailException
 import app.damail.android.feature.reader.share.MediaStoreSaver
 import app.damail.android.feature.reader.share.ShareFiles
 import kotlinx.coroutines.CoroutineDispatcher
@@ -92,7 +93,8 @@ class AttachmentFiles(
             target
         } catch (e: IOException) {
             partial.delete()
-            throw DamailException.Network(e)
+            // An access gate (e.g. an expired Cloudflare Access cookie) is not a network failure.
+            throw e.toDamailException()
         } catch (e: DamailException) {
             partial.delete()
             throw e
