@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -18,7 +19,14 @@ enum class ThemeMode { System, Light, Dark }
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.System,
-    val dynamicColor: Boolean = true,
+    /** Monet (wallpaper or seed based) colors. Off by default: the plain miuix palette. */
+    val dynamicColor: Boolean = false,
+    /** ARGB seed for Monet; 0 = the system wallpaper colors. Only used while [dynamicColor] is on. */
+    val keyColor: Int = 0,
+    /** Black page background in the dark theme (only visible with Monet, whose dark surface is tinted). */
+    val pureBlack: Boolean = false,
+    /** Blurred translucent top bar and liquid-glass bottom tabs. */
+    val blur: Boolean = true,
     val notifications: Boolean = true,
     val loadRemoteImages: Boolean = false,
 )
@@ -27,6 +35,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     private object Keys {
         val theme = stringPreferencesKey("theme_mode")
         val dynamic = booleanPreferencesKey("dynamic_color")
+        val keyColor = intPreferencesKey("theme_key_color")
+        val pureBlack = booleanPreferencesKey("theme_pure_black")
+        val blur = booleanPreferencesKey("theme_blur")
         val notifications = booleanPreferencesKey("notifications")
         val remoteImages = booleanPreferencesKey("load_remote_images")
         val notificationPrompted = booleanPreferencesKey("notification_prompted")
@@ -39,6 +50,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
                 AppSettings(
                     themeMode = p[Keys.theme]?.let { v -> ThemeMode.entries.firstOrNull { it.name == v } } ?: d.themeMode,
                     dynamicColor = p[Keys.dynamic] ?: d.dynamicColor,
+                    keyColor = p[Keys.keyColor] ?: d.keyColor,
+                    pureBlack = p[Keys.pureBlack] ?: d.pureBlack,
+                    blur = p[Keys.blur] ?: d.blur,
                     notifications = p[Keys.notifications] ?: d.notifications,
                     loadRemoteImages = p[Keys.remoteImages] ?: d.loadRemoteImages,
                 )
@@ -47,6 +61,12 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     suspend fun setThemeMode(value: ThemeMode) = store.edit { it[Keys.theme] = value.name }
 
     suspend fun setDynamicColor(value: Boolean) = store.edit { it[Keys.dynamic] = value }
+
+    suspend fun setKeyColor(value: Int) = store.edit { it[Keys.keyColor] = value }
+
+    suspend fun setPureBlack(value: Boolean) = store.edit { it[Keys.pureBlack] = value }
+
+    suspend fun setBlur(value: Boolean) = store.edit { it[Keys.blur] = value }
 
     suspend fun setNotifications(value: Boolean) = store.edit { it[Keys.notifications] = value }
 

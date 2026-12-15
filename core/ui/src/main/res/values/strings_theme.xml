@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Monet seed names (Appearance); also content descriptions of the swatches -->
+    <string name="common_color_default">Default</string>
+    <string name="common_color_red">Red</string>
+    <string name="common_color_pink">Pink</string>
+    <string name="common_color_purple">Purple</string>
+    <string name="common_color_indigo">Indigo</string>
+    <string name="common_color_blue">Blue</string>
+    <string name="common_color_teal">Teal</string>
+    <string name="common_color_green">Green</string>
+    <string name="common_color_amber">Amber</string>
+    <string name="common_color_orange">Orange</string>
+    <string name="common_color_brown">Brown</string>
+    <string name="common_color_sakura">Sakura</string>
+</resources>

@@ -3,9 +3,11 @@ package app.damail.android.feature.settings.ui
 import android.app.LocaleManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
@@ -119,12 +121,38 @@ class SettingsScreensTest {
     }
 
     @Test
-    fun `appearance switch persists dynamic color`() {
+    fun `appearance switch persists monet and reveals its options`() {
         show { AppearanceScreen() }
         compose.onNodeWithText("Mode").assertIsDisplayed()
-        compose.onNodeWithText("Dynamic color").performClick()
+        compose.onAllNodesWithText("Key color").assertCountEquals(0)
+        compose.onNodeWithText("Monet").performClick()
         compose.waitForIdle()
-        compose.waitUntil(5_000) { !storedSettings().dynamicColor }
+        compose.waitUntil(5_000) { storedSettings().dynamicColor }
+        compose.onNodeWithText("Key color").assertIsDisplayed()
+        compose.onNodeWithText("Pure black").assertIsDisplayed()
+    }
+
+    @Test
+    fun `appearance key color and blur are persisted`() {
+        show { AppearanceScreen() }
+        compose.onNodeWithText("Monet").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Key color").fetchSemanticsNodes().isNotEmpty() }
+        // Let the reveal animation finish before tapping a swatch inside it.
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Blue").performClick()
+        awaitStored { it.keyColor == 0xFF2196F3.toInt() }
+        compose.onNodeWithText("Blur").performClick()
+        awaitStored { !it.blur }
+    }
+
+    /** Polls the store, letting the UI thread idle between reads (the write lands on a background thread). */
+    private fun awaitStored(timeoutMs: Long = 15_000, predicate: (AppSettings) -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (!predicate(storedSettings())) {
+            check(System.currentTimeMillis() < deadline) { "the store never reached the expected state: ${storedSettings()}" }
+            compose.waitForIdle()
+            Thread.sleep(50)
+        }
     }
 
     @Test
