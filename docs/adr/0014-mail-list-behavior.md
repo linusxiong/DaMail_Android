@@ -20,7 +20,7 @@
   只在归档有意义的列表里提供归档（收件箱类视图、邮箱收件箱）。
 - **垃圾邮件**：`threads/batch` 没有 `junk`，用 `GET /threads/:id` 取邮件 id 后走 `messages/batch`。网页没有这个入口，App 作为扩展提供（多选栏的「更多」里）。
 - **视图选择器**（视图、分类、标签、邮箱及其文件夹）不是标题下拉：条目多，要计数，要能滚动。最初是底部弹层，现已改为 Gmail 式的左侧抽屉
-  （见 [XXXX](XXXX-drawer-navigation.md)），内容与计数规则不变。导航数据（账号、文件夹、标签、分类、统计）
+  （见 [0023](0023-drawer-navigation.md)），内容与计数规则不变。导航数据（账号、文件夹、标签、分类、统计）
   放在仓库的一个 `StateFlow<MailNav>` 里，所有邮件页共享；各部分独立刷新，没变化时不换实例。
 - **搜索**：`SearchSyntax.kt` 逐行移植 `web/src/lib/search.ts`（中文写法 ↔ 英文语法、补全、条件增删），测试移植自 `web/test/search.test.ts`。
   输入框内容（含光标位置）留在 Compose 里，不经 ViewModel 往返（输入法组合态）；提交时转成英文语法，显示时再转回界面语言。
