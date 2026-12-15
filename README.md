@@ -23,7 +23,12 @@
 ## 下载
 
 - [GitHub Releases](https://github.com/linusxiong/DaMail_Android/releases)
-- F-Droid（审核中）
+- [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/linusxiong/DaMail_Android)
+- F-Droid 源（F-Droid、Droid-ify、Neo Store 中添加）：
+
+  ```
+  https://linusxiong.github.io/DaMail_Android/repo?fingerprint=cc22c5297dcb4f582981e379476f2c96eaa120f028cfc00dcfe65142e6c0d3ed
+  ```
 
 需要 Android 12 及以上，以及一台 DaMail 服务器。
 

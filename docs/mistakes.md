@@ -56,6 +56,11 @@
   规则：`tools/gradlew-locked` 以 `nice -n 10` 运行并限制 `--max-workers=8`；模拟器以 `nice -n -5`、`-memory 2048`
   启动，并由守护脚本在消失后自动拉起（用户数据保留，`adb reverse` 要重做）；看到 `hanging thread` 先查
   `/proc/pressure/memory`；测试实例重启后执行 `tools/testenv/up.sh` 并重新灌数据。
+- **定发布渠道前没读商店的收录政策。** 计划首发上官方 F-Droid，到提交时才发现要求公开开发满 6 个月；备选的 IzzyOnDroid
+  不收 AI 参与编写或接入 LLM 的应用。规则：选渠道时先读收录政策（官方 F-Droid Inclusion Policy、IzzyOnDroid
+  App Inclusion Policy），把限制写进 ADR 再动手。
+- **Python heredoc 里又写了 `<<EOF`。** 外层 `python3 - <<'EOF'` 在内层第一行 `EOF` 处就结束，整条命令语法错误。
+  规则：外层 heredoc 用独有的结束符（`PYEOF`），或把脚本写成文件再执行。
 - **`adb shell cmd uimode night yes` 改的是整台共享模拟器的深色模式，所有代理的截图都会变。** 规则：验收深色后立刻改回 `cmd uimode night no`，并释放模拟器锁。
 - **用 `adb input` 脚本截图时，根页面上的「返回」会退出应用，之后的点击落到启动器、Google 应用上**（截图里全是别的应用，还可能误点）。
   规则：每一步前用 `uiautomator dump` 按文字/`content-desc` 找控件再点（脚本里带等待），返回用点「返回」按钮而不是返回键，

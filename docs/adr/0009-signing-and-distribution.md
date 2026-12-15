@@ -25,4 +25,4 @@
 - **云 KMS/HSM 签名**：对本项目过重。
 
 ## 影响
-发布流程见 [release.md](../spec/release.md)。
+发布流程见 [release.md](../spec/release.md)。F-Droid 渠道的调整见 [0025](0025-fdroid-channels.md)：先自建源，官方 F-Droid 满足收录条件后再提交。
