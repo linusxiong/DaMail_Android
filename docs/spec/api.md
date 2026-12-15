@@ -201,6 +201,21 @@ PATCH 的请求体：**每次发送全部可编辑字段**（`DraftFields.toPatc
 
 后台新邮件检查的行为见 [ADR 0013](../adr/0013-settings-and-background-notifications.md)；通知点击进入会话的 Intent 形状见 [security.md](security.md)。
 
+### Web Push 渠道（UnifiedPush，[ADR 0026](../adr/0026-unifiedpush.md)）
+模型 `core/model/.../Channels.kt`，接口 `core/network/.../api/ChannelsApi.kt`。只接受会话 Cookie（API Key 返回 401）。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/admin/channels/webpush/vapid` | `{publicKey}`（base64url，未压缩 P-256，87 字符）；第一次调用时服务端生成密钥对。**404 = 服务端不支持 Web Push**，App 据此不显示入口也不注册；200 但不是 JSON 同样按不支持处理；网络错误、5xx、网关、401 按「未知」处理，什么都不改 |
+| POST | `/api/admin/channels` | `{name: "DaMail Android · <机型>", type: "webpush", config: {endpoint, p256dh, auth}, events: ["message.received"], enabled: true}` → 201，只用返回的 `id` |
+| PATCH | `/api/admin/channels/:id` | `{config: {endpoint, p256dh, auth}}`（端点或密钥变了）→ 200；**404 = 渠道已不存在**（服务端在推送服务器回 404/410 时自己删除），App 改为 `POST` |
+| DELETE | `/api/admin/channels/:id` | `{ok:true}`，渠道不存在时也是 200。退出登录前和关闭开关时调用（最多等 3 秒，失败照常继续） |
+
+- `endpoint` 是推送服务器给的能力 URL，`p256dh`（未压缩 P-256 公钥）和 `auth`（16 字节）是连接库为这次注册生成的密钥，三者都是 base64url。
+  `WebPushConfig.toString()` 不输出它们；日志里也不记录。
+- 推送正文是服务端 `webhook` 同形的 JSON：`{event, title, body, url?, copy?, data?, timestamp}`，明文不超过 3800 字节。
+  App 只读 `event`、`title`、`body`；`message.received`/`message.important` 触发一次新邮件检查，其余事件原样显示。
+
 ## 概览、统计、报告、联系人、订阅（feature:home、feature:people）
 
 模型见 `core/model/.../Insights.kt`、`People.kt`，接口见 `core/network/.../api/InsightsApi.kt`、`PeopleApi.kt`。

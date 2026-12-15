@@ -1,0 +1,46 @@
+package app.damail.android.core.model
+
+import kotlinx.serialization.Serializable
+
+/** `GET /api/admin/channels/webpush/vapid`: the server's VAPID public key (base64url, uncompressed P-256). */
+@Serializable
+data class VapidKey(val publicKey: String)
+
+/**
+ * The `config` of a `webpush` channel: a push endpoint and the subscriber's keys (RFC 8291), both base64url.
+ * The endpoint is a capability URL: treat it like a password and never log it.
+ */
+@Serializable
+data class WebPushConfig(val endpoint: String, val p256dh: String, val auth: String) {
+    // Data classes print their fields; this one holds a capability URL and a secret.
+    override fun toString(): String = "WebPushConfig(…)"
+}
+
+/** `POST /api/admin/channels` for a `webpush` channel. */
+@Serializable
+data class WebPushChannelRequest(
+    val name: String,
+    val config: WebPushConfig,
+    val events: List<String>,
+    val enabled: Boolean = true,
+    val type: String = "webpush",
+)
+
+/** `PATCH /api/admin/channels/:id`; a field left null is not sent and stays as it is. */
+@Serializable
+data class ChannelPatch(
+    val config: WebPushConfig? = null,
+    val name: String? = null,
+    val events: List<String>? = null,
+    val enabled: Boolean? = null,
+)
+
+/** A notification channel as the server returns it (config is masked there). Clients only rely on [id]. */
+@Serializable
+data class NotifyChannel(
+    val id: Long,
+    val name: String = "",
+    val type: String = "",
+    val events: List<String> = emptyList(),
+    val enabled: Boolean = true,
+)
