@@ -8,20 +8,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
-import app.damail.android.core.ui.component.glass.GlassBackdropHost
 import app.damail.android.core.ui.component.glass.GlassTab
 import app.damail.android.core.ui.component.glass.GlassTabBar
 import app.damail.android.core.ui.component.glass.GlassTabBarDefaults
-import app.damail.android.core.ui.component.glass.LocalGlassBackdropHost
+import app.damail.android.core.ui.component.glass.rememberGlassBackdrop
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.MainTab
 import app.damail.android.core.ui.theme.DamailIcons
@@ -30,44 +29,60 @@ import app.damail.android.feature.home.HomeTab
 import app.damail.android.feature.mail.MailTab
 import app.damail.android.feature.settings.SettingsTab
 import app.damail.android.feature.settings.notifications.NotificationPermissionPrompt
+import com.kyant.backdrop.backdrops.layerBackdrop
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 
 /**
- * Tabbed home. Each tab is its own page with its own top bar; tab state survives switching via a
- * SaveableStateHolder (no pager: rows in the mail list use horizontal swipes).
+ * Tabbed home: a [HorizontalPager] with one page per tab, switched only by the tab bar (no swiping:
+ * rows in the mail list use horizontal swipes) with a spring slide, like KernelSU. Every tab stays
+ * composed, so its state and scroll position survive a switch. `Navigator.tab` is the source of
+ * truth; the pager follows it ([FollowSelectedTab]) and the bar reads it directly, so the selected
+ * tab changes the moment the bar is tapped, not when the slide settles.
  *
- * The tab bar is a floating glass capsule over the page. The page is laid out under it and receives
+ * The tab bar is a floating glass capsule over the pager. The pages are laid out under it and receive
  * the space it occupies as `bottomInset` (bar, gap and navigation bar inset), so the last list item
- * and the mail FAB clear the bar while the rest of the content scrolls behind it. The page
- * publishes its content recording through [GlassBackdropHost] for the capsule to refract.
+ * and the mail FAB clear the bar while the rest of the content scrolls behind it. The whole pager is
+ * recorded once for the capsule to refract (also while two pages are sliding past each other); each
+ * page records its own content separately for its top bar.
  */
 @Composable
 fun MainScreen() {
     val navigator = LocalNavigator.current
-    val holder = rememberSaveableStateHolder()
-    val backdropHost = remember { GlassBackdropHost() }
     val tabs = MainTab.entries
+    val pagerState = rememberPagerState(initialPage = navigator.tab.ordinal) { tabs.size }
+    FollowSelectedTab(pagerState, navigator.tab)
+    val preloaded = rememberPreloadedPages(tabs.size - 1)
+    val backdrop = rememberGlassBackdrop()
     val navigationBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val inset = GlassTabBarDefaults.occupied(navigationBarInset)
     // One-time notification permission request after sign-in (Android 13+).
     NotificationPermissionPrompt()
     Box(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalGlassBackdropHost provides backdropHost) {
-            holder.SaveableStateProvider(navigator.tab) {
-                when (navigator.tab) {
-                    MainTab.Mail -> MailTab(bottomInset = inset)
-                    MainTab.Home -> HomeTab(bottomInset = inset)
-                    MainTab.Assistant -> AssistantTab(bottomInset = inset)
-                    MainTab.Settings -> SettingsTab(bottomInset = inset)
-                }
+        HorizontalPager(
+            state = pagerState,
+            modifier =
+            Modifier
+                .fillMaxSize()
+                // The empty graphicsLayer gives the pages one render node that the recording references
+                // instead of drawing them a second time.
+                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop).graphicsLayer { } else Modifier),
+            beyondViewportPageCount = preloaded,
+            userScrollEnabled = false,
+            overscrollEffect = null,
+        ) { page ->
+            when (tabs[page]) {
+                MainTab.Mail -> MailTab(bottomInset = inset)
+                MainTab.Home -> HomeTab(bottomInset = inset)
+                MainTab.Assistant -> AssistantTab(bottomInset = inset)
+                MainTab.Settings -> SettingsTab(bottomInset = inset)
             }
         }
         GlassTabBar(
             selectedIndex = navigator.tab.ordinal,
             onSelect = { navigator.selectTab(tabs[it]) },
             tabsCount = tabs.size,
-            backdrop = backdropHost.backdrop,
+            backdrop = backdrop,
             modifier =
             Modifier
                 .align(Alignment.BottomCenter)
