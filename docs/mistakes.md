@@ -234,6 +234,8 @@
   列表「滚不动」其实是测试没点到它（几乎被当成产品 bug）。规则：被滚动的容器加 `fillMaxSize()`，并先写一个「裸 Column 能滚」的对照用例。
 - **`performClick()` 之后直接 `waitUntil { 读状态 }` 永远等不到**：点击事件要主线程消息队列处理过才生效，`waitUntil` 不会处理。
   规则：点击后先 `waitForIdle()` 再轮询；读 DataStore 用 `runBlocking(Dispatchers.Default) { … }`，不要在主线程 `runBlocking`。
+  只在轮询前 `waitForIdle()` 一次也不够：本机能过，GitHub Actions 上超时，挡住了 v1.0.0 的发布。规则：用每轮都 `waitForIdle()` 的轮询
+  （`SettingsScreensTest.awaitStored`，15 秒），不要用 `compose.waitUntil(5_000) { 读存储 }`。
 - **阅读页的滚动只用短邮件验证过，长邮件和长会话一次都没试。** 上一轮模拟器检查只打开了几行的邮件，页面本来就不用滚，「整页滚动」和「WebView 自适应高度」
   都没有被检验到，用户在真机上打开第一封长邮件才发现不能下滑。规则：改动滚动、高度、手势相关的代码，种子数据里必须有长 HTML 简报（宽表格加图片）和多封长邮件的会话
   （`tools/testenv/seed_reader.py --long`），并且**分别从正文和从头部各划一次**，对比划前划后的截图，再看日志里的滚动值；纯文本邮件和 HTML 邮件各一封，

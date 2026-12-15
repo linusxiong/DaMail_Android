@@ -126,8 +126,7 @@ class SettingsScreensTest {
         compose.onNodeWithText("Mode").assertIsDisplayed()
         compose.onAllNodesWithText("Key color").assertCountEquals(0)
         compose.onNodeWithText("Monet").performClick()
-        compose.waitForIdle()
-        compose.waitUntil(5_000) { storedSettings().dynamicColor }
+        awaitStored { it.dynamicColor }
         compose.onNodeWithText("Key color").assertIsDisplayed()
         compose.onNodeWithText("Pure black").assertIsDisplayed()
     }
@@ -161,8 +160,7 @@ class SettingsScreensTest {
         compose.onNodeWithText("Mode").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Dark").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Dark").performClick()
-        compose.waitForIdle()
-        compose.waitUntil(5_000) { storedSettings().themeMode == ThemeMode.Dark }
+        awaitStored { it.themeMode == ThemeMode.Dark }
     }
 
     @Test
@@ -171,8 +169,7 @@ class SettingsScreensTest {
         compose.onNodeWithText("New mail").assertIsDisplayed()
         compose.onNodeWithText("System notification settings").assertIsDisplayed()
         compose.onNodeWithText("New mail").performClick()
-        compose.waitForIdle()
-        compose.waitUntil(5_000) { !storedSettings().notifications }
+        awaitStored { !it.notifications }
     }
 
     @Test
