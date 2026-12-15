@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -74,15 +73,8 @@ fun SettingsTab(bottomInset: Dp) {
 
     ToastEffect(if (state.localeSaveFailed) stringResource(R.string.settings_locale_save_failed) else null, vm::consumeLocaleSaveFailed)
 
-    // The account card arrives after the first frame and is inserted above what is already shown; the list then keeps
-    // the old first item in place and starts one card down. Back to the top once, unless the user already scrolled.
-    val listState = rememberLazyListState()
-    val hasAccount = state.account != null
-    LaunchedEffect(hasAccount) {
-        if (hasAccount && listState.firstVisibleItemIndex == 1 && listState.firstVisibleItemScrollOffset == 0) listState.scrollToItem(0)
-    }
     PageScaffold(title = stringResource(R.string.settings_title), onBack = null, bottomInset = bottomInset) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = padding) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             state.account?.let { account ->
                 item(key = "account", contentType = "card") {
                     SettingsCard {

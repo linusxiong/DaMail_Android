@@ -43,6 +43,9 @@ fun displayHost(serverUrl: String): String {
     return url.host + port + url.encodedPath.trimEnd('/')
 }
 
+private fun accountOf(session: SessionState): AccountInfo? =
+    (session as? SessionState.SignedIn)?.session?.let { AccountInfo(it.username, displayHost(it.serverUrl)) }
+
 class SettingsViewModel(
     sessions: Flow<SessionState>,
     settings: Flow<AppSettings>,
@@ -59,14 +62,23 @@ class SettingsViewModel(
     val state: StateFlow<SettingsUiState> =
         combine(sessions, settings, currentLanguage, localeSaveFailed) { session, prefs, lang, failed ->
             SettingsUiState(
-                account = (session as? SessionState.SignedIn)?.session?.let { AccountInfo(it.username, displayHost(it.serverUrl)) },
+                account = accountOf(session),
                 themeMode = prefs.themeMode,
                 notifications = prefs.notifications,
                 language = lang,
                 perAppLanguage = language.perApp,
                 localeSaveFailed = failed,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState(perAppLanguage = language.perApp))
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            // The account is known at once when the session is a state flow: a card that appears a frame later is inserted
+            // above the list's first item, and the list then stays scrolled one card down under the top bar.
+            SettingsUiState(
+                account = ((sessions as? StateFlow<*>)?.value as? SessionState)?.let(::accountOf),
+                perAppLanguage = language.perApp,
+            ),
+        )
 
     init {
         viewModelScope.launch(ioDispatcher) { currentLanguage.value = language.current() }
