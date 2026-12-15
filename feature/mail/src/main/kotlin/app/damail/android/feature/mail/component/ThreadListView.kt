@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -80,6 +81,7 @@ internal fun ThreadListView(
     key(state.filter, state.unreadOnly) {
         val listState = rememberLazyListState()
         ScrollToTopOnTabReselect(listState)
+        StayAtTopOnNewMail(listState)
         val current = rememberUpdatedState(state)
         LaunchedEffect(listState) {
             snapshotFlow {
@@ -155,6 +157,33 @@ private fun rememberSwipeConfig(context: ListContext): SwipeConfig {
             context.inJunk -> SwipeConfig(inbox, RowAction.Inbox, delete, RowAction.Trash)
             context.canArchive -> SwipeConfig(archive, RowAction.Archive, delete, RowAction.Trash)
             else -> SwipeConfig(null, null, delete, RowAction.Trash)
+        }
+    }
+}
+
+/**
+ * New mail arriving while the list sits at the top must show up there. A lazy list keeps its first
+ * visible row anchored by key, so rows inserted above it would push the view down by themselves, and
+ * because that is not a user scroll the large title stays expanded over them. Remember the top row
+ * while the user is at the top and jump back when it has been pushed down without a gesture.
+ */
+@Composable
+private fun StayAtTopOnNewMail(state: LazyListState) {
+    LaunchedEffect(state) {
+        var pinned: Any? = null
+        snapshotFlow { state.layoutInfo }.collect { info ->
+            val atTop = state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0
+            when {
+                state.isScrollInProgress -> pinned = null
+
+                atTop -> pinned = info.visibleItemsInfo.firstOrNull()?.key
+
+                pinned != null -> {
+                    // Rows landed above the one that was on top (it is no longer item 0): back to the top.
+                    val index = info.visibleItemsInfo.firstOrNull { it.key == pinned }?.index
+                    if (index != null && index > 0) state.scrollToItem(0) else pinned = null
+                }
+            }
         }
     }
 }
