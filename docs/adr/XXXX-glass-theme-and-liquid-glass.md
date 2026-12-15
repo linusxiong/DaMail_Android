@@ -39,4 +39,7 @@
 - 新依赖 `io.github.kyant0:backdrop`（间接 `io.github.kyant0:shapes`），已在 ADR 0003 登记。
 - core:ui 新增 `component/glass/*`、`theme/KeyColors.kt`，并有了自己的单元测试（Robolectric + compose-test）。
 - 页面要在顶栏/底栏下滚动，必须把 `PageScaffold` 给的 padding 当 `contentPadding` 传给列表（`docs/spec/ui.md`）。
-- 模拟器的软件 GPU 渲染 RuntimeShader 比真机慢，滚动掉帧数据只作参考。
+- 性能（模拟器，Android 13，软件 GL，宿主空闲，滚动邮件列表 12 次，`dumpsys gfxinfo`）：模糊开 帧时间中位数约 69 ms、p90 约 97 ms；
+  模糊关 约 32 / 53 ms。代价约 2 倍，慢在 RenderThread 发命令（透镜着色器与模糊在软件 GL 上很慢）和录制；GPU 时间两边相当。
+  软件 GL 不代表真机，只作相对比较。给录制内容套一层空 `graphicsLayer`（让 `layerBackdrop` 画两次时都只是引用）在这个环境里没有可测的差别，保留是因为它不增加成本。
+  含 WebView 的页面可以传 `PageScaffold(blurBar = false)` 不录制。
