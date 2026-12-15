@@ -35,11 +35,11 @@ import app.damail.android.feature.mail.R
 import app.damail.android.feature.mail.component.ActionMenu
 import app.damail.android.feature.mail.component.ConfirmDialog
 import app.damail.android.feature.mail.component.EventToasts
+import app.damail.android.feature.mail.component.MailDrawer
 import app.damail.android.feature.mail.component.RowCallbacks
 import app.damail.android.feature.mail.component.SelectionBar
 import app.damail.android.feature.mail.component.SelectionFacts
 import app.damail.android.feature.mail.component.ThreadListView
-import app.damail.android.feature.mail.component.ViewPicker
 import app.damail.android.feature.mail.component.filterTitle
 import app.damail.android.feature.mail.component.rememberSearchLang
 import app.damail.android.feature.mail.data.mailRepository
@@ -55,7 +55,8 @@ private val FabClearance = 84.dp
 
 /**
  * The mail tab ([onBack] null, [bottomInset] = bottom bar height) and pushed mailbox pages: a thread
- * list with a view picker, search, compose, long-press multi-select and the actions behind it.
+ * list with search, compose, long-press multi-select and the actions behind it. Only the tab root has the
+ * navigation drawer (views, categories, labels, mailboxes) behind a menu button; pushed pages go back.
  */
 @Composable
 internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: (() -> Unit)?, vmKey: String?) {
@@ -70,7 +71,7 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
     val selecting = list.selecting
     val isTab = onBack == null
 
-    var showPicker by remember { mutableStateOf(false) }
+    var showDrawer by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var confirmMarkRead by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -127,13 +128,19 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
         title = if (selecting) pluralStringResource(R.plurals.mail_selected, list.selected.size, list.selected.size) else title,
         onBack = if (selecting) vm::clearSelection else onBack,
         bottomInset = bottomInset,
+        navigationIcon = if (isTab && !selecting) {
+            {
+                IconButton(onClick = { showDrawer = true }, modifier = Modifier.padding(start = 12.dp)) {
+                    Icon(DamailIcons.Menu, contentDescription = stringResource(R.string.mail_drawer_open))
+                }
+            }
+        } else {
+            null
+        },
         actions = {
             if (!selecting) {
                 IconButton(onClick = { navigator.push(Route.Search(list.filter.copy(title = null))) }) {
                     Icon(DamailIcons.Search, contentDescription = stringResource(UiR.string.common_search))
-                }
-                IconButton(onClick = { showPicker = true }) {
-                    Icon(DamailIcons.Filter, contentDescription = stringResource(R.string.mail_picker))
                 }
                 if (menuItems.isNotEmpty()) {
                     Box {
@@ -194,17 +201,19 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
         )
     }
 
-    ViewPicker(
-        show = showPicker,
-        nav = ui.nav,
-        current = list.filter,
-        lang = lang,
-        onPick = {
-            showPicker = false
-            vm.setFilter(it)
-        },
-        onDismiss = { showPicker = false },
-    )
+    if (isTab) {
+        MailDrawer(
+            show = showDrawer,
+            nav = ui.nav,
+            current = list.filter,
+            lang = lang,
+            onPick = {
+                showDrawer = false
+                vm.setFilter(it)
+            },
+            onDismiss = { showDrawer = false },
+        )
+    }
     ConfirmDialog(
         show = confirmMarkRead,
         title =

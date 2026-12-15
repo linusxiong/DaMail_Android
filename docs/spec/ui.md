@@ -8,7 +8,7 @@
 3. 视觉层级靠 miuix 的卡片分组（`Card` + `SmallTitle`）和列表，不自造装饰。
 
 ## 页面结构
-- 推入页面用 `PageScaffold(title, onBack = rememberPop())`；标签页根用 `onBack = null` 并传 `bottomInset`。
+- 推入页面用 `PageScaffold(title, onBack = rememberPop())`；标签页根用 `onBack = null` 并传 `bottomInset`；标签页根需要自己的左上角按钮时传 `navigationIcon`（邮件页的菜单按钮），推入页永远是返回键。
 - 默认大标题随滚动折叠；表单、对话类页面用 `largeTitle = false`。大标题要短，一行放得下（概览的大标题只是问候语，副标题只放日期：miuix 副标题不会省略号截断，用户名常是完整邮箱地址，放进去会折行）。
 - miuix `Card` 默认没有内边距（`insideMargin` 为 0）：卡片里直接放文字时必须给 `insideMargin`，否则就是一条贴边的窄条（助手会话列表踩过）。
 - 对话页（助手）的顶栏：标题 = 会话标题，副标题 = 当前模型与强度，右侧依次是模型菜单、更多菜单（重命名、删除）。
@@ -19,6 +19,11 @@
   列表末项和邮件列表的 FAB 都以它为准，不被栏挡住。
 - 有输入框的页面：`Modifier.consumeWindowInsets(padding).imePadding()` 放在 `verticalScroll` 之前。
 - 对话框和底部弹层用 miuix 的 `OverlayDialog`/`WindowDialog`、`OverlayBottomSheet`、`OverlayListPopup`。
+- **邮件页的抽屉**（`NavDrawer` + `MailDrawer`，[XXXX](../adr/XXXX-drawer-navigation.md)）：miuix 没有抽屉，自己用 `MiuixPopupUtils.DialogLayout` 渲染到根 Scaffold 宿主，
+  盖住顶栏、悬浮标签栏和按钮。宽度 80%（最大 360dp），终端侧圆角，面板色 `surfaceContainer`（浅色白、深色深灰；`surface` 在浅色是页面灰、深色是纯黑，分不出层次）。
+  顶部是应用名，然后一个 `LazyColumn`（key + contentType）：视图、分类、标签（色点）、邮箱（色点，可展开文件夹），分组之间一条细线加小号灰色标题。
+  行 = 图标/色点 + 名称 + 右对齐计数（未读加粗）；当前列表是终端侧圆角的整行高亮（主色 14% 底色 + 主色文字）。点行即应用并关闭；
+  点遮罩、系统返回（预测式，面板跟手）、向起始侧拖动、选中行都会关闭。列表滚到状态栏和手势条下面时用面板色渐隐盖住，不让文字与时钟、手势条叠在一起。
 - 所有滚动内容的 padding 来自 `PageScaffold` 给的 `PaddingValues`，放进滚动容器自己的 `contentPadding`（或 `verticalScroll` 内部），
   这样内容能滚到半透明的顶栏、底栏后面。例外：搜索页的输入框与条件条是固定在列表上方的头部，不随列表滚动。
 - 栏上和行上的操作用图标按钮（`IconButton` + `contentDescription`）：排序、更多、退订。文字按钮只用在对话框、空状态的主操作和需要词义区分的行内操作（发件箱的审阅/拒绝/撤销）。

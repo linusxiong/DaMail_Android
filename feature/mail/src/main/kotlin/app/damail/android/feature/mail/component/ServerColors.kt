@@ -36,14 +36,17 @@ internal object ServerColors {
         )
 
     /** A preset name or `#rrggbb`; [fallback] for anything else. */
-    fun parse(value: String?, fallback: Color = presets.getValue("default")): Color {
-        if (value.isNullOrBlank()) return fallback
+    fun parse(value: String?, fallback: Color = presets.getValue("default")): Color = parseOrNull(value) ?: fallback
+
+    /** The same, null for a missing or unknown value (the caller falls back to a theme color). */
+    fun parseOrNull(value: String?): Color? {
+        if (value.isNullOrBlank()) return null
         presets[value.lowercase()]?.let { return it }
         if (value.startsWith("#") && value.length == 7) {
-            val rgb = value.substring(1).toLongOrNull(16) ?: return fallback
+            val rgb = value.substring(1).toLongOrNull(16) ?: return null
             return Color((rgb or 0xFF000000L).toInt())
         }
-        return fallback
+        return null
     }
 
     /** The mailbox's own color, or a stable one derived from its id. */

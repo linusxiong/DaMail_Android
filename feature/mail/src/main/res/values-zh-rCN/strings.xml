@@ -24,7 +24,8 @@
     <string name="mail_folder_archive">归档</string>
     <string name="mail_folder_all">所有邮件</string>
     <string name="mail_folder_flagged">星标</string>
-    <string name="mail_picker">视图</string>
+    <string name="mail_drawer_open">菜单</string>
+    <string name="mail_drawer_close">关闭菜单</string>
     <string name="mail_compose">写邮件</string>
 
     <!-- rows -->
