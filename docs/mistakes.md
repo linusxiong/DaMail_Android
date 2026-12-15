@@ -55,6 +55,7 @@
   规则：`tools/gradlew-locked` 以 `nice -n 10` 运行并限制 `--max-workers=8`；模拟器以 `nice -n -5`、`-memory 2048`
   启动，并由守护脚本在消失后自动拉起（用户数据保留，`adb reverse` 要重做）；看到 `hanging thread` 先查
   `/proc/pressure/memory`；测试实例重启后执行 `tools/testenv/up.sh` 并重新灌数据。
+- **`adb shell cmd uimode night yes` 改的是整台共享模拟器的深色模式，所有代理的截图都会变。** 规则：验收深色后立刻改回 `cmd uimode night no`，并释放模拟器锁。
 - **用 `adb input` 脚本截图时，根页面上的「返回」会退出应用，之后的点击落到启动器、Google 应用上**（截图里全是别的应用，还可能误点）。
   规则：每一步前用 `uiautomator dump` 按文字/`content-desc` 找控件再点（脚本里带等待），返回用点「返回」按钮而不是返回键，
   找不到就停；应用冷启动在机器负载高时要等几十秒，先等到标签栏出现再操作。
@@ -117,6 +118,17 @@
 - **`Text(fontSize = …)` 的改动要看真机截图的行距才算数**：邮件行密度靠去掉 `spacedBy`、统一 padding 才真正变矮（行高 313px → 273px），
   只改字号只缩了一点；改完用同一屏对比截图量行距。
 
+- **输入框旁的按钮用 `Alignment.Bottom` 对齐，单行时就偏下。** 助手的发送键比输入框矮（48 dp 对 52 dp，输入框还有 4 dp 外边距），贴底后中心比输入框中心低约 9 dp；
+  改成 `CenterVertically` 又会让多行时的按钮悬在中间。规则：按钮槽高 = 单行输入框高（2 × `TextFieldDefaults.InsideMargin` + 固定行高），两者共用下边缘，
+  单行居中、多行自然对齐最后一行；用截图分别看单行和三行。同类问题：`Row` 里给 `trailing` 再加一层 `padding(top)`，
+  而内容自己已有垂直 padding（写信页的「抄送/密送」比「收件人」低 6 dp）。
+- **库的默认控件替你做了「截断」这类决定。** mikepenz 的表格把每格限成 1 行省略、列宽固定 160 dp，手机上「Acme Sound Be…」「#…」读不全也点不到，
+  而服务端的提示词恰恰要求模型用表格列邮件（第一列「主题 `[#id]`」）。规则：接第三方渲染库时，把服务端提示词规定的输出形态（表格、列表、引用）都造一份真实内容放进测试会话；
+  表格自己实现（`AssistantTable`），不要在默认样式上缝缝补补。
+- **先在设备上逐条复现，再下结论。** 「表格里的引用点不了」被猜成库没接线链接点击；实际在模拟器上点可见的 `#383` 能打开会话，
+  真正的问题是单元格被截成「#…」和没有整行点击。规则：怀疑某条路径失效，就在设备上把段落、列表、表格、芯片逐个点一遍并记录结果，再动代码。
+- **正常状态画成灰色。** 邮箱页的状态点 `Idle` 用 `onSurfaceVariantSummary`，看上去和「停用」一样。规则：正常 = 绿（`StatusColors.success`），异常 = 红，进行中 = 主色，
+  灰只给停用和未知；判定规则对着网页端（`AccountsPage`、`OverviewPage`）核对，不凭想象。
 - **Kyant `rememberLayerBackdrop(onDraw = …)` 的 lambda 必须 `remember`。** 它按 lambda 的身份缓存 `LayerBackdrop`，每次重组都传新 lambda，
   录制结果就被丢掉重来（顶栏闪烁）。同理，`drawBackdrop` 的 `shape`/`effects` lambda 若捕获会变的值，要提到外面或 `remember`，
   否则每次重组都重建效果（`ShapeProvider` 没有 `equals`）。
