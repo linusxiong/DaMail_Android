@@ -32,6 +32,21 @@
 - 发布包没有触发器：用 `adb shell am crash <包名>`（shell 用户可用）制造一次 JVM 崩溃。
 - 验证清单：提示出现且「查看报告」里已脱敏；「不发送」不上传；「发送」后桩收到一个信封；勾选「记住我的选择」后下次不再弹窗；诊断页的分享、复制、GitHub、深浅色、中英文。
 
+## AI 助手的手工验证（流式回答，ADR 0012）
+测试实例没有模型。`tools/testenv/llm_stub.py` 是一个假的 OpenAI 兼容模型：先发几段「思考」、调用一次搜索工具（参数按工具的 JSON Schema 填，
+字符串填 `Test`，能搜到 `seed.py` 的「Test message N」），拿到结果后分小段流式返回一篇长 Markdown（标题、表格、有序与无序列表、引用块、代码块），
+引用工具结果里的邮件 id。服务端（Docker Desktop）访问不到 WSL 主机，所以把它跑在与 app 容器共享网络的容器里：
+```bash
+docker run -d --name damail-testenv-llm --network container:damail-testenv-app-1 \
+  -v "$PWD/tools/testenv/llm_stub.py:/stub/llm_stub.py:ro" python:3.12-alpine \
+  python -u /stub/llm_stub.py --host 127.0.0.1 --port 18995 [--delay 0.05 --chunk 6]
+```
+再用管理员会话 `PUT /api/admin/ai`（带 `x-damail: 1`）：`{"enabled":true,"channels":[{"id":"stub","name":"Stub","provider":"openai",
+"baseUrl":"http://127.0.0.1:18995/v1","apiKey":"stub-key","models":["stub-model"]}],"channelId":"stub","model":"stub-model","effort":"low",
+"assistantChannelId":"stub","assistantModel":"stub-model"}`。app 容器重建后共享网络会断，重跑上面的容器。用完 `docker rm -f damail-testenv-llm`，
+并把 `enabled` 改回 `false`（否则后台分析也会调用它）。
+「网页上新问的问题」可以直接写数据库模拟（`assistant_conversations` 表，`messages` 为 JSON 数组），不必开网页。
+
 ## UnifiedPush 的手工验证（ADR 0026，需要带 `webpush` 渠道的服务端）
 - 测试实例用带该功能的服务端镜像；模拟器/手机装一个 UnifiedPush 分发器：有 Google 服务的用 gCompat-UP（`org.unifiedpush.distributor.fcm`，IzzyOnDroid 或 Codeberg 发布，经 Play 服务送达，无常驻通知），或 ntfy（`io.heckel.ntfy`，自己的前台服务和长连接，永远不走 FCM）。服务端要能访问推送服务器（出网）；服务端的 SSRF 防护拒绝内网目标，所以推送服务器必须是公网地址（自建的才需要 `ALLOW_PRIVATE_WEBHOOKS`）。
 - 验证清单：设置 → 通知出现「UnifiedPush」行，值为所用分发器的名字；网页端「通知渠道」里多出一个 `DaMail Android · <机型>` 的 webpush 渠道，事件只有 `message.received`；
