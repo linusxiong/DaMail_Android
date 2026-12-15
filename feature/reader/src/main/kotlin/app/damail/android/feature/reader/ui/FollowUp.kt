@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.damail.android.core.model.FollowUpBrief
 import app.damail.android.core.model.FollowUpStatus
+import app.damail.android.core.ui.component.AppBottomSheet
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.Dates
 import app.damail.android.feature.reader.FollowUpTime
@@ -30,7 +31,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.Instant
 import java.time.LocalDate
@@ -156,7 +156,7 @@ internal fun FollowUpSheet(current: Instant?, now: Instant, onPick: (Instant) ->
     val locale = LocalConfiguration.current.locales[0]
     val formatter = remember(locale) { dayFormatter(locale) }
     val wheelStyle = MiuixTheme.textStyles.body1
-    OverlayBottomSheet(
+    AppBottomSheet(
         show = true,
         title = stringResource(R.string.reader_follow_up_pick_title),
         onDismissRequest = onDismiss,

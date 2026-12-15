@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.damail.android.core.ui.component.AppBottomSheet
 import app.damail.android.core.ui.theme.DamailIcons
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
@@ -25,7 +26,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.Instant
 import java.time.LocalTime
@@ -56,7 +56,7 @@ internal fun ScheduleSheet(show: Boolean, onDismiss: () -> Unit, onPick: (Instan
     )
     val valid = SchedulePresets.isValid(chosen, now)
 
-    OverlayBottomSheet(
+    AppBottomSheet(
         show = show,
         title = stringResource(R.string.compose_schedule),
         onDismissRequest = onDismiss,

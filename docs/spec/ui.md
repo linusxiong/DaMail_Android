@@ -18,7 +18,9 @@
 - 标签页根传 `bottomInset` = 底部标签栏占用的空间（栏高 + 间距 + 导航栏 inset，已含导航栏，不要再加一次）；
   列表末项和邮件列表的 FAB 都以它为准，不被栏挡住。
 - 有输入框的页面：`Modifier.consumeWindowInsets(padding).imePadding()` 放在 `verticalScroll` 之前。
-- 对话框和底部弹层用 miuix 的 `OverlayDialog`/`WindowDialog`、`OverlayBottomSheet`、`OverlayListPopup`。
+- 对话框和底部弹层用 miuix 的 `OverlayDialog`/`WindowDialog`、`OverlayListPopup`；**底部弹层一律用 `core:ui` 的 `AppBottomSheet`**，不直接用 `OverlayBottomSheet`。
+  miuix 的底部弹层底部内边距为 0、只避开键盘，最后一行会落在手势条或导航按钮下面；`AppBottomSheet` 在内容后面补上导航栏（与标题栏）高度和 8 dp 间距，
+  键盘弹出时不重复计算（与 miuix 自带示例的做法相同）。对话框不受影响：miuix 的对话框自己处理导航栏。
 - **邮件页的抽屉**（`NavDrawer` + `MailDrawer`，[0023](../adr/0023-drawer-navigation.md)）：miuix 没有抽屉，自己用 `MiuixPopupUtils.DialogLayout` 渲染到根 Scaffold 宿主，
   盖住顶栏、悬浮标签栏和按钮。宽度 80%（最大 360dp），终端侧圆角，面板色 `surfaceContainer`（浅色白、深色深灰；`surface` 在浅色是页面灰、深色是纯黑，分不出层次）。
   顶部是应用名，然后一个 `LazyColumn`（key + contentType）：视图、分类、标签（色点）、邮箱（色点，可展开文件夹），分组之间一条细线加小号灰色标题。

@@ -25,13 +25,13 @@ import androidx.compose.ui.unit.sp
 import app.damail.android.core.model.Address
 import app.damail.android.core.model.Folder
 import app.damail.android.core.model.Label
+import app.damail.android.core.ui.component.AppBottomSheet
 import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.SenderAvatar
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.feature.reader.R
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -67,7 +67,7 @@ private fun SheetRow(
 /** "Move to": the folders of the message's mailbox ([folders] is null while loading). */
 @Composable
 internal fun FolderSheet(folders: List<Folder>?, onPick: (Folder) -> Unit, onDismiss: () -> Unit) {
-    OverlayBottomSheet(show = true, title = stringResource(R.string.reader_move_title), onDismissRequest = onDismiss) {
+    AppBottomSheet(show = true, title = stringResource(R.string.reader_move_title), onDismissRequest = onDismiss) {
         if (folders == null) {
             Box(Modifier.fillMaxWidth().heightIn(min = 120.dp)) { LoadingState() }
         } else {
@@ -85,7 +85,7 @@ internal fun FolderSheet(folders: List<Folder>?, onPick: (Folder) -> Unit, onDis
 /** Checklist of labels; each tap adds or removes the label on the message right away. */
 @Composable
 internal fun LabelSheet(labels: List<Label>?, selected: Set<Long>, onToggle: (Label, Boolean) -> Unit, onDismiss: () -> Unit) {
-    OverlayBottomSheet(show = true, title = stringResource(R.string.reader_label_choose), onDismissRequest = onDismiss) {
+    AppBottomSheet(show = true, title = stringResource(R.string.reader_label_choose), onDismissRequest = onDismiss) {
         if (labels == null) {
             Box(Modifier.fillMaxWidth().heightIn(min = 120.dp)) { LoadingState() }
         } else {
@@ -121,7 +121,7 @@ internal fun AddressSheet(
     onDismiss: () -> Unit,
 ) {
     val email = address.address.orEmpty()
-    OverlayBottomSheet(show = true, onDismissRequest = onDismiss) {
+    AppBottomSheet(show = true, onDismissRequest = onDismiss) {
         Column {
             Row(
                 Modifier.padding(horizontal = 8.dp, vertical = 8.dp),

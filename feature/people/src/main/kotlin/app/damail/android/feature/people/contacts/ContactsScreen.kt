@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.model.ContactRow
 import app.damail.android.core.model.MailView
+import app.damail.android.core.ui.component.AppBottomSheet
 import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.component.SenderAvatar
 import app.damail.android.core.ui.graphViewModel
@@ -61,7 +62,6 @@ import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -188,7 +188,7 @@ internal fun ContactsContent(
         }
     }
 
-    OverlayBottomSheet(show = showSheet && sheetContact != null, title = sheetContact?.displayName, onDismissRequest = {
+    AppBottomSheet(show = showSheet && sheetContact != null, title = sheetContact?.displayName, onDismissRequest = {
         showSheet = false
     }) {
         if (sheetContact != null) {
@@ -238,7 +238,8 @@ private fun Controls(state: ContactsUiState, search: String, onSearch: (String) 
             onValueChange = onSearch,
             label = stringResource(R.string.people_contacts_search),
             singleLine = true,
-            leadingIcon = { Icon(DamailIcons.Search, null, Modifier.padding(start = 12.dp)) },
+            // miuix puts the text right after the leading icon: the end padding keeps it off the magnifier (same as mail search).
+            leadingIcon = { Icon(DamailIcons.Search, null, Modifier.padding(start = 14.dp, end = 10.dp)) },
             modifier = Modifier.fillMaxWidth(),
         )
         val tabs =

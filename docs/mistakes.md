@@ -196,6 +196,9 @@
 - **miuix 的 `colorScheme.surface` 不是「卡片色」。** 浅色下它是页面灰（F7F7F7），深色下是纯黑，抽屉面板用它与页面分不出层次（深色下只剩遮罩后页面的文字轮廓）。
   规则：浮层面板、卡片用 `surfaceContainer`（浅色白、深色 242424）；`primaryContainer` 是饱和蓝不是浅底，选中底色用 `primary.copy(alpha = 0.14f)`。
 - **边缘到边缘的滚动列表从状态栏、手势条下面滚过去时，文字与时钟、手势条叠在一起。** 规则：用面板色的渐变盖住两条栏的 inset（`BarFade`，只画不拦截触摸），列表本身仍用 `contentPadding` 承接 inset。
+- **miuix 的 `OverlayBottomSheet` 不避开导航栏**（默认 `insideMargin` 底部为 0，只做 `imePadding`），六个底部弹层的最后一行都压在手势条上，用户在真机上才报告（收件人卡片的「写邮件」贴着手势条）。
+  对话框没有这个问题（miuix 的对话框自己加了 `navigationBarsPadding`），所以只看对话框看不出来。规则：底部弹层一律用 `core:ui` 的 `AppBottomSheet`（内容后补导航栏高度与 8 dp）；
+  用第三方容器时先读它的源码确认它处理了哪些 inset，并在手势导航的真机上看最后一行。
 - **自定义浮层的返回手势：用 miuix-nav 公开的 `PredictiveBackHandler`（`enabled = show`），写在宿主内容里。** 它走共享的 navigation-event 分发器，
   「后注册且启用的先收到」，所以浮层打开时它先于页面和 `NavDisplay` 的处理器收到返回；关着时 `enabled = false`，返回键照常往下传（Robolectric 里 `onBackPressedDispatcher.onBackPressed()` 也能验证）。
 
