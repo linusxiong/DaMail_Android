@@ -64,4 +64,5 @@
         <item quantity="one">Thinking… %1$d second</item>
         <item quantity="other">Thinking… %1$d seconds</item>
     </plurals>
+    <string name="assistant_scroll_to_bottom">Scroll to bottom</string>
 </resources>
