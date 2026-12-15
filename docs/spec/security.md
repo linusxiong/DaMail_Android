@@ -57,7 +57,7 @@
   | `org.unifiedpush.android.connector.internal.MessagingReceiverImpl`（连接库） | true | 分发器的广播必须能进来，规范要求导出；每条广播带注册时随机生成的 UUID 令牌，令牌未知的一律忽略；清单里 priority -500，真正的处理在应用内 |
   | `org.unifiedpush.android.connector.internal.RaiseToForegroundService`（连接库） | true | 规范要求；`onBind` 只返回一个空 `Binder`，没有任何方法可调 |
   | `org.unifiedpush.android.connector.internal.LinkActivity`（连接库） | 无 intent-filter，默认 false | 只由本应用启动，用来向分发器取选择结果 |
-  权限：连接库加入 `WAKE_LOCK`（接收消息时持有最长 10 秒）；`<queries>` 三条（`…distributor.LINK`、`REGISTER`、`UNREGISTER`），只用于发现分发器。
+  权限：连接库加入 `WAKE_LOCK`（接收消息时持有最长 10 秒）；`<queries>` 三条（`…distributor.LINK`、`REGISTER`、`UNREGISTER`，连接库的），只用于发现分发器；我们自己的 `<package>` 一条（`com.google.android.gms`），只用来判断有没有 Google Play 服务，以决定「没装分发器」时打开哪个安装页。
 - **能力 URL 与密钥**：推送端点是能力 URL（知道它就能给这个渠道发推送），按口令对待：不写日志、不进崩溃报告（脱敏规则照旧）、`WebPushConfig.toString()` 不输出；
   本地只存它的 SHA-256 摘要，端点本身只在内存里经过。服务端渠道配置里端点和 `auth` 被遮盖。
   连接库为每个注册生成 P-256 密钥对和 auth，私钥用 Android Keystore 里的 AES-GCM 密钥加密后存在它自己的 SQLite 里（应用私有，`allowBackup=false`，备份规则排除 database 与 sharedpref）。

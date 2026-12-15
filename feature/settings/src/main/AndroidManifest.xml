@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Whether Google Play services are there decides which distributor the push row offers to install (ADR 0026). -->
+    <queries>
+        <package android:name="com.google.android.gms" />
+    </queries>
+
     <application>
         <!--
             Hands one diagnostic report (a .txt) to the app the user picks in the share sheet. Not exported;

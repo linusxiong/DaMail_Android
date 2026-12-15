@@ -4,7 +4,9 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import app.damail.android.core.model.ChannelPatch
 import app.damail.android.core.model.WebPushChannelRequest
 import app.damail.android.core.model.WebPushConfig
@@ -48,7 +50,7 @@ class AndroidPushConnector(context: Context) : PushConnector {
 
 /** What a tap on the push row does, from the distributors installed. */
 sealed interface PushTap {
-    /** None installed: offer ntfy in the store. */
+    /** None installed: open the page to install one ([distributorInstallLinks]). */
     data object GetDistributor : PushTap
 
     /** Exactly one: use it. */
@@ -64,9 +66,25 @@ fun pushTap(distributors: List<String>): PushTap = when (distributors.size) {
     else -> PushTap.Pick
 }
 
+/**
+ * Where a user without a distributor gets one, best first. With Google Play services: gCompat-UP, which delivers over
+ * the Play services connection (no connection and no persistent notification of its own), from IzzyOnDroid. Without:
+ * ntfy, the store app first and the web page when there is none.
+ */
+fun distributorInstallLinks(playServices: Boolean): List<String> = if (playServices) {
+    listOf(PushDistributors.GCOMPAT_PAGE)
+} else {
+    listOf(
+        "market://details?id=${PushDistributors.NTFY_PACKAGE}",
+        "https://play.google.com/store/apps/details?id=${PushDistributors.NTFY_PACKAGE}",
+    )
+}
+
 /** The picker side of the connector, for the settings row (it needs an Activity). */
 object PushDistributors {
     const val NTFY_PACKAGE = "io.heckel.ntfy"
+    const val GCOMPAT_PAGE = "https://apt.izzysoft.de/fdroid/index/apk/org.unifiedpush.distributor.fcm"
+    const val PLAY_SERVICES_PACKAGE = "com.google.android.gms"
 
     fun installed(context: Context): List<String> = UnifiedPush.getDistributors(context)
 
@@ -75,13 +93,25 @@ object PushDistributors {
     /** The system chooser; [done] gets true when the user picked one (it is saved already). */
     fun pick(activity: Activity, done: (Boolean) -> Unit) = UnifiedPush.tryPickDistributor(activity, done)
 
-    /** Opens ntfy in the store: the market app first, the web page when no store app is there. */
-    fun openStore(context: Context) {
-        val market = Uri.parse("market://details?id=$NTFY_PACKAGE")
-        val web = Uri.parse("https://play.google.com/store/apps/details?id=$NTFY_PACKAGE")
-        for (uri in listOf(market, web)) {
+    /** Needs the `<queries>` entry for the package in this module's manifest. */
+    fun hasPlayServices(context: Context): Boolean = try {
+        val packages = context.packageManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packages.getPackageInfo(PLAY_SERVICES_PACKAGE, PackageManager.PackageInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            packages.getPackageInfo(PLAY_SERVICES_PACKAGE, 0)
+        }
+        true
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    /** Opens the page to install a distributor from ([distributorInstallLinks]): the first link something can open. */
+    fun openInstallPage(context: Context) {
+        for (link in distributorInstallLinks(hasPlayServices(context))) {
             try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 return
             } catch (_: ActivityNotFoundException) {
                 // Try the next one.

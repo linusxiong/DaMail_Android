@@ -11,9 +11,9 @@ import androidx.core.app.NotificationManagerCompat
 import app.damail.android.feature.settings.R
 import app.damail.android.core.ui.R as CoreR
 
-/** Shows a server event (`test`, `message.verification`, `rule.matched`, …) that arrived by push. */
+/** Shows a server event (`test`, `message.verification`, `rule.matched`, …) that arrived by push, one notification per [id]. */
 fun interface ServerEventNotifier {
-    fun show(title: String, body: String)
+    fun show(title: String, body: String, id: Int)
 }
 
 /**
@@ -40,7 +40,7 @@ class AndroidServerEventNotifier(context: Context, private val activity: Compone
     }
 
     @SuppressLint("MissingPermission") // canPost() covers POST_NOTIFICATIONS through areNotificationsEnabled()
-    override fun show(title: String, body: String) {
+    override fun show(title: String, body: String, id: Int) {
         if (!canPost()) return
         ensureChannel()
         val openApp =
@@ -63,17 +63,12 @@ class AndroidServerEventNotifier(context: Context, private val activity: Compone
                 .setAutoCancel(true)
                 .setContentIntent(openApp)
                 .build()
-        // The tag keeps these ids apart from the new-mail notifications; the counter lets several stand side by side.
-        manager.notify(TAG, nextId(), notification)
+        // The tag keeps these ids apart from the new-mail notifications; every event has its own id (PushMessages.eventId).
+        manager.notify(TAG, id, notification)
     }
 
     companion object {
         const val CHANNEL_ID = "server_events"
         private const val TAG = "server_event"
-        private const val SLOTS = 8
-        private var counter = 0
-
-        @Synchronized
-        private fun nextId(): Int = counter++ % SLOTS
     }
 }

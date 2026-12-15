@@ -74,7 +74,7 @@ fun NotificationSettingsScreen() {
                                 ?: stringResource(R.string.settings_push_off),
                             onClick = {
                                 when (val tap = pushTap(PushDistributors.installed(context))) {
-                                    PushTap.GetDistributor -> PushDistributors.openStore(context)
+                                    PushTap.GetDistributor -> PushDistributors.openInstallPage(context)
 
                                     is PushTap.Use ->
                                         scope.launch(Dispatchers.IO) {

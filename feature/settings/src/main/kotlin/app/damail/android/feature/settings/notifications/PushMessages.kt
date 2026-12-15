@@ -10,8 +10,8 @@ sealed interface PushAction {
     /** New mail: run the normal check now (it decides what is new, and what to show). */
     data object CheckMail : PushAction
 
-    /** Any other server event: show it as it is. */
-    data class ShowEvent(val title: String, val body: String) : PushAction
+    /** Any other server event: show it as it is, as its own notification ([id] tells events apart). */
+    data class ShowEvent(val title: String, val body: String, val id: Int) : PushAction
 
     /** Not ours, not readable, or empty. */
     data object Ignore : PushAction
@@ -19,7 +19,7 @@ sealed interface PushAction {
 
 /** The part of the server's push body the app reads (`{event, title, body, url?, copy?, data?, timestamp}`). */
 @Serializable
-private data class PushPayload(val event: String = "", val title: String = "", val body: String = "")
+private data class PushPayload(val event: String = "", val title: String = "", val body: String = "", val timestamp: String = "")
 
 /**
  * Decides what a push message means (ADR 0026). The connector hands over the decrypted body; anything that is not
@@ -52,8 +52,16 @@ object PushMessages {
         if (event in MAIL_EVENTS) return PushAction.CheckMail
         val title = clean(payload.title, MAX_TITLE)
         val body = clean(payload.body, MAX_BODY)
-        return if (title.isEmpty() && body.isEmpty()) PushAction.Ignore else PushAction.ShowEvent(title, body)
+        if (title.isEmpty() && body.isEmpty()) return PushAction.Ignore
+        return PushAction.ShowEvent(title, body, eventId(event, payload.timestamp, title, body))
     }
+
+    /**
+     * The notification id of an event: the same event delivered twice replaces its own notification, two different
+     * events stand side by side. Not a counter: the process may be gone between two events.
+     */
+    fun eventId(event: String, timestamp: String, title: String, body: String): Int =
+        listOf(event, timestamp, title, body).joinToString("\u0000").hashCode() and Int.MAX_VALUE
 
     private fun clean(text: String, max: Int): String {
         val printable = text.filter { it == '\n' || !it.isISOControl() }.trim()

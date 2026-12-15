@@ -55,7 +55,7 @@ class PushEventHandler(
             // Straight away: the distributor keeps the app awake for only a few seconds.
             PushAction.CheckMail -> trigger.checkNow()
 
-            is PushAction.ShowEvent -> scope.launch { if (active()) notifier.show(action.title, action.body) }
+            is PushAction.ShowEvent -> scope.launch { if (active()) notifier.show(action.title, action.body, action.id) }
 
             PushAction.Ignore -> Unit
         }

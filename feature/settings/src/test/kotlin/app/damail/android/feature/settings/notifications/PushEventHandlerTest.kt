@@ -21,13 +21,13 @@ class PushEventHandlerTest {
 
     private val endpoints = Endpoints()
     private var checks = 0
-    private val shown = ArrayList<Pair<String, String>>()
+    private val shown = ArrayList<Triple<String, String, Int>>()
     private var active = true
 
     private fun TestScope.handler() = PushEventHandler(
         endpoints = { endpoints },
         trigger = { checks++ },
-        notifier = { title, body -> shown += title to body },
+        notifier = { title, body, id -> shown += Triple(title, body, id) },
         active = { active },
         scope = this,
     )
@@ -41,7 +41,7 @@ class PushEventHandlerTest {
         // No scheduler hop and no dispatcher: the distributor keeps the app awake for only a few seconds.
         assertEquals(1, checks)
         advanceUntilIdle()
-        assertEquals(emptyList<Pair<String, String>>(), shown)
+        assertEquals(emptyList<Triple<String, String, Int>>(), shown)
     }
 
     @Test
@@ -53,9 +53,12 @@ class PushEventHandlerTest {
     @Test
     fun `other events are shown while signed in with notifications on`() = runTest {
         val h = handler()
-        h.send("""{"event":"test","title":"DaMail","body":"It works"}""")
+        h.send("""{"event":"test","title":"DaMail","body":"It works","timestamp":"t1"}""")
+        h.send("""{"event":"test","title":"DaMail","body":"It works","timestamp":"t2"}""")
         advanceUntilIdle()
-        assertEquals(listOf("DaMail" to "It works"), shown)
+        assertEquals(listOf("DaMail" to "It works", "DaMail" to "It works"), shown.map { it.first to it.second })
+        // Two events, two notifications: the second must not replace the first.
+        assertEquals(2, shown.map { it.third }.toSet().size)
         assertEquals(0, checks)
     }
 
@@ -64,7 +67,7 @@ class PushEventHandlerTest {
         active = false
         handler().send("""{"event":"test","title":"DaMail","body":"It works"}""")
         advanceUntilIdle()
-        assertEquals(emptyList<Pair<String, String>>(), shown)
+        assertEquals(emptyList<Triple<String, String, Int>>(), shown)
     }
 
     @Test
@@ -75,7 +78,7 @@ class PushEventHandlerTest {
         h.send("""{"event":"test","title":"x"}""", decrypted = false)
         advanceUntilIdle()
         assertEquals(0, checks)
-        assertEquals(emptyList<Pair<String, String>>(), shown)
+        assertEquals(emptyList<Triple<String, String, Int>>(), shown)
     }
 
     @Test

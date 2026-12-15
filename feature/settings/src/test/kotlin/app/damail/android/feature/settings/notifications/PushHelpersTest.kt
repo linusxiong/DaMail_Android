@@ -14,6 +14,20 @@ class PushHelpersTest {
     }
 
     @Test
+    fun `without a distributor the link depends on Google Play services`() {
+        // gCompat-UP delivers over the Play services connection: no connection or persistent notification of its own.
+        assertEquals(
+            listOf("https://apt.izzysoft.de/fdroid/index/apk/org.unifiedpush.distributor.fcm"),
+            distributorInstallLinks(playServices = true),
+        )
+        // Without Google services: ntfy, the store app first and its web page when there is none.
+        assertEquals(
+            listOf("market://details?id=io.heckel.ntfy", "https://play.google.com/store/apps/details?id=io.heckel.ntfy"),
+            distributorInstallLinks(playServices = false),
+        )
+    }
+
+    @Test
     fun `the channel name carries the device model and stays short`() {
         assertEquals("DaMail Android · Pixel 9a", channelName("Pixel 9a"))
         assertEquals("DaMail Android · Pixel 9a", channelName("  Pixel 9a "))

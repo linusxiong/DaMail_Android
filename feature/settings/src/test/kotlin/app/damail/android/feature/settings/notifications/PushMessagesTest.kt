@@ -19,33 +19,49 @@ class PushMessagesTest {
         )
     }
 
+    private fun shown(title: String, body: String, event: String, timestamp: String = "") =
+        PushAction.ShowEvent(title, body, PushMessages.eventId(event, timestamp, title, body))
+
+    private fun idOf(json: String) = (route(json) as PushAction.ShowEvent).id
+
     @Test
     fun `other events are shown as they are`() {
         assertEquals(
-            PushAction.ShowEvent("DaMail", "Test notification"),
+            shown("DaMail", "Test notification", "test"),
             route("""{"event":"test","title":"DaMail","body":"Test notification"}"""),
         )
         assertEquals(
-            PushAction.ShowEvent("Code", "123456"),
+            shown("Code", "123456", "message.verification"),
             route("""{"event":"message.verification","title":"Code","body":"123456","data":{"codes":["123456"]},"copy":"123456"}"""),
         )
-        for (event in listOf(
-            "rule.matched",
-            "draft.pending",
-            "draft.approved",
-            "followup.due",
-            "account.error",
-            "report.daily",
-            "report.weekly",
-        )) {
-            assertEquals(PushAction.ShowEvent("T", "B"), route("""{"event":"$event","title":"T","body":"B"}"""))
+        val events =
+            listOf("rule.matched", "draft.pending", "draft.approved", "followup.due", "account.error", "report.daily", "report.weekly")
+        for (event in events) {
+            assertEquals(shown("T", "B", event), route("""{"event":"$event","title":"T","body":"B"}"""))
         }
     }
 
     @Test
+    fun `every event gets its own notification id, a repeated one the same`() {
+        val a = """{"event":"test","title":"T","body":"B","timestamp":"2026-12-15T10:00:00Z"}"""
+        assertEquals(idOf(a), idOf(a))
+        assertTrue(idOf(a) >= 0)
+        val others =
+            listOf(
+                """{"event":"test","title":"T","body":"B","timestamp":"2026-12-15T10:00:01Z"}""",
+                """{"event":"rule.matched","title":"T","body":"B","timestamp":"2026-12-15T10:00:00Z"}""",
+                """{"event":"test","title":"T2","body":"B","timestamp":"2026-12-15T10:00:00Z"}""",
+                """{"event":"test","title":"T","body":"B2","timestamp":"2026-12-15T10:00:00Z"}""",
+            )
+        for (other in others) assertTrue("same id for $other", idOf(a) != idOf(other))
+        // No process-wide counter: the same message maps to the same id after a restart too.
+        assertEquals(PushMessages.eventId("test", "2026-12-15T10:00:00Z", "T", "B"), idOf(a))
+    }
+
+    @Test
     fun `a title or a body alone is enough, neither is not`() {
-        assertEquals(PushAction.ShowEvent("T", ""), route("""{"event":"test","title":"T"}"""))
-        assertEquals(PushAction.ShowEvent("", "B"), route("""{"event":"test","body":"B"}"""))
+        assertEquals(shown("T", "", "test"), route("""{"event":"test","title":"T"}"""))
+        assertEquals(shown("", "B", "test"), route("""{"event":"test","body":"B"}"""))
         assertEquals(PushAction.Ignore, route("""{"event":"test"}"""))
         assertEquals(PushAction.Ignore, route("""{"event":"test","title":"  ","body":"\n"}"""))
     }
@@ -92,7 +108,7 @@ class PushMessagesTest {
     @Test
     fun `unknown fields and non-ASCII text are fine`() {
         assertEquals(
-            PushAction.ShowEvent("新邮件", "来自 Alice"),
+            shown("新邮件", "来自 Alice", "rule.matched"),
             route("""{"event":"rule.matched","title":"新邮件","body":"来自 Alice","future":{"a":[1,2]}}"""),
         )
     }
