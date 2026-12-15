@@ -21,6 +21,7 @@
 | [0017](0017-reader-rendering.md) | 阅读页：邮件正文渲染边界与附件分享 | Accepted |
 | [0018](0018-access-gate-and-onboarding.md) | 访问网关（Cloudflare Access 等）与首次引导向导 | Accepted |
 | [0019](0019-reader-scroll-and-height.md) | 阅读页：整页滚动、WebView 高度与宽邮件 | Accepted |
+| [0020](0020-glass-theme-and-liquid-glass.md) | 主题与液态玻璃：KernelSU 式配色、模糊顶栏、悬浮标签栏 | Accepted |
 
 ## 模板
 
