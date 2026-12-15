@@ -105,6 +105,7 @@
 | 通知：开关、权限请求、后台检查（WorkManager） | 本地 + `GET /api/v1/threads?view=inbox` | 🟨 逻辑与单元测试完成（基线、去重、跨邮箱副本、前台不通知、调度）；真机后台投递待验证 |
 | 邮箱状态：同步状态、错误、上次同步、手动同步 | `GET /api/v1/accounts`、`POST /api/admin/accounts/:id/sync`、`/accounts/sync`、SSE `account.status` | ✅ |
 | 关于：App 版本、服务端更新状态、开源许可 | `GET /api/admin/updates` | ✅ 服务端不暴露自身版本，只显示 GitHub 最新版本与检查时间；许可为静态列表（带目录覆盖测试） |
+| 崩溃与诊断报告：JVM 崩溃、原生崩溃、ANR 的本机收集；下次启动弹一次提示，征得同意才发送到 GlitchTip；设置 → 关于 → 诊断报告 | 本地 + `POST https://app.glitchtip.com/api/30550/envelope/`（仅在同意后） | ✅ [ADR XXXX](../adr/XXXX-crash-reporting.md)：默认每次询问，可记住「总是发送/从不发送」；报告可查看、发送、分享（`.txt`）、复制、在 GitHub 反馈（预填 issue，URL ≤ 7 000 字符）、删除、清除全部；最多保留 10 份；debug 包有崩溃触发器 |
 | 在网页中打开（各网页配置页的入口） | Custom Tab | ✅ 邮箱管理页内有「添加邮箱」直达；其余入口在「在网页中打开」列表 |
 | 退出登录（仅本机） | 本地 | ✅ 确认框；会话变为未登录时自动取消后台任务、清通知和基线 |
 

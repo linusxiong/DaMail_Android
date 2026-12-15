@@ -10,4 +10,6 @@ Native Android client for DaMail, the self-hosted mail aggregator. Sign in to yo
 • AI assistant
 • Real-time updates and new-mail notifications
 
+Crash reports are sent only when you choose to.
+
 Requires a DaMail server.

@@ -33,5 +33,12 @@ keytool -genkeypair -v -keystore release.jks -alias damail -keyalg RSA -keysize 
 - 提交到 fdroiddata 时使用 `Binaries:` 指向 GitHub Release 的 APK，开启可复现构建校验。
 - 发版前本地自检可复现：同一提交在干净目录构建两次未签名 APK，`apksigner`/`diffoscope` 比较应一致。
 
+## 崩溃报告与隐私（ADR XXXX）
+- 崩溃报告只在用户同意后发送（默认每次询问），发往 `app/build.gradle.kts` 里的 DSN（公钥，只能写入事件）。F-Droid 构建使用同一个 DSN；
+  这不构成 Tracking 反特性，因为没有任何未经同意的上传。想完全关闭：`-Pdamail.crashDsn=`（空值）。
+- 发布包 R8 保留 `SourceFile`/`LineNumberTable`，栈用同一版本的 `mapping.txt` 还原（`app/build/outputs/mapping/release/mapping.txt`，
+  **待办**：发布工作流把它作为附件上传；GlitchTip 上的符号化也未做）。
+- 发布前检查：release 包里没有 `Crash now (debug)`、`Synthetic test crash`（`unzip -p app-release-unsigned.apk 'classes*.dex' | grep -c …` 应为 0）。
+
 ## Baseline Profile（待办）
 新增 `:baselineprofile` 模块（需要模拟器），覆盖冷启动、收件箱滚动、打开会话。生成的 `baseline-prof.txt` 提交到仓库。

@@ -5,7 +5,9 @@
 
 ## 决策
 按层和功能拆模块（详见 [architecture.md](../spec/architecture.md)）：
-`:app`、`:core:model`、`:core:network`、`:core:data`、`:core:ui`、`:feature:*`。
+`:app`、`:core:model`、`:core:network`、`:core:data`、`:core:ui`、`:core:crash`、`:feature:*`。
+`:core:crash`（崩溃收集、脱敏、Sentry 信封与上传，见 [XXXX](XXXX-crash-reporting.md)）**不依赖任何其他项目模块**：
+它要在应用图存在之前就能工作（未捕获异常处理器不能用 DI），也因此可以单独测试。`:app` 与 `:feature:settings` 依赖它。
 构建约定集中在 `build-logic` 的 convention 插件里，模块的构建脚本只写命名空间和额外依赖。
 
 为了多人（多个代理）并行开发不互相冲突：

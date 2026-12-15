@@ -50,6 +50,7 @@
   规则：覆盖 `version_string()`，不要重复发。写完桩先用 curl 走一遍完整流程（含 SSE），再上模拟器。
 - **Bash 工具实际是 zsh：`$var` 不会按空格拆分。** `cmd $names` 被当成一个超长参数；`ADB="adb -s X"; $ADB ...`
   会被当成一个不存在的命令名（犯过两次）。规则：多词展开用 `bash -c` 包起来或用数组；adb 设备用 `ANDROID_SERIAL` 环境变量指定。
+  同源：`grep --include=*.kt` 不加引号时 zsh 先展开通配符，报 `no matches found`。规则：写成 `--include='*.kt'`。
 - **共享模拟器在宿主过载时被自己的卡死检测结束（一小时内两次）。** 第一次是四个代理同时编译，负载 78（20 核）；
   第二次是内存：宿主没有 swap，内存 PSI full 达到 61%，模拟器 CPU 线程超过 15 秒没响应。测试实例的 app 容器也跟着重启。
   规则：`tools/gradlew-locked` 以 `nice -n 10` 运行并限制 `--max-workers=8`；模拟器以 `nice -n -5`、`-memory 2048`
@@ -59,6 +60,13 @@
 - **用 `adb input` 脚本截图时，根页面上的「返回」会退出应用，之后的点击落到启动器、Google 应用上**（截图里全是别的应用，还可能误点）。
   规则：每一步前用 `uiautomator dump` 按文字/`content-desc` 找控件再点（脚本里带等待），返回用点「返回」按钮而不是返回键，
   找不到就停；应用冷启动在机器负载高时要等几十秒，先等到标签栏出现再操作。
+- **在模拟器上制造 ANR 用固定的 `sleep` 数秒会错过。** 主线程阻塞期间 `adb shell input tap` 每次要一秒以上，「+8 秒」其实是二十多秒后；
+  ANR 对话框只在 ANR 宣告后出现约 13 秒，阻塞 20 秒的应用在这之前自己恢复，没有 `REASON_ANR`，连续几次都白做。
+  规则：阻塞 45 秒；点完后轮询 logcat 里的 `Application Not Responding: <包名>`，出现后立刻 `uiautomator dump` 找「Close app」再点
+  （系统记为 `REASON_ANR`，描述 `user request after error`）。`dumpsys activity exit-info` 里原生崩溃显示 `trace=null`，但 `getTraceInputStream()` 能读到墓碑。
+- **原生崩溃的 trace 是 protobuf 墓碑，字段号别凭记忆定。** `tombstone.proto` 的字段号（pid 5、tid 6、signal 10、abort 14、causes 15、threads 16，线程里回溯是 4）
+  里 pid、tid、signal、threads 与回溯在模拟器的真实墓碑（`SIGABRT`）上核对过；abort 信息（14）和原因（15）只对照了 proto 定义，没有真机样本（`kill` 发的信号没有 abort 信息），下次遇到真的 `abort()` 先核对；墓碑里还有 logcat 尾部和内存转储，所以只读白名单字段，别做「抽可打印字符串」的兜底。
+  主线程上抛出的受检异常到达处理器时被包成 `RuntimeException(InvocationTargetException(真实异常))`（`RuntimeInit.MethodAndArgsCaller`）：报告标题是 `RuntimeException`，真实原因在链的最后，所以要保存完整的链。
 
 - **以为 USB 没反应是手机或驱动的问题。** 实际是 Windows 的 5037 端口被 `wslrelay.exe`（WSL 端口转发）占着，
   Windows 的 `adb.exe` 连上的是 WSL 里的 Linux adb 服务，它看不到 Windows 的 USB 设备。规则：先看
@@ -82,6 +90,10 @@
   规则：到上游仓库看源码（raw.githubusercontent.com），或只用位置参数。
 - **lint 的 `NewApi` 按 minSdk 31 检查 JDK 方法**：`InputStream.readNBytes` 要 API 33，单元测试通过但 `lintDebug` 失败。
   规则：用平台通用的写法（手写读循环）；改完先跑 `:feature:<x>:lintDebug`，别留到最后。
+- **脱敏的主机名规则把代码当成主机。** 顶级域列表里放过 `run`、`so`、`sh`，于是 ANR 追踪里的 `MethodAndArgsCaller.run(…)` 和 `libc.so` 都变成 `<host>`，
+  诊断文本没法读；压缩 IPv6 的正则写成「零个或多个组加一个冒号」，连 JSON 里的单个 `":"` 都被当成 `<ip>`。规则：栈帧行（`at …`、`native: #n …`）只做代码模式
+  （不套主机、长串规则）；顶级域列表保持短，不放会撞方法名或文件后缀的（`run`、`so`、`sh`、`md`、`kt`）；IPv6 至少要求相连的两个冒号或五个以上的组；
+  用真机取到的 ANR/墓碑文本做回归用例（`RuntimeInit$MethodAndArgsCaller.run`、`libc.so … (BuildId: …)` 的真实行在 `RedactorTest`），别只用手写的句子。
 ## Compose 与 miuix
 
 - **只用空数据或短数据验收，真机上一有内容就露馅。** 助手会话行（miuix `Card` 默认无内边距，文字贴边成一条窄条）、
@@ -98,12 +110,17 @@
 - **miuix 的对话框、弹层渲染在「最外层」Scaffold 的宿主里（`renderInRootScaffold` 默认 true）。** 页面之间没有公共根
   Scaffold 时，写在 `PageScaffold` 外面（兄弟位置）的对话框静默不出现——阅读页的风险链接确认框、报告页的生成对话框都中招，
   而单元测试因为自己套了 `Scaffold` 没发现（三次）。**已根治**：`AppRoot` 加了不占 inset 的根 `Scaffold`。
-  规则：Robolectric 测试里对话框外面也只套一层 `Scaffold`；真机/模拟器上把每个对话框点出来看一眼。
+  规则：Robolectric 测试里对话框外面也只套一层 `Scaffold`（`DiagnosticsScreensTest` 的「清除全部」没套时对话框在测试里不出现）；真机/模拟器上把每个对话框点出来看一眼。
 - **`DamailIcons.X` 是 `@Composable` getter，不能在 `remember { }`、`DropdownItem` 的 lambda 等非 Composable
   lambda 里读。** 一个菜单项列表放进 `remember` 就编译失败。规则：菜单条目直接在 Composable 里构建（条目少，
   不值得 `remember`），或先把图标取到局部变量再捕获。
 - **miuix `DropdownItem.icon` 的类型是 `@Composable ((Modifier) -> Unit)?`，用 `icon?.let { { m -> … } }` 推不出 Composable
   lambda。** 规则：声明带类型的局部变量 `val c: (@Composable (Modifier) -> Unit)? = if (icon == null) null else { m -> … }`。
+- **用户已经同意的动作不能放在弹窗自己的 `rememberCoroutineScope()` 里。** 崩溃提示的「发送」先把报告标为已决定，对话框随即离开组合，
+  它的作用域被取消，上传的结果被丢弃，报告停在「未发送」，没有任何报错（模拟器上第一次发送就这样「失败」，日志里没有请求）。
+  规则：上传、写入这类动作放在应用作用域（`graph.appScope`），状态记录用 `NonCancellable`（`CrashReporter.upload`，有测试）；弹窗回调不依赖弹窗自己的组合作用域。
+- **`LazyColumn` 里先存在的项会成为滚动锚点。** 详情页数据没到时只有末尾间距项（key `end`），数据到了在它前面插入内容，列表为保持该项位置，页面一打开就滚到最底。
+  规则：依赖数据的页面，末尾间距项和内容同在 `if (data != null)` 里；`StateFlow` 的初始值尽量从内存里已有的数据算出，别先给空。
 - **`PageScaffold(largeTitle = false)` 曾经把整页的上滑吞掉。** 内容容器无条件挂了 `nestedScroll(MiuixScrollBehavior().nestedScrollConnection)`，
   但 `SmallTopAppBar` 没有拿到这个 behavior，它的 `heightOffsetLimit` 一直是默认的 `-Float.MAX_VALUE`：`onPreScroll` 把每次上滑都当成
   「折叠标题栏」消费掉，内容拿到 0。阅读页（纯文本邮件也不能向下滚）、邮件源码、写信等所有 `largeTitle = false` 的可滚动页面都中招。

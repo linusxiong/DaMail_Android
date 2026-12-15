@@ -4,6 +4,8 @@ import app.damail.android.core.ui.navigation.Route
 import app.damail.android.feature.settings.about.AboutScreen
 import app.damail.android.feature.settings.about.LicensesScreen
 import app.damail.android.feature.settings.appearance.AppearanceScreen
+import app.damail.android.feature.settings.diagnostics.DiagnosticReportScreen
+import app.damail.android.feature.settings.diagnostics.DiagnosticsScreen
 import app.damail.android.feature.settings.mailboxes.MailboxesScreen
 import app.damail.android.feature.settings.notifications.NotificationSettingsScreen
 import app.damail.android.feature.settings.web.WebPagesScreen
@@ -16,4 +18,6 @@ fun NavEntryBuilder.settingsEntries() {
     entry<Route.About> { AboutScreen() }
     entry<Route.WebPages> { WebPagesScreen() }
     entry<Route.Licenses> { LicensesScreen() }
+    entry<Route.Diagnostics> { DiagnosticsScreen() }
+    entry<Route.DiagnosticReport> { DiagnosticReportScreen(it.id) }
 }
