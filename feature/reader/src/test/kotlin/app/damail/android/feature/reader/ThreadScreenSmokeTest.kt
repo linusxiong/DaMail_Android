@@ -5,10 +5,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.damail.android.core.data.AppGraph
 import app.damail.android.core.data.session.Session
+import app.damail.android.core.model.ComposeMode
 import app.damail.android.core.model.MailThread
 import app.damail.android.core.network.DamailJson
 import app.damail.android.core.ui.LocalAppGraph
@@ -22,6 +24,7 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -60,16 +63,34 @@ class ThreadScreenSmokeTest {
 
     @After fun tearDown() = server.close()
 
-    @Test fun `the thread screen loads, shows the messages and reads the unread one`() {
+    private fun show(): NavBackStack {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val graph = AppGraph(context, isDebug = false, versionName = "test")
         runBlocking { graph.sessionStore.save(Session(server.url("/").toString(), 1, "tester")) }
+        val backStack = NavBackStack().also { it.add(Route.Main) }
         compose.setContent {
-            val backStack = androidx.compose.runtime.remember { NavBackStack().also { it.add(Route.Main) } }
             CompositionLocalProvider(LocalAppGraph provides graph, LocalNavigator provides Navigator(backStack)) {
                 DamailTheme { ThreadScreen(Route.Thread("t1")) }
             }
         }
+        return backStack
+    }
+
+    @Test fun `the floating bar replies to and forwards the newest open message`() {
+        val backStack = show()
+        compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithText("Forward").fetchSemanticsNodes().isNotEmpty() }
+        // One recipient only: no "Reply all".
+        compose.onNodeWithText("Reply all").assertDoesNotExist()
+        compose.onNodeWithText("Reply").performClick()
+        compose.waitForIdle()
+        assertEquals(Route.Compose(mode = ComposeMode.Reply, sourceMessageId = 2), backStack.last())
+        compose.onNodeWithText("Forward").performClick()
+        compose.waitForIdle()
+        assertEquals(Route.Compose(mode = ComposeMode.Forward, sourceMessageId = 2), backStack.last())
+    }
+
+    @Test fun `the thread screen loads, shows the messages and reads the unread one`() {
+        show()
         compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithText("Subject").fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntil(timeoutMillis = 10_000) { synchronized(requests) { requests.any { it == "POST /api/v1/messages/batch" } } }
         // Two "More" menus: the message's and the top bar's. Open the top bar one.

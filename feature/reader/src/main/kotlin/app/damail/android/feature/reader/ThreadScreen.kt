@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.model.Address
+import app.damail.android.core.model.ComposeMode
 import app.damail.android.core.model.MailThread
 import app.damail.android.core.model.MailView
 import app.damail.android.core.model.MessageDetail
@@ -46,6 +49,9 @@ import app.damail.android.core.ui.component.EmptyState
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.PageScaffold
+import app.damail.android.core.ui.component.glass.GlassAction
+import app.damail.android.core.ui.component.glass.GlassActionBar
+import app.damail.android.core.ui.component.glass.GlassActionBarDefaults
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.MailFilter
@@ -201,6 +207,9 @@ fun ThreadScreen(route: Route.Thread) {
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
             val thread = state.thread
+            // The floating Reply / Forward bar acts on one message; the reply space below the last one keeps it clear.
+            val target = thread?.let { replyTarget(it.messages, state.expanded, route.focusMessageId) }
+            val barSpace = if (target != null) GlassActionBarDefaults.Occupied else 0.dp
             when {
                 thread != null -> {
                     val focus = remember { BringIntoViewRequester() }
@@ -239,6 +248,7 @@ fun ThreadScreen(route: Route.Thread) {
                                     )
                                 }
                             }
+                            Spacer(Modifier.height(barSpace))
                         }
                     }
                 }
@@ -249,13 +259,37 @@ fun ThreadScreen(route: Route.Thread) {
 
                 else -> ErrorState(state.error?.userMessage().orEmpty(), onRetry = { vm.refresh() }, modifier = Modifier.padding(padding))
             }
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding()))
+            if (target != null) {
+                GlassActionBar(
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding() + GlassActionBarDefaults.Gap),
+                ) {
+                    GlassAction(DamailIcons.Reply, stringResource(R.string.reader_reply), { actions.compose(ComposeMode.Reply, target.id) })
+                    if (target.to.size + target.cc.size > 1) {
+                        GlassAction(
+                            DamailIcons.ReplyAll,
+                            stringResource(R.string.reader_reply_all),
+                            { actions.compose(ComposeMode.ReplyAll, target.id) },
+                        )
+                    }
+                    GlassAction(DamailIcons.Forward, stringResource(R.string.reader_forward), {
+                        actions.compose(ComposeMode.Forward, target.id)
+                    })
+                }
+            }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding() + barSpace))
             // Inside the scaffold content: miuix overlays render in the nearest Scaffold's popup host;
             // outside it (as a sibling) dialogs silently never appear (docs/mistakes.md).
             Overlays(overlay, { overlay = it }, state, vm, navigator::push, context::openUrl, copy)
         }
     }
 }
+
+/**
+ * The message the floating Reply / Reply all / Forward bar acts on: the focused message if it is open, else the newest
+ * open one, else the newest. (Any other message has the same three in its own menu.)
+ */
+internal fun replyTarget(messages: List<MessageDetail>, expanded: Set<Long>, focusId: Long?): MessageDetail? =
+    messages.firstOrNull { it.id == focusId && it.id in expanded } ?: messages.lastOrNull { it.id in expanded } ?: messages.lastOrNull()
 
 /** The subject: 17 sp, at most three lines until tapped, with the message count underneath rather than squeezing it. */
 @Composable

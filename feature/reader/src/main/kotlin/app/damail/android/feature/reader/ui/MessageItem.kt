@@ -7,14 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,7 +41,6 @@ import app.damail.android.feature.reader.inInbox
 import app.damail.android.feature.reader.inJunk
 import app.damail.android.feature.reader.inTrash
 import app.damail.android.feature.reader.isOwn
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
@@ -74,7 +69,7 @@ private val Starred = Color(0xFFFAAD14)
 
 /**
  * One message of the conversation: a one-line row when collapsed, header + facts + body +
- * attachments + reply buttons when expanded. Everything it shows is passed in, so an unchanged
+ * attachments when expanded. Everything it shows is passed in, so an unchanged
  * message skips recomposition while its neighbours change.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -151,7 +146,6 @@ internal fun MessageItem(
                         }
                     AttachmentList(message.id, files, downloading, actions)
                 }
-                ReplyButtons(message, screen)
             }
         }
         HorizontalDivider()
@@ -311,11 +305,13 @@ private fun AddressLine(label: String, addresses: List<Address>, screen: ScreenA
             } else {
                 "${address.name} <${address.address}>"
             }
+            // The link color only where a tap does something.
+            val clickable = !address.address.isNullOrBlank()
             Text(
                 text,
                 fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.primary,
-                modifier = Modifier.clickable(enabled = !address.address.isNullOrBlank()) { screen.showAddress(address) },
+                color = if (clickable) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.clickable(enabled = clickable) { screen.showAddress(address) },
             )
         }
     }
@@ -430,39 +426,6 @@ private fun TranslationBar(language: String, subject: String, busy: Boolean, onO
     }
 }
 
-@Composable
-private fun ReplyButtons(message: MessageDetail, screen: ScreenActions) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ReplyButton(stringResource(R.string.reader_reply), DamailIcons.Reply, Modifier.weight(1f)) {
-            screen.compose(ComposeMode.Reply, message.id)
-        }
-        if (message.to.size + message.cc.size > 1) {
-            ReplyButton(stringResource(R.string.reader_reply_all), DamailIcons.ReplyAll, Modifier.weight(1f)) {
-                screen.compose(ComposeMode.ReplyAll, message.id)
-            }
-        }
-        ReplyButton(stringResource(R.string.reader_forward), DamailIcons.Forward, Modifier.weight(1f)) {
-            screen.compose(ComposeMode.Forward, message.id)
-        }
-    }
-}
-
-@Composable
-private fun ReplyButton(text: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = modifier,
-        minWidth = 0.dp,
-        minHeight = 40.dp,
-        cornerRadius = 12.dp,
-        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
 /** The per-message overflow menu. */
 @Composable
 private fun MessageMenu(
@@ -473,6 +436,9 @@ private fun MessageMenu(
     vm: ThreadViewModel,
     screen: ScreenActions,
 ) {
+    val replyLabel = stringResource(R.string.reader_reply)
+    val replyAllLabel = stringResource(R.string.reader_reply_all)
+    val forwardLabel = stringResource(R.string.reader_forward)
     val readLabel = stringResource(if (message.seen) R.string.reader_mark_unread else R.string.reader_mark_read)
     val starLabel = stringResource(if (message.flagged) R.string.reader_unstar else R.string.reader_star)
     val translateLabel =
@@ -490,6 +456,16 @@ private fun MessageMenu(
     val sourceLabel = stringResource(R.string.reader_view_source)
     val entries =
         listOf(
+            // The floating bar of the thread page acts on one message (the newest open one); these reach any.
+            DropdownEntry(
+                buildList {
+                    add(menuItem(replyLabel, DamailIcons.Reply) { screen.compose(ComposeMode.Reply, message.id) })
+                    if (message.to.size + message.cc.size > 1) {
+                        add(menuItem(replyAllLabel, DamailIcons.ReplyAll) { screen.compose(ComposeMode.ReplyAll, message.id) })
+                    }
+                    add(menuItem(forwardLabel, DamailIcons.Forward) { screen.compose(ComposeMode.Forward, message.id) })
+                },
+            ),
             DropdownEntry(
                 listOf(
                     menuItem(readLabel, if (message.seen) DamailIcons.MarkUnread else DamailIcons.MarkRead) {
