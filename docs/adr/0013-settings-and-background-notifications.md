@@ -40,6 +40,16 @@
   不在启动时自动同步，否则手机和网页端语言不同时会反复互相覆盖。
 - 切换后活动会重建；`MainActivity` 不再重放启动 Intent。
 
+### 邮箱状态点（`MailboxHealth`）
+判定与网页端一致：网页只把 `status = error` 当作异常（概览横幅、账号表标签），`idle` 是绿色，`syncing` 是蓝色，`connecting` 是橙色，`disabled` 是灰色。
+- **绿**（`StatusColors.success`）：`idle` 且没有错误文本，标签「正常」。
+- **红**（主题 `error`）：`error`，或者任何状态下 `lastError` 非空的 `idle`/未知（点不能在错误文本上方显示绿色），标签「异常」并列出原因。
+- **蓝**（主题 `primary`）：`syncing`、`connecting`。
+- **橙**（`StatusColors.warning`）：`connecting` 且带原因（服务端在连接断开重连时写「连接已断开，正在重连」），瞬时状态，不当作异常。
+- **灰**：`disabled`、未知。
+不按「多久没有成功同步」判红：IDLE 长连接的邮箱可以几小时没有新的 `lastSyncAt`，网页端也没有这个判定。
+miuix 没有「成功」色：`core:ui` 的 `StatusColors`（浅色 `#34C759`，深色 `#30D158`；警告 `#FF9500` / `#FF9F0A`）。
+
 ### 其他
 - **退出登录**在 `appScope` 里执行：会话变为未登录后界面和 ViewModel 立即销毁，放在 `viewModelScope` 里会把清缓存的最后一步取消掉。
 - **关于**：服务端不暴露自身版本，所以只显示 GitHub 最新版本、检查时间、更新说明链接和「检查更新」（`?refresh=1`）。
