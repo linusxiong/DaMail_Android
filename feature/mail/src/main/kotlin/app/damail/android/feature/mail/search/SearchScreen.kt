@@ -1,8 +1,10 @@
 package app.damail.android.feature.mail.search
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,9 +48,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -321,9 +326,12 @@ private fun SearchField(
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-        leadingIcon = { Icon(DamailIcons.Search, contentDescription = null, modifier = Modifier.padding(start = 12.dp)) },
+        // miuix puts the text box right after the leading icon and adds no start padding when there is one: the gap is ours.
+        leadingIcon = {
+            Icon(DamailIcons.Search, contentDescription = null, modifier = Modifier.padding(start = LeadingIconStart, end = LeadingIconEnd))
+        },
         trailingIcon = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(end = TrailingEnd), verticalAlignment = Alignment.CenterVertically) {
                 if (value.text.isNotEmpty()) {
                     IconButton(onClick = onClear) { Icon(DamailIcons.Close, contentDescription = stringResource(UiR.string.common_cancel)) }
                 }
@@ -331,6 +339,8 @@ private fun SearchField(
                     Icon(
                         DamailIcons.Sparkle,
                         contentDescription = stringResource(R.string.mail_ai_search),
+                        // The sparkle fills its whole 24 dp viewport (22 dp of ink); the magnifier's ink is 18 dp.
+                        modifier = Modifier.size(SparkleSize),
                         tint = if (aiMode) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
@@ -338,6 +348,21 @@ private fun SearchField(
         },
     )
 }
+
+private val LeadingIconStart = 14.dp
+private val LeadingIconEnd = 10.dp
+private val TrailingEnd = 6.dp
+private val SparkleSize = 20.dp
+
+/** Longest a suggestion chip grows; a long query is cut with an ellipsis instead of filling the row. */
+private val ChipMaxWidth = 220.dp
+private val PageMargin = 16.dp
+
+/**
+ * Clear-history button: 48 dp wide around a 24 dp icon whose ink stops 2 dp short of the icon box,
+ * so 2 dp from the screen edge puts the ink on the 16 dp page margin.
+ */
+private val ClearIconEnd = 2.dp
 
 @Composable
 private fun ConditionChip(text: String, removeDescription: String, onRemove: () -> Unit) {
@@ -362,7 +387,7 @@ private fun ConditionChip(text: String, removeDescription: String, onRemove: () 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SuggestionPanel(
+internal fun SuggestionPanel(
     groups: List<SuggestionGroup>,
     lang: SearchLang,
     bottomPadding: androidx.compose.ui.unit.Dp,
@@ -370,58 +395,45 @@ private fun SuggestionPanel(
     onRemoveHistory: (String) -> Unit,
     onClearHistory: () -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottomPadding + 16.dp)) {
         groups.forEach { group ->
             when (group.kind) {
                 GroupKind.Quick -> {
                     SmallTitle(text = stringResource(R.string.mail_search_quick))
                     FlowRow(
-                        Modifier.padding(horizontal = 16.dp),
+                        Modifier.padding(horizontal = PageMargin),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        group.items.forEach { s ->
-                            val label = s.titleText(lang)
-                            val on = s.on
-                            Text(
-                                label,
-                                modifier =
-                                Modifier
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(
-                                        if (on) {
-                                            MiuixTheme.colorScheme.primary.copy(
-                                                alpha = 0.16f,
-                                            )
-                                        } else {
-                                            MiuixTheme.colorScheme.surfaceContainer
-                                        },
-                                    )
-                                    .clickable { onPick(s) }
-                                    .padding(horizontal = 12.dp, vertical = 7.dp),
-                                fontSize = 14.sp,
-                                color = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                            )
-                        }
+                        group.items.forEach { s -> SuggestionChip(s.titleText(lang), on = s.on, onClick = { onPick(s) }) }
                     }
                 }
 
                 GroupKind.Recent -> {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    val remove = stringResource(R.string.mail_search_remove_recent)
+                    Row(Modifier.fillMaxWidth().padding(end = ClearIconEnd), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { SmallTitle(text = stringResource(R.string.mail_search_recent)) }
-                        TextButton(text = stringResource(R.string.mail_search_clear_history), onClick = onClearHistory)
+                        IconButton(onClick = onClearHistory, minWidth = 48.dp, minHeight = 48.dp) {
+                            Icon(DamailIcons.DeleteSweep, contentDescription = stringResource(R.string.mail_search_clear_history))
+                        }
                     }
-                    GroupCard {
+                    FlowRow(
+                        Modifier.padding(horizontal = PageMargin).padding(bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         group.items.forEach { s ->
-                            SuggestionRow(s, lang, onPick, trailing = {
-                                IconButton(onClick = { onRemoveHistory(s.insert) }) {
-                                    Icon(
-                                        DamailIcons.Close,
-                                        contentDescription = stringResource(R.string.mail_search_remove_recent),
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            })
+                            SuggestionChip(
+                                s.titleText(lang),
+                                on = false,
+                                onClick = { onPick(s) },
+                                onLongClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onRemoveHistory(s.insert)
+                                },
+                                longClickLabel = remove,
+                            )
                         }
                     }
                 }
@@ -441,13 +453,39 @@ private fun SuggestionPanel(
     }
 }
 
+/** A rounded pill used for quick filters and recent searches. [onLongClick] is optional (recent searches remove themselves). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SuggestionChip(
+    text: String,
+    on: Boolean,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    longClickLabel: String? = null,
+) {
+    Text(
+        text,
+        modifier =
+        Modifier
+            .widthIn(max = ChipMaxWidth)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (on) MiuixTheme.colorScheme.primary.copy(alpha = 0.16f) else MiuixTheme.colorScheme.surfaceContainer)
+            .combinedClickable(role = Role.Button, onLongClickLabel = longClickLabel, onLongClick = onLongClick, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        fontSize = 14.sp,
+        color = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
 @Composable
 private fun GroupCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Card(Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp), insideMargin = PaddingValues(), content = content)
 }
 
 @Composable
-private fun SuggestionRow(s: Suggestion, lang: SearchLang, onPick: (Suggestion) -> Unit, trailing: @Composable (() -> Unit)? = null) {
+private fun SuggestionRow(s: Suggestion, lang: SearchLang, onPick: (Suggestion) -> Unit) {
     val desc = s.descText()
     BasicComponent(
         startAction = s.color?.let { color ->
@@ -455,7 +493,6 @@ private fun SuggestionRow(s: Suggestion, lang: SearchLang, onPick: (Suggestion) 
         },
         endActions = {
             if (desc != null) Text(desc, fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 1)
-            trailing?.invoke()
         },
         onClick = { onPick(s) },
         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),

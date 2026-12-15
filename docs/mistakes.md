@@ -108,6 +108,8 @@
   规则：处理不可信字节的解析函数，测试里要有非法 UTF-8 的用例，并对解码、反序列化的全部异常类型各写一个 `catch`。
 - **一个类实现两个接口，两个接口里有同名无参函数（`load()`）而返回类型不同，会报冲突。** `SessionStore` 已经实现 `CookiePersistence.load()`，
   再实现 `ServiceTokenPersistence.load()` 就编译失败。规则：同一个类会同时实现的接口，成员名用不同的名字（`loadToken`）。
+- **Compose 测试 API 别凭记忆写。** `assertWidthIsAtMost` 不存在（只有 `assertWidthIsAtLeast`/`IsEqualTo`），`longClick` 要单独 `import androidx.compose.ui.test.longClick`，
+  `DpRect.width` 是扩展 `androidx.compose.ui.unit.width`。规则：量宽度用 `getBoundsInRoot().width` 加 `assertTrue`；写完立刻 `testDebugUnitTest`，别攒到最后。
 - **没有源码时别猜第三方库的参数名**：`markdownAlertColors(isDark = …)` 编译失败（实际叫 `darkTheme`）；aar 里 `javap` 看不到参数名。
   规则：到上游仓库看源码（raw.githubusercontent.com），或只用位置参数。
 - **lint 的 `NewApi` 按 minSdk 31 检查 JDK 方法**：`InputStream.readNBytes` 要 API 33，单元测试通过但 `lintDebug` 失败。
@@ -164,6 +166,10 @@
 - **`Text(fontSize = …)` 的改动要看真机截图的行距才算数**：邮件行密度靠去掉 `spacedBy`、统一 padding 才真正变矮（行高 313px → 273px），
   只改字号只缩了一点；改完用同一屏对比截图量行距。
 
+- **miuix `TextField` 带 `leadingIcon` 时，文字框没有起始内边距，文字紧贴图标；图标矢量的「墨迹」大小也各不相同。** 搜索页的占位字离放大镜只有 3 dp，
+  右侧星花（矢量占满 24 dp 视口，墨迹 22 dp）比放大镜（墨迹 18 dp）大一圈；`TextButton` 放进没有水平 padding 的 `Row` 贴到屏幕右缘。
+  规则：前置图标自己加 `padding(start, end)`（14 / 10 dp）；对比图标大小看墨迹而不是 `size`（viewport 960 的 Material Symbols 四边留白，放大镜墨迹 18 dp、× 只有 14 dp；viewport 24 的老图标几乎不留白）；
+  行内操作用图标按钮并让它的墨迹对齐 16 dp 页边距；同样的前置图标写法还在 `ContactsScreen`（`padding(start = 12.dp)`，没有 end）。
 - **输入框旁的按钮用 `Alignment.Bottom` 对齐，单行时就偏下。** 助手的发送键比输入框矮（48 dp 对 52 dp，输入框还有 4 dp 外边距），贴底后中心比输入框中心低约 9 dp；
   改成 `CenterVertically` 又会让多行时的按钮悬在中间。规则：按钮槽高 = 单行输入框高（2 × `TextFieldDefaults.InsideMargin` + 固定行高），两者共用下边缘，
   单行居中、多行自然对齐最后一行；用截图分别看单行和三行。同类问题：`Row` 里给 `trailing` 再加一层 `padding(top)`，
