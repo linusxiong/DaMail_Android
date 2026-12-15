@@ -116,4 +116,9 @@
     <string name="settings_crash_view">查看报告</string>
     <string name="settings_crash_remember">记住我的选择</string>
     <string name="settings_crash_dont_send">不发送</string>
+
+    <!-- 推送（ADR 0026） -->
+    <string name="settings_unifiedpush">UnifiedPush</string>
+    <string name="settings_push_off">未启用</string>
+    <string name="settings_channel_server_events">服务器事件</string>
 </resources>

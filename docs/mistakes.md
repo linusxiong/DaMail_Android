@@ -35,6 +35,10 @@
 
 ## 工具、环境与协作
 
+- **没读源码就向用户断言「Play 版 ntfy 经 FCM 送达 UnifiedPush」，并据此选了分发器。** 实际上 ntfy 给每个 UnifiedPush 订阅都设
+  `instant = true`（`up/BroadcastReceiver.kt`，Play 版和 F-Droid 版相同）：对 UnifiedPush 它永远跑自己的前台服务（常驻通知）和长连接，从不走 FCM；
+  真正经 Play 服务送达、没有常驻通知的是 gCompat-UP（`org.unifiedpush.distributor.fcm`）。规则：第三方组件的运行时行为，先在它的源码里或设备上验证，
+  再对用户陈述、再围绕它做设计；ADR 里写「某组件会这样做」时要写明依据。
 - **不要把真实实例的响应存成文件，哪怕放在临时目录。** 为了批量检查模型能否解码，有代理写脚本把真实实例的 GET 响应落盘，被权限系统拦下。
   规则：真实实例只打印字段名和类型；要做解码验证就用本地测试实例（合成数据）的响应。
 - **用脚本做字符串替换时，原文匹配不上会静默跳过。** 修 401 时用 Python `str.replace`，但 Spotless 已经重排过
@@ -94,6 +98,9 @@
 - **Compose lint 的几条硬错误**（会让 `lintDebug` 失败）：composable 里读 `Locale.getDefault()`（`NonObservableLocale`）→ 用
   `LocalLocale.current.platformLocale`；`remember { 改外部对象 }`（返回 Unit）→ 用 `rememberSaveable(saver) { … }` 或 `SideEffect`。
   另外 `BasicTextField(value: String, …)` 已弃用，新代码用 `TextFieldState` 的重载（监听变化用 `snapshotFlow`）。
+- **`ByteArray.decodeToString(throwOnInvalidSequence = true)` 抛 `CharacterCodingException`（`IOException` 的子类），不是 `IllegalArgumentException`。** 推送正文解析只接住了
+  `SerializationException` 与 `IllegalArgumentException`，非 UTF-8 的垃圾数据会把异常抛进连接库的接收线程（单元测试里的「垃圾输入」用例抓到）。
+  规则：处理不可信字节的解析函数，测试里要有非法 UTF-8 的用例，并对解码、反序列化的全部异常类型各写一个 `catch`。
 - **一个类实现两个接口，两个接口里有同名无参函数（`load()`）而返回类型不同，会报冲突。** `SessionStore` 已经实现 `CookiePersistence.load()`，
   再实现 `ServiceTokenPersistence.load()` 就编译失败。规则：同一个类会同时实现的接口，成员名用不同的名字（`loadToken`）。
 - **没有源码时别猜第三方库的参数名**：`markdownAlertColors(isDark = …)` 编译失败（实际叫 `darkTheme`）；aar 里 `javap` 看不到参数名。
@@ -220,6 +227,20 @@
   服务端状态放在它自己的页面（邮箱页）显示。
 - **解析导出的 `mailto:` 用 `Uri.toString()`（保留编码），不是 `schemeSpecificPart`（已解码）。** 已解码的串里 `%2C`、`%26` 会和分隔符混在一起；
   RFC 6068 里 `+` 是加号不是空格（不能用 `URLDecoder`）。规则：见 `MailtoLink`（有单元测试），主题去控制字符，各字段设长度上限。
+- **服务端会自己删渠道，而只比较端点摘要发现不了。** 服务端在推送服务器对端点回 404/410 时删除 `webpush` 渠道，分发器之后仍报同一个端点，
+  摘要没变，应用永远不重建（模拟器端到端里发生过，重启 App 也没用）。规则：登记「我在服务端创建了什么」的客户端，要能核对它还在不在
+  （`GET /api/admin/channels` 看 `items[].id`），只在明确不在时才重建，错误和未知什么都不改；并且在周期任务里复查，不只在启动时。
+- **连接库的 `unregister` 顺带丢掉了已保存的分发器，两个分发器又没有默认时，关开关再打开就是「未启用」。** 库在注销最后一个注册时一并忘掉分发器；
+  我们只在自愈那一条路径上放回了它，关开关、退出登录、换用户、服务端不支持都漏了（第二轮模拟器端到端发现）。规则：包装第三方库的「取消」操作时，
+  先列出它顺带丢弃的状态，把属于别的层的（这里是设备上的分发器选择）自己保存、之后放回；测试里的假实现要照库的真实副作用写，否则测不出来。
+- **刚装好、从没打开过的应用处于 Android 的「已停止」状态，会丢掉所有发给它的广播。** 装了 gCompat-UP 后回到应用，设置里一直是「未启用」，点了也没用：只装一个分发器时
+  我们走「只保存再 `refresh()`」，那是又一条会被丢弃的广播；之前用系统选择器选成功，是因为选择器启动了它的 `LinkActivity`（`dumpsys package` 里
+  `stopped=true notLaunched=true`，第二轮模拟器端到端发现）。规则：要给另一个应用发广播，先确保它不在停止状态——用户操作里启动它的 Activity
+  （连接库的 link 流程，一个分发器也一样走）；注册前检查 `ApplicationInfo.FLAG_STOPPED`，处于停止状态就不发，让用户点一下。
+- **用「请求一个旧服务端可能没有的路由」来探测功能，对官方镜像是灾难。** 旧版本对未知的 `/api/admin/...` 路由不回 404，而是 SPA 的回退页面（`200 text/html`）；
+  `GateDetector` 把「本该是 JSON 的成功回答是 HTML」当成访问网关，于是每次启动和每次进通知设置都弹「需要访问权限」（用最新的官方镜像做端到端时才发现，之前只对着带新功能的服务端测过）。
+  规则：功能探测只读一个**每个版本都有、永远回 JSON** 的接口里的字段（这里是 `GET /api/admin/channels` 的 `types`），有了才请求新路由；
+  任何新请求都要在「旧服务端」上测过（回退页面是 200 HTML，不是 404），测试里用真实的网络层加会回 HTML 的假服务端，断言没有网关上报、没请求新路由。
 
 ## 测试
 

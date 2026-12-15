@@ -24,8 +24,9 @@
 | 富文本编辑 | compose-rich-editor | 见 ADR 0010 |
 | 图表 | Vico（compose 模块） | 折线/柱状图；热力图用 Canvas 自绘 |
 | Markdown | multiplatform-markdown-renderer（core） | AI 助手回复 |
-| 测试 | JUnit4、kotlinx-coroutines-test、Turbine、MockWebServer、Robolectric、work-testing | work-testing 仅测试：验证周期任务的参数（ADR 0013） |
+| 测试 | JUnit4、kotlinx-coroutines-test、Turbine、MockWebServer、Robolectric、work-testing | work-testing 仅测试：验证周期任务的参数（ADR 0013）和推送触发的加急检查（ADR 0026） |
 | 模糊与液态玻璃 | io.github.kyant0:backdrop 2.0.2（Apache-2.0） | 顶栏背景模糊、底部标签栏的折射胶囊；`drawBackdrop`/`layerBackdrop`/`lens`/`blur`。miuix 0.9.4 没有这些，0.9.5 才移植；用户要求直接用原库。间接依赖 `io.github.kyant0:shapes`（同作者，Apache-2.0）；Compose 依赖与 miuix 一样来自 JetBrains Compose 的 Android 变体（构建无重复类）；模糊 API 31+ 可用，API 33+ 才有透镜折射。参见「主题与液态玻璃」ADR |
+| 实时推送 | org.unifiedpush.android:connector 3.3.6（Apache-2.0，Maven Central） | UnifiedPush 的应用端库：向分发器（ntfy 等）注册、用它生成的 Web Push 密钥解密消息、绑定 `PushService`；不含 Google 服务或 Firebase，所以满足 F-Droid。间接依赖 `com.google.crypto.tink:tink`（Apache-2.0，运行时，用于 RFC 8291 解密），它再带来 protobuf-java、gson、jsr305、error_prone_annotations（均开源）；R8 把它们的代码全部去掉，只有 protobuf 的 12 个 `.proto` 资源文件会留下，已在 `app/build.gradle.kts` 里排除。**包体积**：未签名 release APK 6 358 097 字节，1.0.1 基线（已签名）6 248 981 字节，差 +109 116（+1.7%）；基线含 8 192 字节签名块，同口径约 +117 308（+1.9%）。R8 把 Tink 里只用到的几个类内联进来；不排除 `.proto` 资源时是 +150 841。为什么不自己实现：要同时做分发器发现、令牌、Keystore 加密的密钥、`aes128gcm` 解密、重新注册与降级，规范（AND_3.1）细节多，官方库就是为此写的。见 [ADR 0026](0026-unifiedpush.md) |
 | 格式 | Spotless + ktlint | |
 
 ## 依赖注入：手动

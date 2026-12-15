@@ -27,6 +27,7 @@
 | [0023](0023-drawer-navigation.md) | 邮件标签页：Gmail 式左侧导航抽屉取代筛选弹层 | Accepted |
 | [0024](0024-crash-reporting.md) | 崩溃与诊断报告：自己收集，征得同意才发送 | Accepted |
 | [0025](0025-fdroid-channels.md) | 开源商店渠道：自建 F-Droid 源 + Obtainium，满足条件后再上官方 F-Droid | Accepted |
+| [0026](0026-unifiedpush.md) | UnifiedPush：服务端 Web Push 渠道，经 gCompat-UP、ntfy 等分发器实时收到新邮件 | Accepted |
 
 ## 模板
 

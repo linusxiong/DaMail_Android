@@ -63,7 +63,15 @@ android {
     buildFeatures { buildConfig = true }
 
     packaging {
-        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin", "/META-INF/*.version", "kotlin-tooling-metadata.json")
+        resources.excludes +=
+            setOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "DebugProbesKt.bin",
+                "/META-INF/*.version",
+                "kotlin-tooling-metadata.json",
+                // protobuf-java comes in through Tink (UnifiedPush connector); R8 removes the code, these sources stay behind.
+                "/google/protobuf/*.proto",
+            )
     }
 }
 

@@ -120,4 +120,9 @@
     <string name="settings_crash_view">View report</string>
     <string name="settings_crash_remember">Remember my choice</string>
     <string name="settings_crash_dont_send">Don\'t send</string>
+
+    <!-- Push (ADR 0026) -->
+    <string name="settings_unifiedpush">UnifiedPush</string>
+    <string name="settings_push_off">Off</string>
+    <string name="settings_channel_server_events">Server events</string>
 </resources>
