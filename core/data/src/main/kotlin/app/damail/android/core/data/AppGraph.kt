@@ -10,6 +10,7 @@ import app.damail.android.core.data.live.LiveEvents
 import app.damail.android.core.data.session.SessionRepository
 import app.damail.android.core.data.session.SessionStore
 import app.damail.android.core.data.settings.SettingsStore
+import app.damail.android.core.network.AccessGate
 import app.damail.android.core.network.DamailJson
 import app.damail.android.core.network.DamailNetwork
 import app.damail.android.core.network.SessionCookieJar
@@ -37,7 +38,9 @@ class AppGraph(context: Context, val isDebug: Boolean, val versionName: String) 
     val network: DamailNetwork by lazy {
         DamailNetwork(
             serverUrl = session,
-            cookieJar = SessionCookieJar(sessionStore),
+            // Cookies (session and access gate) are stored and sent for the instance's host only.
+            cookieJar = SessionCookieJar(sessionStore) { session.current()?.host },
+            accessGate = AccessGate(sessionStore),
             locale = ::serverLocale,
             userAgent = "DaMail-Android/$versionName",
             debugLogging = isDebug,

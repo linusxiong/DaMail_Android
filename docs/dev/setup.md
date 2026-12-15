@@ -4,7 +4,7 @@
 - JDK 21+（CI 固定 21）
 - Android SDK：`platforms;android-37.2`、`build-tools;37.0.0`、`platform-tools`；在 `local.properties` 写 `sdk.dir=`（不提交）
 - Docker（测试实例）
-- 可选：模拟器 `emulator` + `system-images;android-37.0;google_apis;x86_64`（需要 KVM）
+- 模拟器 `emulator` + `system-images;android-33;google_apis;x86_64`（Android 13，需要 KVM；见下文「模拟器」）
 
 ## 测试实例
 ```bash
@@ -22,14 +22,41 @@ docker compose -f tools/testenv/docker-compose.yml down -v   # 清空
 
 GreenMail 与 DaMail 共享网络命名空间：DaMail 只允许对回环地址使用明文 IMAP/SMTP。
 
-## 模拟器
+## 访问网关测试桩（Cloudflare Access）
+`tools/testenv/access_stub.py`（只用 Python 标准库，数据全是合成的）在测试实例前面模拟 Cloudflare Access，用来试向导的网关步骤与会话中过期：
 ```bash
-avdmanager create avd -n damail37 -k "system-images;android-37.0;google_apis;x86_64" -d pixel_7
-emulator -avd damail37 -no-window -no-audio -gpu swiftshader_indirect -memory 2048 -cores 2
+python3 tools/testenv/access_stub.py                 # 应用源 :18788（网关 + 反向代理），登录源 http://localhost:18789
+adb -s emulator-5554 reverse tcp:18788 tcp:18788 && adb -s emulator-5554 reverse tcp:18789 tcp:18789   # 模拟器重启后要重新执行
+# App 里服务器填 http://127.0.0.1:18788
+curl http://localhost:18789/__stub/expire            # 让已发的 Cookie 全部失效（会话中过期）
+curl http://localhost:18789/__stub/revoke-token      # 服务令牌失效；restore-token 恢复；state 看计数
+```
+| 项 | 值 |
+|---|---|
+| 登录页 | 邮箱 → 一次性 PIN（预填 `424242`），按钮靠 JS 启用（没开 JS 点不了） |
+| 服务令牌 | Client ID `stub-client-id.access`，Secret `stub-client-secret-0123456789abcdef`（`--token-id/--token-secret` 可改） |
+| 选项 | `--strict` 无效请求回 403 HTML（strict 模式）；`--binding` 同时要求 `CF_Binding`；`--lifetime 60` 让 Cookie 60 秒后自然过期 |
+
+两个源用不同的主机名（`127.0.0.1` 与 `localhost`），Cookie 不会串。SSE 原样透传（分块转发，不缓冲）。用完 Ctrl-C，不要常驻。
+
+## 模拟器
+所有改动先在模拟器上跑通，再装到真机。标准模拟器是 **Android 13（API 33）**：它是 RuntimeShader（液态玻璃折射）的最低版本，
+也是 minSdk 31 之上最接近低端的常见版本。屏幕尺寸和密度设成与参考真机一致。
+
+选型：twoyi 只能在安卓手机上运行；Redroid、Waydroid 这类容器方案需要宿主内核开启 binder，
+而 WSL2 内核没有（`CONFIG_ANDROID_BINDER_IPC` 未设置）。所以用官方 AVD。
+
+```bash
+sdkmanager "system-images;android-33;google_apis;x86_64"
+avdmanager create avd -n damail33 -k "system-images;android-33;google_apis;x86_64" -d pixel_7
+nice -n -5 emulator -avd damail33 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 2048 -cores 4 -no-snapshot-save
+adb -s emulator-5554 shell wm size 1216x2640 && adb -s emulator-5554 shell wm density 560
+adb -s emulator-5554 reverse tcp:18787 tcp:18787
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb exec-out screencap -p > screen.png
 ```
-机器负载高时减少 `-cores`、`-memory`，并先 `./gradlew --stop` 释放 Gradle 守护进程。
+机器负载高时减少 `-cores`、`-memory`。宿主内存紧张（没有 swap）时，模拟器会被自己的卡死检测结束：
+用一个循环检查 `pgrep -f qemu-system.*damail33`，消失就按上面的命令重启，并重新执行 `wm` 和 `adb reverse`。
 
 ## 并行构建
 多个 worktree 同时开发时用 `tools/gradlew-locked <tasks>`：通过 `flock` 让构建串行执行，并复用同一个 Gradle 守护进程。

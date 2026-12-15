@@ -18,6 +18,8 @@
 1. **本地测试实例（可读写）**：`tools/testenv/up.sh` 启动 DaMail + PostgreSQL + GreenMail，地址
    `http://127.0.0.1:18787`（模拟器需先 `adb reverse tcp:18787 tcp:18787`），`tools/testenv/seed.py` 创建测试管理员和两个
    GreenMail 邮箱并投递测试邮件。账号见 [dev/setup.md](../dev/setup.md)。所有写操作只在这里验证。
+   访问网关（Cloudflare Access 等）用 `tools/testenv/access_stub.py` 套在本地实例前面，见 [dev/setup.md](../dev/setup.md)；端到端要覆盖：
+   普通实例的向导、经网关 + 浏览器登录、经网关 + 服务令牌、会话中过期 → 重新验证 → 恢复。
 2. **真实实例（只读）**：仓库根目录 `.env` 里的 `DAMAIL_REAL_URL` / `DAMAIL_REAL_KEY`（API Key，只能访问 `/api/v1`）。
    只允许 GET；只用来核对接口返回结构（打印字段和类型，不打印内容）。不得写入任何文件。
 

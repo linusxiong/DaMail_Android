@@ -137,6 +137,9 @@
     <string name="reader_follow_up_3d">3 天后</string>
     <string name="reader_follow_up_7d">1 周后</string>
     <string name="reader_follow_up_14d">2 周后</string>
+    <string name="reader_follow_up_pick">选择日期和时间…</string>
+    <string name="reader_follow_up_pick_title">提醒时间</string>
+    <string name="reader_follow_up_set_action">设置提醒</string>
     <string name="reader_label_add">标签</string>
     <string name="reader_label_choose">选择标签</string>
     <string name="reader_attachment_n">附件 %1$d</string>

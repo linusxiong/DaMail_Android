@@ -16,6 +16,8 @@
   否则 `extract*SupportedLocales` 任务失败。
 - **不要在 Gradle 构建或 lint 运行时改源文件。** lint 正在分析时源码被换掉，报 `Unexpected failure during lint analysis … No fir element was found for KtProperty`，
   看起来像 lint 自己的 bug。规则：等构建结束再改文件，再重跑。
+- **新 worktree 里构建报 `SDK location not found`。** `local.properties`（`sdk.dir=`）被忽略，不随分支带过来。规则：把主仓库的
+  `local.properties` 复制到 worktree 根目录（不提交）。
 - **Spotless 的 `**/*.kt` 会扫到 `.claude/worktrees/` 里其他代理的代码。** 规则：`targetExclude` 包含 `.claude/**`（已配置）。
 
 ## 资源与文案
@@ -34,7 +36,8 @@
   那段代码，替换没生效，错题本却记成了「已修复」，直到另一个代理发现。规则：修改代码用 Edit 工具（匹配失败会报错）；
   脚本替换必须先 `assert old in s`；修复后用测试或 grep 验证，再写进错题本。
 - **共享网络命名空间的容器（`network_mode: service:app`）在 app 重启后会断网。** 测试实例 app 容器崩溃重启后，
-  GreenMail 连不上（宿主机 `13025` 能连但立刻断开）。规则：app 设 `restart: unless-stopped`；app 重启后执行
+  GreenMail 连不上（宿主机 `13025` 能连但立刻断开）。另外 db 曾经没设重启策略，WSL 重启后只有 app 自动起来，连不上 db 一直崩溃重启。
+  规则：compose 里每个服务都设 `restart: unless-stopped`；app 重启后执行
   `docker restart damail-testenv-greenmail-1` 并重新灌数据（`tools/testenv/up.sh` 已处理）。并行代理不要自己重启共享实例，告诉负责人。
 - **worktree 可能从 `main` 而不是 `dev` 切出**：开工时只有 LICENSE 和 README，缺 docs 与全部代码（五个代理都遇到）。
   规则：开工第一步 `git log --oneline` 加 `ls` 确认基线含 `dev` 的提交；不对且自己分支还没有提交时 `git merge --ff-only dev`。
@@ -43,10 +46,15 @@
 - **模拟器里的 App 访问 `10.0.2.2` 会超时**（新版模拟器 App 走 wlan 10.0.2.16，shell 能通 App 不通）。
   规则：联调本地测试实例用 `adb reverse tcp:18787 tcp:18787`，App 里填 `http://127.0.0.1:18787`。
 - **新 worktree 里没有 `local.properties`（被 git 忽略），Gradle 报 `SDK location not found`。** 规则：从主仓库复制一份（不提交、不打印内容）。
-- **多个代理同时构建会把共享模拟器的 CPU 饿死，它的看门狗会杀掉模拟器。** 规则：构建一律走 `tools/gradlew-locked`（已 `nice` 并限制 worker）；
-  模拟器消失时告诉负责人，不要自己重启，也不要碰 adb 里另一台设备（用户的真机）。
-- **Bash 工具实际是 zsh：`$var` 不会按空格拆分。** `cmd $names` 被当成一个超长参数。规则：多词展开用
-  `bash -c` 包起来，或用数组。
+- **Python 的 `BaseHTTPRequestHandler.send_response` 自带 `Server` 头**，桩再加一个就有两个，OkHttp 的 `header("server")` 取最后一个。
+  规则：覆盖 `version_string()`，不要重复发。写完桩先用 curl 走一遍完整流程（含 SSE），再上模拟器。
+- **Bash 工具实际是 zsh：`$var` 不会按空格拆分。** `cmd $names` 被当成一个超长参数；`ADB="adb -s X"; $ADB ...`
+  会被当成一个不存在的命令名（犯过两次）。规则：多词展开用 `bash -c` 包起来或用数组；adb 设备用 `ANDROID_SERIAL` 环境变量指定。
+- **共享模拟器在宿主过载时被自己的卡死检测结束（一小时内两次）。** 第一次是四个代理同时编译，负载 78（20 核）；
+  第二次是内存：宿主没有 swap，内存 PSI full 达到 61%，模拟器 CPU 线程超过 15 秒没响应。测试实例的 app 容器也跟着重启。
+  规则：`tools/gradlew-locked` 以 `nice -n 10` 运行并限制 `--max-workers=8`；模拟器以 `nice -n -5`、`-memory 2048`
+  启动，并由守护脚本在消失后自动拉起（用户数据保留，`adb reverse` 要重做）；看到 `hanging thread` 先查
+  `/proc/pressure/memory`；测试实例重启后执行 `tools/testenv/up.sh` 并重新灌数据。
 
 ## Kotlin 与 Lint
 
@@ -57,6 +65,8 @@
 - **Compose lint 的几条硬错误**（会让 `lintDebug` 失败）：composable 里读 `Locale.getDefault()`（`NonObservableLocale`）→ 用
   `LocalLocale.current.platformLocale`；`remember { 改外部对象 }`（返回 Unit）→ 用 `rememberSaveable(saver) { … }` 或 `SideEffect`。
   另外 `BasicTextField(value: String, …)` 已弃用，新代码用 `TextFieldState` 的重载（监听变化用 `snapshotFlow`）。
+- **一个类实现两个接口，两个接口里有同名无参函数（`load()`）而返回类型不同，会报冲突。** `SessionStore` 已经实现 `CookiePersistence.load()`，
+  再实现 `ServiceTokenPersistence.load()` 就编译失败。规则：同一个类会同时实现的接口，成员名用不同的名字（`loadToken`）。
 - **没有源码时别猜第三方库的参数名**：`markdownAlertColors(isDark = …)` 编译失败（实际叫 `darkTheme`）；aar 里 `javap` 看不到参数名。
   规则：到上游仓库看源码（raw.githubusercontent.com），或只用位置参数。
 - **lint 的 `NewApi` 按 minSdk 31 检查 JDK 方法**：`InputStream.readNBytes` 要 API 33，单元测试通过但 `lintDebug` 失败。
@@ -76,11 +86,19 @@
   不值得 `remember`），或先把图标取到局部变量再捕获。
 - **miuix `DropdownItem.icon` 的类型是 `@Composable ((Modifier) -> Unit)?`，用 `icon?.let { { m -> … } }` 推不出 Composable
   lambda。** 规则：声明带类型的局部变量 `val c: (@Composable (Modifier) -> Unit)? = if (icon == null) null else { m -> … }`。
+- **`PageScaffold(largeTitle = false)` 曾经把整页的上滑吞掉。** 内容容器无条件挂了 `nestedScroll(MiuixScrollBehavior().nestedScrollConnection)`，
+  但 `SmallTopAppBar` 没有拿到这个 behavior，它的 `heightOffsetLimit` 一直是默认的 `-Float.MAX_VALUE`：`onPreScroll` 把每次上滑都当成
+  「折叠标题栏」消费掉，内容拿到 0。阅读页（纯文本邮件也不能向下滚）、邮件源码、写信等所有 `largeTitle = false` 的可滚动页面都中招。
+  规则：嵌套滚动连接只在标题栏真正接上同一个 behavior 时才挂（现在是 `if (largeTitle)`，回归测试 core:ui `PageScaffoldTest`）；
+  看到「手势有、位移没有」先查有没有祖先的 `NestedScrollConnection` 在 `onPreScroll` 里消费。
+- **`OverlayIconDropdownMenu` 有多个分组（多个 `DropdownEntry`）时默认不收起：`collapseOnSelection = entries.size <= 1`。** 动作菜单点完条目后菜单还开着，
+  再弹出的面板叠在它下面。规则：动作菜单显式写 `collapseOnSelection = true`。
+- **邮件 WebView 比一屏高很多时，第一帧会把背景画到自己的边界之外**，盖住上面的标题与邮件头（空白一片，划一下才恢复，截图里像「页面坏了」）。
+  规则：`AndroidView(modifier = …clipToBounds())`；排查这类问题时第一眼看「打开后不动手」的那一帧，别只看滚动之后的截图。
+- **别改 Chromium 给 WebView 量出来的高度，哪怕 1 px。** 让邮件 WebView 的 `onMeasure` 结果与 Chromium 自己的不同，它就退出 wrap-content 模式，
+  按新高度重新排版，文档随之变高，再量再变高（实测 38 335 → 88 813 → 120 000 px）。规则：只在 `onDraw` 里比较 `contentHeight * scale` 与已量高度，
+  差超过容差再 `requestLayout()`，由 Chromium 重新量；`computeVerticalScrollRange()` 在视图被改高后会跟着涨，不能当内容高度。
 
-- **不要安装没有接到可见栏的 nestedScroll 连接。** `PageScaffold` 总是给内容容器装 `scrollBehavior.nestedScrollConnection`，
-  但 `largeTitle = false` 时 `SmallTopAppBar` 没拿到这个 behavior，`heightOffsetLimit` 停在默认的 `-Float.MAX_VALUE`；
-  miuix 的 ExitUntilCollapsed 在 `onPreScroll` 里一直「折叠」不存在的栏，吞掉所有上滑，所有小标题页（阅读页、源码页、写信、表单）的内容都滚不动。
-  规则：连接只在对应的栏真的渲染并接了该 behavior 时才安装（现在是 `if (largeTitle)`）；回归测试在 core:ui `PageScaffoldTest`。
 - **Kyant `rememberLayerBackdrop(onDraw = …)` 的 lambda 必须 `remember`。** 它按 lambda 的身份缓存 `LayerBackdrop`，每次重组都传新 lambda，
   录制结果就被丢掉重来（顶栏闪烁）。同理，`drawBackdrop` 的 `shape`/`effects` lambda 若捕获会变的值，要提到外面或 `remember`，
   否则每次重组都重建效果（`ShapeProvider` 没有 `equals`）。
@@ -100,6 +118,17 @@
   清空列表要发 `[]`。这类请求体手工构造 `JsonObject`，并在单元测试里断言。
 - **401 也带服务端的本地化 `error` 文本，不能丢。** `apiCall` 最初把 401 直接映射成不带消息的
   `Unauthorized`，登录时「用户名或密码错误」变成了通用的「登录失败」。规则：所有错误状态都先解析 `error` 字段再分类（`ApiCallTest` 覆盖）。
+- **凭证请求头不要放在 OkHttp 应用拦截器里加。** OkHttp 默认跟随重定向，应用拦截器只看到跟随之后的结果，而且重定向时自定义头
+  （`CF-Access-Client-Secret`）会原样带到另一个主机，`Authorization` 才会被剥掉。规则：按跳加头、按「协议+主机+端口」比对源，
+  用网络拦截器；要在重定向前拦下（访问网关）就在网络拦截器里抛 `ProtocolException` 的子类（OkHttp 不重试它，普通 `IOException` 会被换路由重试）。
+- **网关/代理的回答别当成「不是 DaMail」或解析失败。** Cloudflare Access 等对 API 请求回 302（到另一个主机）、非 JSON 的 401/403，
+  或 200 的 HTML 登录页；DaMail 自己的 API 永远回 JSON。规则：这三种按「网关」处理（`GateDetector`），不退出登录；`/api/auth/status` 回 HTML 才是「不是 DaMail」。
+- **`SessionRepository` 的 `serverUrl` 会被会话存储的每次更新重置。** `state` 的 `onEach` 在 DataStore 任何键变化时（写 Cookie 也算）把内存里的
+  地址设成「已登录会话的地址」，未登录时是 null，向导正在用的地址就丢了，请求抛 `NoServerException`（测试里偶发）。
+  规则：向导用的地址放进 `pending`，`onEach` 在 `pending != null` 时不清空；登录成功或退出后才清掉。
+- **`CookieManager.getCookie()` 只给 `名=值`，没有域、路径、过期。** 重建 Cookie 时按服务器主机做 host-only，过期取 JWT 的 `exp`；
+  还要带上全部 Cookie（`CF_Binding` 等），只留 `CF_Authorization` 会被边缘拒绝。
+- **测试桩在 http 上设 `SameSite=None` 而不带 `Secure`，Chromium/WebView 会直接丢掉这个 Cookie。** 规则：http 的桩不要写 `SameSite=None`。
 - **SSE 里 `callbackFlow` 默认缓冲只有 64，`trySend` 满了只返回失败、不报错，事件被静默丢掉。** 文本增量不能丢。
   规则：不能丢的流在 `callbackFlow { … }` 后加 `.buffer(Channel.UNLIMITED)`（`AssistantStream` 已这样做；`LiveEventSource` 没有，它的刷新类事件可丢）。
 - **`apiCall` 拿不到响应头**（`DamailException.Http` 没有 `Retry-After`），翻译排队已满时无法按服务端给的秒数暂停。
@@ -122,3 +151,7 @@
   列表「滚不动」其实是测试没点到它（几乎被当成产品 bug）。规则：被滚动的容器加 `fillMaxSize()`，并先写一个「裸 Column 能滚」的对照用例。
 - **`performClick()` 之后直接 `waitUntil { 读状态 }` 永远等不到**：点击事件要主线程消息队列处理过才生效，`waitUntil` 不会处理。
   规则：点击后先 `waitForIdle()` 再轮询；读 DataStore 用 `runBlocking(Dispatchers.Default) { … }`，不要在主线程 `runBlocking`。
+- **阅读页的滚动只用短邮件验证过，长邮件和长会话一次都没试。** 上一轮模拟器检查只打开了几行的邮件，页面本来就不用滚，「整页滚动」和「WebView 自适应高度」
+  都没有被检验到，用户在真机上打开第一封长邮件才发现不能下滑。规则：改动滚动、高度、手势相关的代码，种子数据里必须有长 HTML 简报（宽表格加图片）和多封长邮件的会话
+  （`tools/testenv/seed_reader.py --long`），并且**分别从正文和从头部各划一次**，对比划前划后的截图，再看日志里的滚动值；纯文本邮件和 HTML 邮件各一封，
+  这样才分得出是 WebView 的问题还是整页容器的问题。

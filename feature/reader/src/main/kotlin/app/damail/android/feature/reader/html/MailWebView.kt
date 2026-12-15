@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
@@ -37,10 +38,10 @@ private const val DOCUMENT_URL = "https://${HtmlPreparer.INLINE_HOST}/"
 
 /**
  * Renders one message's prepared HTML (docs/spec/security.md). JavaScript, file and content access
- * are off; the client below decides every navigation and every sub-resource. The view sizes itself
- * to its content (wrap content in an unbounded parent), so the page scrolls as a whole instead of
- * nesting a second scroller. One instance exists per expanded message and is destroyed when the
- * message collapses or the screen closes; it never lives in a recycled lazy item.
+ * are off; the client below decides every navigation and every sub-resource. The view is exactly as
+ * tall as its document ([ContentWebView]), so the page scrolls as a whole instead of nesting a second
+ * scroller. One instance exists per expanded message and is destroyed when the message collapses or
+ * the screen closes; it never lives in a recycled lazy item.
  */
 @Composable
 internal fun MailWebView(
@@ -77,7 +78,7 @@ internal fun MailWebView(
                 view.stopLoading()
                 view.destroy()
             },
-            modifier = modifier,
+            modifier = modifier.clipToBounds(),
         )
     }
 }
@@ -89,7 +90,7 @@ private const val PERCENT = 100
 @Suppress("DEPRECATION")
 private fun createMailWebView(context: Context, dark: Boolean, client: MailWebClient): WebView {
     val themed = ContextThemeWrapper(context, if (dark) android.R.style.Theme_Material else android.R.style.Theme_Material_Light)
-    return WebView(themed).apply {
+    return ContentWebView(themed).apply {
         webViewClient = client
         setBackgroundColor(AndroidColor.TRANSPARENT)
         isVerticalScrollBarEnabled = false
@@ -144,6 +145,11 @@ internal class MailWebClient(private val http: OkHttpClient) : WebViewClient() {
     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
         onRendererGone()
         return true
+    }
+
+    /** Zooming changes the document's height in pixels; [ContentWebView] resizes on the next draw, this is just sooner. */
+    override fun onScaleChanged(view: WebView, oldScale: Float, newScale: Float) {
+        view.requestLayout()
     }
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {

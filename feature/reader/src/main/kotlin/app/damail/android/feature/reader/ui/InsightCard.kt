@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,12 +32,17 @@ import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.feature.reader.R
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.NumberFormat
 import java.util.Currency
 import java.util.Locale
+
+private val SmallActionSize = 32.dp
+private val SmallGlyphSize = 18.dp
+
+/** Pulls the right-hand icon back so its glyph, not its hit target, lines up with the card padding. */
+private val SmallActionInset = 6.dp
 
 /** What the insight card can do; one stable object per screen instead of a lambda per parameter. */
 internal class InsightActions(
@@ -63,12 +69,15 @@ internal fun InsightCard(insight: Insight, reanalyzing: Boolean, actions: Insigh
                     fontSize = 14.sp,
                     modifier = Modifier.weight(1f),
                 )
-                if (reanalyzing) {
-                    InfiniteProgressIndicator(size = 16.dp, color = primary)
-                    Text(stringResource(R.string.reader_reanalyzing), fontSize = 12.sp, color = muted)
-                } else {
-                    CompactButton(stringResource(R.string.reader_reanalyze), actions.reanalyze)
-                }
+                ActionIcon(
+                    DamailIcons.Refresh,
+                    stringResource(if (reanalyzing) R.string.reader_reanalyzing else R.string.reader_reanalyze),
+                    actions.reanalyze,
+                    busy = reanalyzing,
+                    size = SmallActionSize,
+                    glyph = SmallGlyphSize,
+                    modifier = Modifier.offset(x = SmallActionInset),
+                )
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -85,10 +94,22 @@ internal fun InsightCard(insight: Insight, reanalyzing: Boolean, actions: Insigh
                 }
                 if (insight.needsReply) {
                     Tag(stringResource(R.string.reader_needs_reply), Color(0xFFFA8C16))
-                    CompactButton(stringResource(R.string.reader_dismiss_needs_reply), actions.dismissNeedsReply)
+                    ActionIcon(
+                        DamailIcons.Close,
+                        stringResource(R.string.reader_dismiss_needs_reply),
+                        actions.dismissNeedsReply,
+                        size = SmallActionSize,
+                        glyph = SmallGlyphSize,
+                    )
                 } else if (insight.replyDismissed) {
                     Tag(stringResource(R.string.reader_reply_dismissed), muted)
-                    CompactButton(stringResource(R.string.reader_restore_needs_reply), actions.restoreNeedsReply)
+                    ActionIcon(
+                        DamailIcons.Undo,
+                        stringResource(R.string.reader_restore_needs_reply),
+                        actions.restoreNeedsReply,
+                        size = SmallActionSize,
+                        glyph = SmallGlyphSize,
+                    )
                 }
             }
             if (insight.summary.isNotBlank()) Text(insight.summary, fontSize = 14.sp)

@@ -16,7 +16,8 @@
 
 **WebView**
 - 不开 JS，所以不能靠脚本量高度：WebView 以 wrap-content 在无界高度里测量，整页一起滚动，没有嵌套滚动。宽内容用
-  `useWideViewPort` + `loadWithOverviewMode` 缩到屏宽，保留捏合缩放。
+  `useWideViewPort` + `loadWithOverviewMode` 缩到屏宽，保留捏合缩放。高度怎样跟随文档（图片加载、缩放）、为什么不改写 Chromium 量出的高度、
+  宽邮件怎样折叠到屏宽，见 [0019](0019-reader-scroll-and-height.md)。
 - 文档由 `HtmlPreparer`（纯字符串，后台线程）生成：CSP `<meta>` 放在最前面；去掉 `meta refresh`、`<base>`、`<link>`（预连接会泄露「已打开」）、
   发件人的 doctype；默认样式放在发件人样式之前；所有正则的量词都有上限，恶意邮件不能把预处理拖成平方级。`default-src 'none'`，图片只允许 `data:`、占位主机和（用户同意后）http(s)。
 - 第二道防线 `ResourcePolicy`（`shouldInterceptRequest`）：占位主机上只放行**本邮件**、**HTML 里引用过**的附件序号；其他域名
@@ -51,4 +52,5 @@
 ## 影响
 - 展开的 HTML 邮件各占一个 WebView；极长会话里请不要一次展开很多封（有上限保护）。
 - 不处理合并副本（`copyThreadIds`）：`Route.Thread` 不带「合并视图」标记，操作只作用于本会话。
-- 跟进提醒只提供预设时间（1/3/7/14 天），没有自选日期时间。
+- 跟进提醒除了预设时间（1/3/7/14 天），可以用「选择日期和时间…」自选（日期滚轮 + 时、分滚轮，范围从 5 分钟后到 364 天内，对应服务端「晚于现在、一年内」）；
+  miuix 0.9.4 没有日期/时间选择器，用它的 `NumberPicker` 组成，没有新依赖。

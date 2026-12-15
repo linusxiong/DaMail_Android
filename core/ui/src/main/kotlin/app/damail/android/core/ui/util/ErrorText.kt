@@ -9,6 +9,7 @@ import app.damail.android.core.ui.R
 @Composable
 fun Throwable.userMessage(): String = when (this) {
     is DamailException.Http -> message?.takeIf { it.isNotBlank() } ?: stringResource(R.string.common_error_server, status)
+    is DamailException.Gated -> stringResource(R.string.common_error_access)
     is DamailException.Unauthorized -> stringResource(R.string.common_error_session)
     is DamailException.Network -> stringResource(R.string.common_error_network)
     is DamailException.Protocol -> stringResource(R.string.common_error_protocol)

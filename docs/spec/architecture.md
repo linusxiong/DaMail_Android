@@ -5,10 +5,10 @@
 ```
 :app                 Application、MainActivity、导航宿主、底部标签栏
 :core:model          服务端 JSON 对应的数据类（kotlinx.serialization），无 Android 依赖逻辑
-:core:network        OkHttp/Retrofit/SSE、Cookie、实例地址改写、错误映射、各功能的 *Api 接口
+:core:network        OkHttp/Retrofit/SSE、Cookie、实例地址改写、访问网关检测、错误映射、各功能的 *Api 接口
 :core:data           AppGraph（手动 DI）、会话、设置、Room 缓存、LiveEvents、各功能的仓库
 :core:ui             主题、DamailIcons、路由 Route、Navigator、PageScaffold、通用组件、通用文案
-:feature:auth        登录
+:feature:auth        首次引导向导、访问网关（浏览器登录、服务令牌、重新验证）、账号登录
 :feature:mail        邮件标签页、各视图列表、搜索（含 AI 语义搜索）、批量操作
 :feature:reader      会话详情、HTML 正文、附件、AI 洞察/翻译/安全/退订/跟进/标签
 :feature:compose     写信、草稿编辑、附件上传、联系人补全
