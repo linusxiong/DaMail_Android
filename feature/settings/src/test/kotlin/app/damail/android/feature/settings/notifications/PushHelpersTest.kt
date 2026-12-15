@@ -9,8 +9,11 @@ class PushHelpersTest {
     @Test
     fun `tapping the row depends on how many distributors are installed`() {
         assertEquals(PushTap.GetDistributor, pushTap(emptyList()))
-        assertEquals(PushTap.Use("io.heckel.ntfy"), pushTap(listOf("io.heckel.ntfy")))
-        assertEquals(PushTap.Pick, pushTap(listOf("io.heckel.ntfy", "org.example.other")))
+        // One distributor too: a plain "save it" sends a broadcast to an app that was never opened, and a stopped app
+        // drops it. Only the link flow starts the distributor's activity.
+        assertEquals(PushTap.Pick, pushTap(listOf("io.heckel.ntfy")))
+        assertEquals(PushTap.Pick, pushTap(listOf("org.unifiedpush.distributor.fcm")))
+        assertEquals(PushTap.Pick, pushTap(listOf("io.heckel.ntfy", "org.unifiedpush.distributor.fcm")))
     }
 
     @Test

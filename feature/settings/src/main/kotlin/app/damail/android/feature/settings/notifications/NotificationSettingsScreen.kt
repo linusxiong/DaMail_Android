@@ -43,7 +43,6 @@ fun NotificationSettingsScreen() {
     val state by vm.state.collectAsStateWithLifecycle()
     val access = rememberNotificationAccess()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     // A distributor may have been installed or chosen while the page was away.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshPush() }
 
@@ -73,14 +72,8 @@ fun NotificationSettingsScreen() {
                             summary = state.push.distributor?.let { remember(it) { appLabel(context, it) } }
                                 ?: stringResource(R.string.settings_push_off),
                             onClick = {
-                                when (val tap = pushTap(PushDistributors.installed(context))) {
+                                when (pushTap(PushDistributors.installed(context))) {
                                     PushTap.GetDistributor -> PushDistributors.openInstallPage(context)
-
-                                    is PushTap.Use ->
-                                        scope.launch(Dispatchers.IO) {
-                                            PushDistributors.use(context, tap.packageName)
-                                            vm.refreshPush()
-                                        }
 
                                     PushTap.Pick -> context.findActivity()?.let { activity ->
                                         PushDistributors.pick(activity) { picked -> if (picked) vm.refreshPush() }

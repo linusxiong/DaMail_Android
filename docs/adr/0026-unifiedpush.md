@@ -64,7 +64,10 @@ DaMail 服务端 ──Web Push──▶ 推送服务器 ──▶ 分发器 ─
 - **界面**：设置 → 通知里一行「UnifiedPush」，只在服务端支持且开关开着时显示。值是已注册分发器的应用名，否则「未启用」。
   点击：没装分发器 → 有 Google Play 服务（`com.google.android.gms`，清单里 `<queries>` 声明）时打开 gCompat-UP 在 IzzyOnDroid 的页面
   （`https://apt.izzysoft.de/fdroid/index/apk/org.unifiedpush.distributor.fcm`），否则打开商店里的 ntfy
-  （`market://details?id=io.heckel.ntfy`，没有商店应用则打开 Play 网页）；只有一个 → 直接使用；多个 → 系统选择器。没有说明文字。
+  （`market://details?id=io.heckel.ntfy`，没有商店应用则打开 Play 网页）；装了一个或多个 → 走连接库的 link 流程（`tryPickDistributor`）：
+  打开分发器自己的 link 页面（装了多个时由系统选择器选），选定后保存并注册。装了一个时也不能退化成「只保存」：刚装好、从没打开过的应用处于 Android 的
+  「已停止」状态，会丢掉发给它的所有广播（包括我们的注册，所以永远等不到端点），只有启动它的 Activity 才能解除。因此装好分发器后用户要点一次这一行；
+  `reconcile` 发现所选分发器处于已停止状态（`ApplicationInfo.FLAG_STOPPED`）时不发注册（发了也会被丢弃），行保持「未启用」。没有说明文字。
 
 ## 放弃的方案
 - **FCM**：要有人持有 Firebase 凭据——要么每个自托管用户自己建 Firebase 项目并给服务端配置，要么由我们提供中继服务；

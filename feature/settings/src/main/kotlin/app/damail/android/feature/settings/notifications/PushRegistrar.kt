@@ -80,6 +80,12 @@ interface PushConnector {
     /** Whether the distributor app [distributor] is still installed. */
     fun isInstalled(distributor: String): Boolean
 
+    /**
+     * Whether [distributor] is in Android's stopped state (installed and never opened, or force-stopped): it drops every
+     * broadcast, so a registration sent to it is lost. Opening its activity (the link flow) ends the state.
+     */
+    fun isStopped(distributor: String): Boolean
+
     /** Asks the distributor for an endpoint (it answers with [PushRegistrar.onNewEndpoint]). False when [vapidKey] is invalid. */
     fun register(vapidKey: String, description: String): Boolean
 
@@ -251,7 +257,10 @@ class PushRegistrar(
             ServerSupport.Unsupported -> teardown(registration, remote = false)
 
             is ServerSupport.Supported -> {
-                if (connector.distributor() == null) {
+                val distributor = connector.distributor()
+                // Nothing to register with, or it would not hear us: the row stays "Off" until the user taps it, which
+                // starts the distributor and ends its stopped state.
+                if (distributor == null || connector.isStopped(distributor)) {
                     ui.value = PushUiState(supported = true)
                     return
                 }

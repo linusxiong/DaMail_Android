@@ -30,6 +30,9 @@ private class FakeConnector : PushConnector {
     var vapidValid = true
     var registerFails: Throwable? = null
     val installed = mutableSetOf("io.heckel.ntfy", "org.unifiedpush.distributor.fcm")
+
+    /** Installed but never opened (or force-stopped): broadcasts to these are dropped. */
+    val stopped = mutableSetOf<String>()
     private var picked: String? = null
 
     /** The user chose [distributor] in the system picker (nothing the registrar did). */
@@ -47,6 +50,8 @@ private class FakeConnector : PushConnector {
     }
 
     override fun isInstalled(distributor: String): Boolean = distributor in installed
+
+    override fun isStopped(distributor: String): Boolean = distributor in stopped
 
     override fun register(vapidKey: String, description: String): Boolean {
         registerFails?.let { throw it }
@@ -231,6 +236,32 @@ class PushRegistrarTest {
         s.registrar.reconcile()
         assertEquals(emptyList<String>(), connector.calls)
         assertEquals(PushUiState(supported = true, distributor = null), s.registrar.state.value)
+    }
+
+    @Test
+    fun `a distributor in the stopped state is not sent a registration it would drop`() = runTest {
+        connector.stopped += "io.heckel.ntfy" // installed, never opened
+        val s = setup()
+        s.registrar.reconcile()
+        assertEquals(emptyList<String>(), connector.calls)
+        // The row shows and says "Off": a tap starts the distributor.
+        assertEquals(PushUiState(supported = true, distributor = null), s.registrar.state.value)
+
+        connector.stopped.clear() // the link flow opened it
+        s.registrar.reconcile()
+        assertEquals(listOf("register VAPIDKEY DaMail Android · Pixel"), connector.calls)
+    }
+
+    @Test
+    fun `a stopped distributor does not undo a registration we have`() = runTest {
+        registrations.value = PushRegistration(aliceKey, 3, digest)
+        connector.registered = true
+        connector.stopped += "io.heckel.ntfy"
+        val s = setup()
+        s.registrar.reconcile()
+        assertEquals(emptyList<String>(), connector.calls)
+        assertEquals(PushRegistration(aliceKey, 3, digest), registrations.value)
+        assertEquals(emptyList<String>(), channels.calls)
     }
 
     @Test

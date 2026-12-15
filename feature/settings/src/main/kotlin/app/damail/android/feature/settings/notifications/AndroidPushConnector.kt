@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -36,6 +37,20 @@ class AndroidPushConnector(context: Context) : PushConnector {
 
     override fun isInstalled(distributor: String): Boolean = distributor in UnifiedPush.getDistributors(context)
 
+    override fun isStopped(distributor: String): Boolean = try {
+        val packages = context.packageManager
+        val info =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packages.getApplicationInfo(distributor, PackageManager.ApplicationInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packages.getApplicationInfo(distributor, 0)
+            }
+        info.flags and ApplicationInfo.FLAG_STOPPED != 0
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+
     override fun register(vapidKey: String, description: String): Boolean = try {
         UnifiedPush.register(context, messageForDistributor = description, vapid = vapidKey)
         true
@@ -55,18 +70,16 @@ sealed interface PushTap {
     /** None installed: open the page to install one ([distributorInstallLinks]). */
     data object GetDistributor : PushTap
 
-    /** Exactly one: use it. */
-    data class Use(val packageName: String) : PushTap
-
-    /** Several: the system picker. */
+    /**
+     * One or several: the link flow ([PushDistributors.pick]), which opens the distributor's own link activity (the system
+     * lets the user choose when there are several). Even for one distributor it must not be skipped for a plain "save it":
+     * an app that was installed and never opened is in the stopped state and drops every broadcast, so the registration
+     * would never reach it. Starting its activity is what brings it out of that state.
+     */
     data object Pick : PushTap
 }
 
-fun pushTap(distributors: List<String>): PushTap = when (distributors.size) {
-    0 -> PushTap.GetDistributor
-    1 -> PushTap.Use(distributors.single())
-    else -> PushTap.Pick
-}
+fun pushTap(distributors: List<String>): PushTap = if (distributors.isEmpty()) PushTap.GetDistributor else PushTap.Pick
 
 /**
  * Where a user without a distributor gets one, best first. With Google Play services: gCompat-UP, which delivers over
@@ -90,9 +103,7 @@ object PushDistributors {
 
     fun installed(context: Context): List<String> = UnifiedPush.getDistributors(context)
 
-    fun use(context: Context, packageName: String) = UnifiedPush.saveDistributor(context, packageName)
-
-    /** The system chooser; [done] gets true when the user picked one (it is saved already). */
+    /** The link flow: starts the distributor's link activity; [done] gets true when one was chosen (it is saved already). */
     fun pick(activity: Activity, done: (Boolean) -> Unit) = UnifiedPush.tryPickDistributor(activity, done)
 
     /** Needs the `<queries>` entry for the package in this module's manifest. */
