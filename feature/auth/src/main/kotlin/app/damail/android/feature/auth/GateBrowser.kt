@@ -99,7 +99,7 @@ fun GateBrowser(server: HttpUrl, verify: suspend (cookieHeader: String?) -> Bool
     }
 
     BackHandler { if (view.canGoBack()) view.goBack() else onCancel() }
-    PageScaffold(title = server.host, onBack = onCancel, largeTitle = false) { padding ->
+    PageScaffold(title = server.host, onBack = onCancel, largeTitle = false, blurBar = false) { padding ->
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding())
     }
 }

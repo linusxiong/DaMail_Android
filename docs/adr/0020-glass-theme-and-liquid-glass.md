@@ -42,4 +42,5 @@
 - 性能（模拟器，Android 13，软件 GL，宿主空闲，滚动邮件列表 12 次，`dumpsys gfxinfo`）：模糊开 帧时间中位数约 69 ms、p90 约 97 ms；
   模糊关 约 32 / 53 ms。代价约 2 倍，慢在 RenderThread 发命令（透镜着色器与模糊在软件 GL 上很慢）和录制；GPU 时间两边相当。
   软件 GL 不代表真机，只作相对比较。给录制内容套一层空 `graphicsLayer`（让 `layerBackdrop` 画两次时都只是引用）在这个环境里没有可测的差别，保留是因为它不增加成本。
-  含 WebView 的页面可以传 `PageScaffold(blurBar = false)` 不录制。
+  含 WebView 的页面**必须**传 `PageScaffold(blurBar = false)` 不录制：录制会把 WebView 画进离屏图层，
+  hwui 在 `GLFunctorDrawable::onDraw` 原生崩溃（Android 13 上复现；阅读页、网关登录页已关闭）。

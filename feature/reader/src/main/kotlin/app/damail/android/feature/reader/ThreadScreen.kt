@@ -195,6 +195,8 @@ fun ThreadScreen(route: Route.Thread) {
         title = "",
         onBack = pop,
         largeTitle = false,
+        // The mail WebView must never be drawn into the blur recording: hwui crashes natively.
+        blurBar = false,
         actions = { TopActions(state, vm, navigator::push, route.threadId) { overlay = it } },
     ) { padding ->
         Box(Modifier.fillMaxSize()) {

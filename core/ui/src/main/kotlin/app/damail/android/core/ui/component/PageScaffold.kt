@@ -44,8 +44,9 @@ private const val GLASS_BAR_ALPHA = 0.72f
  * With blur on (Appearance), the top bar is translucent over a blurred recording of the content.
  * The content is laid out under the bar, so a scrolling list passed the padding as `contentPadding`
  * scrolls beneath it; content padded with `Modifier.padding` simply shows the page color there.
- * [blurBar] = false keeps the bar opaque and records nothing, for pages whose content is too costly
- * to draw twice (a WebView).
+ * [blurBar] = false keeps the bar opaque and records nothing. It is **required** for any page that
+ * contains a WebView: the recording draws the content into an offscreen layer, and a WebView drawn
+ * there crashes natively in hwui (`GLFunctorDrawable::onDraw`, seen on Android 13).
  */
 @Composable
 fun PageScaffold(

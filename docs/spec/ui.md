@@ -30,7 +30,8 @@
 - 依赖 Kyant 的 `io.github.kyant0:backdrop`（Apache-2.0，ADR 见 [adr](../adr/README.md) 的「主题与液态玻璃」）。我们停在 miuix 0.9.4，不用 0.9.5 的移植版。
 - **顶栏**：模糊开启时，`PageScaffold` 把内容录进一个 `layerBackdrop`，顶栏半透明（页面色 72%）叠在其模糊图上；
   关闭时是不透明页面色。内容在顶栏下方滚动才看得到模糊；用 `Modifier.padding` 包住的内容只会看到页面色。
-  内容很贵、不该画两遍的页面（含 WebView 的阅读页）传 `PageScaffold(blurBar = false)`：顶栏保持不透明，也不录制内容。
+  含 WebView 的页面（阅读页、网关登录页）**必须**传 `PageScaffold(blurBar = false)`：顶栏保持不透明，也不录制内容；
+  WebView 被画进离屏图层会原生崩溃（ADR 0020）。
 - **底部标签栏**：悬浮胶囊（iOS 26 / Kyant `LiquidBottomTabs` 风格），在导航栏 inset 之上，两侧留边，最大宽度 420dp。图标 + 标签，
   指示器可点按、可拖动，按下时放大并折射。标签页根把自己内容的录制结果通过 `GlassBackdropHost` 交给标签栏，**同一份录制**同时给顶栏和底栏，不重复录。
 - 降级：API 33+ 为 模糊 + 饱和 + 透镜折射；API 31–32 没有 RuntimeShader，库自己跳过透镜，只剩模糊与着色；

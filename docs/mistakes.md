@@ -73,6 +73,10 @@
   规则：用平台通用的写法（手写读循环）；改完先跑 `:feature:<x>:lintDebug`，别留到最后。
 ## Compose 与 miuix
 
+- **WebView 不能被画进离屏图层（模糊顶栏的录制）。** 玻璃顶栏把页面内容录制成图层再模糊；打开 HTML 邮件时 hwui 在
+  `GLFunctorDrawable::onDraw` 原生崩溃（Android 13 模拟器），进程直接消失，回到上一个 App。代理验收时只看了短邮件和列表页。
+  规则：含 WebView 的页面一律 `PageScaffold(blurBar = false)`；任何给 WebView 祖先加 `graphicsLayer` 离屏合成、
+  `alpha` 动画或录制的改动，都要在模拟器上打开一封 HTML 邮件验证。
 - **不要把含集合的模型声明为稳定，也不要用 ImmutableList。** 骨架最初加了 `compose-stability.conf`
   把整个 core.model 声明为稳定，并引入了 kotlinx-collections-immutable。android/skills 的
   jetpack-compose-performance 明确反对：强跳过模式下按实例（`===`）比较，强制稳定会对列表做 O(n) 的 `equals()`。
