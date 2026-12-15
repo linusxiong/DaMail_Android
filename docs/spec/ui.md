@@ -8,7 +8,7 @@
 3. 视觉层级靠 miuix 的卡片分组（`Card` + `SmallTitle`）和列表，不自造装饰。
 
 ## 页面结构
-- 推入页面用 `PageScaffold(title, onBack = rememberPop())`；标签页根用 `onBack = null` 并传 `bottomInset`。
+- 推入页面用 `PageScaffold(title, onBack = rememberPop())`；标签页根用 `onBack = null` 并传 `bottomInset`；标签页根需要自己的左上角按钮时传 `navigationIcon`（邮件页的菜单按钮），推入页永远是返回键。
 - 默认大标题随滚动折叠；表单、对话类页面用 `largeTitle = false`。大标题要短，一行放得下（概览的大标题只是问候语，副标题只放日期：miuix 副标题不会省略号截断，用户名常是完整邮箱地址，放进去会折行）。
 - miuix `Card` 默认没有内边距（`insideMargin` 为 0）：卡片里直接放文字时必须给 `insideMargin`，否则就是一条贴边的窄条（助手会话列表踩过）。
 - 对话页（助手）的顶栏：标题 = 会话标题，副标题 = 当前模型与强度，右侧依次是模型菜单、更多菜单（重命名、删除）。
@@ -19,6 +19,11 @@
   列表末项和邮件列表的 FAB 都以它为准，不被栏挡住。
 - 有输入框的页面：`Modifier.consumeWindowInsets(padding).imePadding()` 放在 `verticalScroll` 之前。
 - 对话框和底部弹层用 miuix 的 `OverlayDialog`/`WindowDialog`、`OverlayBottomSheet`、`OverlayListPopup`。
+- **邮件页的抽屉**（`NavDrawer` + `MailDrawer`，[0023](../adr/0023-drawer-navigation.md)）：miuix 没有抽屉，自己用 `MiuixPopupUtils.DialogLayout` 渲染到根 Scaffold 宿主，
+  盖住顶栏、悬浮标签栏和按钮。宽度 80%（最大 360dp），终端侧圆角，面板色 `surfaceContainer`（浅色白、深色深灰；`surface` 在浅色是页面灰、深色是纯黑，分不出层次）。
+  顶部是应用名，然后一个 `LazyColumn`（key + contentType）：视图、分类、标签（色点）、邮箱（色点，可展开文件夹），分组之间一条细线加小号灰色标题。
+  行 = 图标/色点 + 名称 + 右对齐计数（未读加粗）；当前列表是终端侧圆角的整行高亮（主色 14% 底色 + 主色文字）。点行即应用并关闭；
+  点遮罩、系统返回（预测式，面板跟手）、向起始侧拖动、选中行都会关闭。列表滚到状态栏和手势条下面时用面板色渐隐盖住，不让文字与时钟、手势条叠在一起。
 - 所有滚动内容的 padding 来自 `PageScaffold` 给的 `PaddingValues`，放进滚动容器自己的 `contentPadding`（或 `verticalScroll` 内部），
   这样内容能滚到半透明的顶栏、底栏后面。例外：搜索页的输入框与条件条是固定在列表上方的头部，不随列表滚动。
 - 栏上和行上的操作用图标按钮（`IconButton` + `contentDescription`）：排序、更多、退订。文字按钮只用在对话框、空状态的主操作和需要词义区分的行内操作（发件箱的审阅/拒绝/撤销）。
@@ -71,8 +76,20 @@
 
 ## 颜色与状态
 - 颜色只取 `MiuixTheme.colorScheme`；分类、标签颜色用服务端给的色值。
+- **状态用颜色表达，正常不是灰色**：正常/成功用 `StatusColors.success`（绿），需要留意用 `StatusColors.warning`（橙），异常用 `error`（红），进行中用 `primary`，
+  停用/未知才是灰。miuix 没有成功色，所以放在 `core:ui`。邮箱状态点的规则见 ADR 0013。
 - 未读：标题加粗 + 主色圆点；风险：`error` 色图标；星标：黄色星。
 - 加载优先显示缓存；首次无缓存时显示 `LoadingState`。
+
+## 输入栏（助手）
+- 输入框右侧的发送/停止按钮所在的槽高 = 单行输入框的高度（2 × `TextFieldDefaults.InsideMargin` + 固定行高 22 sp），与输入框共用下边缘：
+  单行时按钮正好在输入框中央，多行时与最后一行对齐。不要用 `Alignment.Bottom` 配一个比输入框矮的按钮（会偏下），
+  也不要用 `CenterVertically`（多行时按钮悬在中间）。按钮点击区 48 dp。
+- 上下文芯片、附件芯片在输入框上方单独一行，不参与这个对齐。
+
+## 助手回答里的 Markdown
+- 表格：单元格折行显示全文，不省略；列宽按内容分配，放不下才横向滚动；含 `[#id]` 的行整行可点并带按下态（ADR 0012）。
+- 所有链接和引用都走同一个 `UriHandler`：`damail-mail://<id>` 打开会话，http(s) 开自定义标签页，其他忽略。
 
 ## 邮件列表行
 手机宽度约 347dp，一屏要能看到尽量多的邮件，且不丢信息：

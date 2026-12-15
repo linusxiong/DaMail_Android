@@ -24,6 +24,7 @@
 | [0020](0020-glass-theme-and-liquid-glass.md) | 主题与液态玻璃：KernelSU 式配色、模糊顶栏、悬浮标签栏 | Accepted |
 | [0021](0021-mailto-links.md) | mailto: 链接带主题、正文、抄送、密送 | Accepted |
 | [0022](0022-mail-sync-indicator.md) | 邮件列表：不再用顶栏转圈表示「正在同步」 | Accepted |
+| [0023](0023-drawer-navigation.md) | 邮件标签页：Gmail 式左侧导航抽屉取代筛选弹层 | Accepted |
 
 ## 模板
 

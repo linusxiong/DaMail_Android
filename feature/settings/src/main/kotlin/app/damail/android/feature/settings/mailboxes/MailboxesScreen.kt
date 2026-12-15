@@ -30,6 +30,7 @@ import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.rememberPop
 import app.damail.android.core.ui.theme.DamailIcons
+import app.damail.android.core.ui.theme.StatusColors
 import app.damail.android.core.ui.util.Dates
 import app.damail.android.core.ui.util.openUrl
 import app.damail.android.core.ui.util.userMessage
@@ -131,8 +132,9 @@ fun MailboxesScreen() {
 
 @Composable
 private fun AccountRow(account: AccountSummary, syncing: Boolean, onSync: () -> Unit) {
-    val statusColor = statusColor(account.status)
-    val statusLabel = statusLabel(account.status)
+    val health = mailboxHealth(account.status, account.lastError)
+    val statusColor = statusColor(health)
+    val statusLabel = statusLabel(account.status, health)
     val unread = if (account.inboxUnread >
         0
     ) {
@@ -166,10 +168,10 @@ private fun AccountRow(account: AccountSummary, syncing: Boolean, onSync: () -> 
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = MiuixTheme.textStyles.footnote1.fontSize,
                 )
-                if (account.status == AccountStatus.Error && !account.lastError.isNullOrBlank()) {
+                if ((health == MailboxHealth.Problem || health == MailboxHealth.Reconnecting) && !account.lastError.isNullOrBlank()) {
                     Text(
                         account.lastError.orEmpty(),
-                        color = MiuixTheme.colorScheme.error,
+                        color = statusColor,
                         fontSize = MiuixTheme.textStyles.footnote1.fontSize,
                     )
                 }
@@ -179,19 +181,27 @@ private fun AccountRow(account: AccountSummary, syncing: Boolean, onSync: () -> 
 }
 
 @Composable
-private fun statusColor(status: AccountStatus): Color = when (status) {
-    AccountStatus.Error -> MiuixTheme.colorScheme.error
-    AccountStatus.Syncing, AccountStatus.Connecting -> MiuixTheme.colorScheme.primary
-    AccountStatus.Disabled -> MiuixTheme.colorScheme.disabledOnSurface
-    AccountStatus.Idle, AccountStatus.Unknown -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+private fun statusColor(health: MailboxHealth): Color = when (health) {
+    MailboxHealth.Healthy -> StatusColors.success
+    MailboxHealth.Working -> MiuixTheme.colorScheme.primary
+    MailboxHealth.Reconnecting -> StatusColors.warning
+    MailboxHealth.Problem -> MiuixTheme.colorScheme.error
+    MailboxHealth.Disabled -> MiuixTheme.colorScheme.disabledOnSurface
+    MailboxHealth.Unknown -> MiuixTheme.colorScheme.onSurfaceVariantSummary
 }
 
+/** The label follows the dot: an error text overrides a status that claims all is well. */
 @Composable
-private fun statusLabel(status: AccountStatus): String? = when (status) {
-    AccountStatus.Idle -> stringResource(R.string.settings_status_idle)
-    AccountStatus.Syncing -> stringResource(R.string.settings_status_syncing)
-    AccountStatus.Connecting -> stringResource(R.string.settings_status_connecting)
-    AccountStatus.Error -> stringResource(R.string.settings_status_error)
-    AccountStatus.Disabled -> stringResource(R.string.settings_status_disabled)
-    AccountStatus.Unknown -> null
+private fun statusLabel(status: AccountStatus, health: MailboxHealth): String? = when {
+    health == MailboxHealth.Problem -> stringResource(R.string.settings_status_error)
+
+    else ->
+        when (status) {
+            AccountStatus.Idle -> stringResource(R.string.settings_status_idle)
+            AccountStatus.Syncing -> stringResource(R.string.settings_status_syncing)
+            AccountStatus.Connecting -> stringResource(R.string.settings_status_connecting)
+            AccountStatus.Error -> stringResource(R.string.settings_status_error)
+            AccountStatus.Disabled -> stringResource(R.string.settings_status_disabled)
+            AccountStatus.Unknown -> null
+        }
 }

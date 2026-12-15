@@ -202,8 +202,10 @@ private fun HeaderCard(ready: ComposeUiState.Ready, vm: ComposeViewModel, subjec
                 recipients = ready.to,
                 onChange = { vm.setRecipients(RecipientField.To, it) },
                 suggest = suggest,
+                // CompactAction pads itself by 6 dp, the same as the label's top offset; an extra top padding here
+                // pushed Cc/Bcc 6 dp below the "To" label.
                 trailing = {
-                    Row(Modifier.padding(top = 6.dp)) {
+                    Row {
                         if (!showCc) CompactAction(stringResource(R.string.compose_cc)) { showCc = true }
                         if (!showBcc) CompactAction(stringResource(R.string.compose_bcc)) { showBcc = true }
                     }

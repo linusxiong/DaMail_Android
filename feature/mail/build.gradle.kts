@@ -2,10 +2,16 @@ plugins {
     alias(libs.plugins.damail.feature)
 }
 
-android { namespace = "app.damail.android.feature.mail" }
+android {
+    namespace = "app.damail.android.feature.mail"
+    testOptions { unitTests.isIncludeAndroidResources = true }
+}
 
 dependencies {
     implementation(libs.androidx.activity.compose)
     testImplementation(libs.retrofit)
     testImplementation(libs.retrofit.kotlinx.serialization)
+    // The drawer is tested through the real composition (Robolectric), as the reader's overlays are.
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.compose.ui.test.manifest)
 }

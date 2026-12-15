@@ -12,6 +12,7 @@ tools/testenv/up.sh          # 启动，首次生成随机 MASTER_KEY 到 tools/
 python3 tools/testenv/seed.py          # 初始化管理员、添加两个 GreenMail 邮箱、投递 30 封测试邮件
 python3 tools/testenv/seed.py --mail   # 再投递一批
 python3 tools/testenv/seed_reader.py   # 阅读页测试邮件：附件、内嵌图、远程图、风险链接、退订头、三封的会话（再同步一次邮箱）
+python3 tools/testenv/seed_drawer.py   # 邮件页抽屉：二十多个标签（含长名）、分类计数、多个邮箱（含一个失败的）、自定义文件夹；可只跑 --accounts/--folders/--labels/--categories
 docker compose -f tools/testenv/docker-compose.yml down -v   # 清空
 ```
 | 项 | 值 |
@@ -69,7 +70,8 @@ adb exec-out screencap -p > screen.png
 
 ## 真机
 - 无线调试走 Tailscale：`adb pair <手机 Tailscale IP>:<配对端口> <配对码>`，再 `adb connect <IP>:<连接端口>`。
-- 真机上登录的是真实账号：只做只读操作（切页面、滚动、截图），不打开未读邮件、不发信、不改服务器设置。
+- 专用调试机连本地测试实例：`adb -s <设备> reverse tcp:18787 tcp:18787`，App 里填 `http://127.0.0.1:18787`（无线调试同样可用），
+  合成数据随便写。登录真实账号的手机只做只读操作（切页面、滚动、截图），不打开未读邮件、不发信、不改服务器设置。
 - 配对端口和连接端口都会变：手机重新打开无线调试后，对手机 IP 做一次 TCP 端口扫描（30000–65535）就能找到，
   不用让用户抄端口；两个端口里能 `adb pair` 成功的是配对端口，另一个用来 `adb connect`。
 - **USB 调试在 WSL 里看不到设备**：WSL 的 Linux adb 服务监听 127.0.0.1:5037，Windows 侧由 `wslrelay.exe` 占住同一端口，

@@ -43,4 +43,12 @@ class CitationsTest {
         assertNull(citedMessageIdOf("${CITATION_SCHEME}abc"))
         assertNull(citedMessageIdOf("javascript:alert(1)"))
     }
+
+    @Test
+    fun `the first citation link of a table row is found`() {
+        val row = "| Invoice [#23](${CITATION_SCHEME}23) and [#24](${CITATION_SCHEME}24) | Billing |"
+        assertEquals(23L, firstCitationLinkId(row))
+        assertNull(firstCitationLinkId("| Invoice | [site](https://example.com/damail-mail) |"))
+        assertNull(firstCitationLinkId("| ${CITATION_SCHEME}abc |"))
+    }
 }

@@ -24,7 +24,9 @@
     <string name="mail_folder_archive">Archive</string>
     <string name="mail_folder_all">All mail</string>
     <string name="mail_folder_flagged">Starred</string>
-    <string name="mail_picker">Views</string>
+    <string name="mail_drawer_open">Menu</string>
+    <string name="mail_drawer_close">Close menu</string>
+    <string name="mail_drawer_title" translatable="false">DaMail</string>
     <string name="mail_compose">Compose</string>
 
     <!-- rows -->
