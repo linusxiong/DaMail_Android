@@ -1,0 +1,1 @@
+First stable release: setup wizard with Cloudflare Access support; unified inbox with a Gmail-style drawer; AI summaries, translation and assistant; rich-text compose with scheduled send and undo; overview, reports and subscriptions; liquid-glass UI and dark mode; crash reports sent only with your consent.

@@ -33,9 +33,9 @@ class TableColumnWidthsTest {
     }
 
     @Test
-    fun `a table with too many columns keeps natural widths and scrolls, each capped`() {
+    fun `a table with too many columns scrolls with long columns at the floor`() {
         val widths = tableColumnWidths(listOf(500, 120, 150, 400, 90), available = 300, floor = floor, cap = cap)
-        assertEquals(listOf(300, 120, 150, 300, 90), widths)
+        assertEquals(listOf(100, 100, 100, 100, 90), widths)
     }
 
     @Test

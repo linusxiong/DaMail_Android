@@ -175,7 +175,8 @@ private fun TableGrid(columns: Int, rowCount: Int, availableWidth: Int, content:
  *  - Too wide, but every column still fits at [floor] (a column naturally narrower than that keeps its
  *    width): the widest columns give way first, down to a common level, so short columns are not squeezed
  *    while a long one stays wide.
- *  - Even the floors do not fit: the table scrolls sideways, each column at its natural width up to [cap].
+ *  - Even the floors do not fit: the table scrolls sideways with every long column at the floor, the
+ *    narrowest width that still reads well (natural widths made long cells a single wide line to scroll).
  */
 internal fun tableColumnWidths(natural: List<Int>, available: Int, floor: Int, cap: Int): List<Int> {
     if (natural.isEmpty()) return emptyList()
@@ -186,7 +187,7 @@ internal fun tableColumnWidths(natural: List<Int>, available: Int, floor: Int, c
         return wanted.map { it + (extra.toLong() * it / total).toInt() }
     }
     val floors = wanted.map { minOf(it, floor) }
-    if (floors.sum() > available) return wanted
+    if (floors.sum() > available) return floors
     // Largest common level whose widths still fit.
     var low = 0
     var high = wanted.max()
@@ -201,5 +202,7 @@ internal fun tableColumnWidths(natural: List<Int>, available: Int, floor: Int, c
 private val CORNER = 12.dp
 private val CELL_PADDING_H = 8.dp
 private val CELL_PADDING_V = 8.dp
-private val MIN_COLUMN = 76.dp
+
+// Wide enough for ordinary words, so text wraps between words instead of inside them.
+private val MIN_COLUMN = 120.dp
 private val MAX_COLUMN = 220.dp

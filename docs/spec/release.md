@@ -2,6 +2,7 @@
 
 ## 版本号
 - `app/build.gradle.kts` 里的 `versionName`（语义化版本）和 `versionCode`（整数，单调递增）写成字面量（F-Droid 读取）。
+- `versionCode = 主版本 × 10000 + 次版本 × 100 + 修订号`（1.0.0 → 10000，1.2.3 → 10203），保证单调递增且一眼能对上版本号。
 - 发版：改这两个值 → 在 `CHANGELOG.md` 写本版说明 → 在 `fastlane/metadata/android/*/changelogs/<versionCode>.txt` 写简短说明 → 提交 → 打 tag `vX.Y.Z`。
 
 ## CI（`.github/workflows/ci.yml`）
@@ -35,3 +36,11 @@ keytool -genkeypair -v -keystore release.jks -alias damail -keyalg RSA -keysize 
 
 ## Baseline Profile（待办）
 新增 `:baselineprofile` 模块（需要模拟器），覆盖冷启动、收件箱滚动、打开会话。生成的 `baseline-prof.txt` 提交到仓库。
+
+## F-Droid
+- 构建配方：`tools/fdroid/app.damail.android.yml`（与 fdroiddata 仓库 `metadata/app.damail.android.yml` 保持一致）。
+  商店文字、截图、每版说明来自 `fastlane/metadata/android/<语言>/`，F-Droid 构建时直接读取。
+- 由 F-Droid 自行构建并用它的密钥签名（暂不启用可复现构建），所以与 GitHub Release 的安装包签名不同，不能互相覆盖安装。
+- `UpdateCheckMode: Tags` + `AutoUpdateMode: Version`：推送新的 `vX.Y.Z` 标签后，F-Droid 会自动发现并构建新版本，无需再提交合并请求。
+- 首次上架：fork fdroiddata，加入配方，提交合并请求；本地可用 `fdroid build -l app.damail.android` 预先验证配方。
+

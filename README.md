@@ -1,19 +1,36 @@
-# DaMail Android
+# DaMail for Android
 
-[DaMail](https://github.com/gopkg-dev/damail) 的原生安卓客户端：登录你自己的 DaMail 实例，收发、阅读、审批邮件，使用 AI 分析与助手。
+[DaMail](https://github.com/gopkg-dev/damail) 的原生安卓客户端。登录你自己的 DaMail 实例，在一处收发、阅读和管理所有邮箱。
 
-- Kotlin · Jetpack Compose · [miuix](https://github.com/compose-miuix-ui/miuix)
-- Android 12+
-- 分发：GitHub Releases、F-Droid
+<p>
+  <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/1.png" width="30%" alt="收件箱">
+  <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/2.png" width="30%" alt="侧边栏">
+  <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/3.png" width="30%" alt="阅读">
+  <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/4.png" width="30%" alt="AI 助手">
+  <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/5.png" width="30%" alt="概览">
+  <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/6.png" width="30%" alt="深色模式">
+</p>
 
-## 开发
+## 功能
 
-见 [docs/dev/setup.md](docs/dev/setup.md) 和 [docs/README.md](docs/README.md)。
+- 统一收件箱，Gmail 式侧边栏切换视图、分类、标签和邮箱
+- AI 摘要、翻译、钓鱼提醒、AI 助手
+- 富文本写信、附件、定时发送、撤销发送
+- 概览、统计、日报周报、订阅管理
+- 支持 Cloudflare Access 等访问网关
+- miuix 界面、液态玻璃底栏、深色模式
 
-```bash
-./gradlew assembleDebug
-```
+## 下载
+
+- [GitHub Releases](https://github.com/linusxiong/DaMail_Android/releases)
+- F-Droid（审核中）
+
+需要 Android 12 及以上，以及一台 DaMail 服务器。
+
+## 文档
+
+架构、开发、发布、隐私与安全：[docs/README.md](docs/README.md)。更新记录：[CHANGELOG.md](CHANGELOG.md)。
 
 ## 许可证
 
-见 [LICENSE](LICENSE)。
+[Apache-2.0](LICENSE)
