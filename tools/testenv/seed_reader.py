@@ -3,10 +3,12 @@
 images, remote images, risky links, unsubscribe headers, a multi-message thread.
 
 All content is synthetic (example.com / local.test). Run after seed.py:
-    python3 tools/testenv/seed_reader.py
+    python3 tools/testenv/seed_reader.py          # the whole set
+    python3 tools/testenv/seed_reader.py --long   # only the long mails
 """
 import smtplib
 import struct
+import sys
 import time
 import urllib.request
 import zlib
@@ -105,8 +107,79 @@ def thread_mails():
     return [first, second, third]
 
 
+LOREM = (
+    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore "
+    "magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo "
+    "consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur."
+)
+
+
+def long_newsletter_mail():
+    """A long newsletter: a wide fixed-width table, an inline image, many paragraphs, links near the bottom."""
+    rows = "".join(
+        f"<tr><td style='border:1px solid #ccc;padding:6px'>Item {i}</td><td style='border:1px solid #ccc;padding:6px'>{LOREM[:60]}</td>"
+        f"<td style='border:1px solid #ccc;padding:6px'>{i * 7}.00</td></tr>"
+        for i in range(1, 9)
+    )
+    paragraphs = "".join(f"<h3>Section {i}</h3><p>{LOREM}</p><p>{LOREM}</p>" for i in range(1, 25))
+    m = base("Long newsletter with a wide table", "Newsroom <news@example.com>")
+    m.set_content("Long newsletter. Plain fallback.")
+    m.add_alternative(
+        "<html><body style='font-family:sans-serif'>"
+        "<table width='720' style='border-collapse:collapse'>" + rows + "</table>"
+        "<p><img src='cid:banner@example.com' width='600' height='200' alt='banner'></p>"
+        + paragraphs +
+        "<p>The end: <a href='https://example.com/read-more'>read more</a></p>"
+        "</body></html>",
+        subtype="html",
+    )
+    m.get_payload()[1].add_related(png(600, 200, (250, 140, 22)), "image", "png", cid="<banner@example.com>", disposition="inline", filename="banner.png")
+    return m
+
+
+def long_plain_mail():
+    body = "\n\n".join(f"Paragraph {i}. {LOREM}" for i in range(1, 40))
+    m = base("Long plain-text mail", "Plain Sender <plain@example.com>")
+    m.set_content(body + "\n\nLast line, see https://example.com/last")
+    return m
+
+
+def long_thread_mails():
+    """Three long HTML messages in one thread, to expand several at once."""
+    out = []
+    prev = None
+    for n, who in enumerate(["Ann <ann@example.com>", "Ben <ben@example.com>", "Cy <cy@example.com>"], start=1):
+        m = base("Long thread " + "with a rather long subject line that wraps " * 2, who, to="alice@local.test")
+        if prev is not None:
+            m["In-Reply-To"] = prev["Message-ID"]
+            m["References"] = prev["Message-ID"]
+        paragraphs = "".join(f"<p>Message {n}, paragraph {i}. {LOREM}</p>" for i in range(1, 14))
+        quote = "<blockquote>Earlier text quoted here.<br>" + LOREM + "</blockquote>" if prev is not None else ""
+        m.set_content(f"Message {n}")
+        m.add_alternative(f"<html><body>{paragraphs}{quote}<p>End of message {n}.</p></body></html>", subtype="html")
+        out.append(m)
+        prev = m
+    return out
+
+
+def own_mail():
+    """Mail from the account to itself: counts as the user's own, so the follow-up reminder shows."""
+    m = base("Waiting for your answer: contract draft", "Alice <alice@local.test>", to="alice@local.test")
+    m.set_content("Could you confirm the contract draft by Friday?\n\nAlice")
+    return m
+
+
 def main():
-    mails = [inline_image_mail(), attachment_mail(), risky_link_mail(), unsubscribe_mail(), *thread_mails()]
+    long_mails = [long_newsletter_mail(), long_plain_mail(), *long_thread_mails(), own_mail()]
+    # --long: only the long mails (scroll and height checks), without repeating the base set.
+    mails = long_mails if "--long" in sys.argv else [
+        inline_image_mail(),
+        attachment_mail(),
+        risky_link_mail(),
+        unsubscribe_mail(),
+        *thread_mails(),
+        *long_mails,
+    ]
     with smtplib.SMTP(*SMTP) as s:
         for m in mails:
             s.send_message(m)

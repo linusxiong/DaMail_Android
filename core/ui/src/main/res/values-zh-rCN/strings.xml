@@ -17,6 +17,7 @@
     <string name="common_empty">暂无内容</string>
     <string name="common_error_server">服务器错误（%1$d）</string>
     <string name="common_error_session">已退出登录</string>
+    <string name="common_error_access">需要验证访问</string>
     <string name="common_error_network">网络不可用</string>
     <string name="common_error_protocol">服务器版本不兼容</string>
     <string name="common_error_unknown">出错了</string>

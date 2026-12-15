@@ -383,6 +383,27 @@ class ThreadViewModelTest {
         assertNotNull(vm.state.value.notice?.error)
     }
 
+    @Test fun `a chosen reminder time is sent as an iso time and kept inside what the server accepts`() =
+        kotlinx.coroutines.test.runTest(dispatcher) {
+            val vm = loaded(thread(message(1, folder = "Sent", special = "\\Sent")))
+            reader.followUpResult = app.damail.android.core.model.FollowUpBrief(3, FollowUpStatus.Open, "2026-12-20T08:30:00.000Z")
+
+            vm.remindAt(1, Instant.parse("2026-12-20T08:30:00Z"))
+            advanceUntilIdle()
+            assertEquals(1L to "2026-12-20T08:30:00Z", reader.remindCalls.last())
+
+            // The clock says 10:00 on the 14th: a moment in the past is moved to the earliest one the server takes.
+            vm.remindAt(1, Instant.parse("2026-12-01T08:00:00Z"))
+            advanceUntilIdle()
+            assertEquals(1L to "2026-12-14T10:05:00Z", reader.remindCalls.last())
+
+            // And one beyond a year to the latest.
+            vm.remindAt(1, Instant.parse("2030-01-01T00:00:00Z"))
+            advanceUntilIdle()
+            assertEquals(1L to "2027-12-13T10:00:00Z", reader.remindCalls.last())
+            assertEquals(FollowUpStatus.Open, vm.state.value.thread!!.messages.single().followUp?.status)
+        }
+
     @Test fun `follow-up reminders are sent as an iso time and reflected`() = kotlinx.coroutines.test.runTest(dispatcher) {
         val vm = loaded(thread(message(1, folder = "Sent", special = "\\Sent")))
         reader.followUpResult = app.damail.android.core.model.FollowUpBrief(3, FollowUpStatus.Open, "2026-12-17T10:00:00.000Z")

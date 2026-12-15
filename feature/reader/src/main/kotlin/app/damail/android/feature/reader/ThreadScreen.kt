@@ -1,6 +1,7 @@
 package app.damail.android.feature.reader
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,6 +64,7 @@ import app.damail.android.feature.reader.share.ShareFiles
 import app.damail.android.feature.reader.ui.AddressSheet
 import app.damail.android.feature.reader.ui.ConfirmDialog
 import app.damail.android.feature.reader.ui.FolderSheet
+import app.damail.android.feature.reader.ui.FollowUpSheet
 import app.damail.android.feature.reader.ui.LabelSheet
 import app.damail.android.feature.reader.ui.MessageItem
 import app.damail.android.feature.reader.ui.RemoteImagesDialog
@@ -79,6 +83,7 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.time.Instant
 import app.damail.android.core.ui.R as UiR
 
 private val Starred = Color(0xFFFAAD14)
@@ -99,6 +104,8 @@ private sealed interface Overlay {
     data class Labels(val messageId: Long) : Overlay
 
     data class Contact(val address: Address) : Overlay
+
+    data class FollowUp(val message: MessageDetail) : Overlay
 }
 
 /**
@@ -154,6 +161,7 @@ fun ThreadScreen(route: Route.Thread) {
                 editLabels = { overlay = Overlay.Labels(it.id) },
                 showAddress = { overlay = Overlay.Contact(it) },
                 confirmUnsubscribe = { overlay = Overlay.Unsubscribe(it) },
+                pickFollowUp = { overlay = Overlay.FollowUp(it) },
                 confirmPurge = { overlay = Overlay.Purge(it) },
                 copy = copy,
             )
@@ -247,26 +255,36 @@ fun ThreadScreen(route: Route.Thread) {
     }
 }
 
+/** The subject: 17 sp, at most three lines until tapped, with the message count underneath rather than squeezing it. */
 @Composable
 private fun Heading(thread: MailThread) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.Bottom,
+    var open by rememberSaveable(thread.threadId) { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        SelectionContainer(Modifier.weight(1f, fill = false)) {
-            Text(thread.subject.ifBlank { stringResource(R.string.reader_no_subject) }, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        SelectionContainer {
+            Text(
+                thread.subject.ifBlank { stringResource(R.string.reader_no_subject) },
+                fontSize = 17.sp,
+                lineHeight = 23.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = if (open) Int.MAX_VALUE else SUBJECT_LINES,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable { open = !open },
+            )
         }
         if (thread.messages.size > 1) {
             Text(
                 pluralStringResource(R.plurals.reader_message_count, thread.messages.size, thread.messages.size),
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(bottom = 2.dp),
             )
         }
     }
 }
+
+private const val SUBJECT_LINES = 3
 
 @Composable
 private fun Notice.text(): String = when {
@@ -366,7 +384,7 @@ private fun RowScope.TopActions(
                 },
             ),
         )
-    OverlayIconDropdownMenu(entries = entries) {
+    OverlayIconDropdownMenu(entries = entries, collapseOnSelection = true) {
         Icon(DamailIcons.More, contentDescription = stringResource(UiR.string.common_more))
     }
 }
@@ -438,6 +456,18 @@ private fun Overlays(
             val selected = state.thread?.messages?.firstOrNull { it.id == overlay.messageId }?.labels?.mapTo(HashSet()) { it.id }.orEmpty()
             LabelSheet(state.labels, selected, onToggle = { label, add -> vm.setLabel(overlay.messageId, label, add) }, onDismiss = dismiss)
         }
+
+        is Overlay.FollowUp -> FollowUpSheet(
+            current = remember(overlay.message.followUp?.dueAt) {
+                overlay.message.followUp?.dueAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
+            },
+            now = remember { Instant.now() },
+            onPick = {
+                vm.remindAt(overlay.message.id, it)
+                dismiss()
+            },
+            onDismiss = dismiss,
+        )
 
         is Overlay.Contact -> {
             val address = overlay.address.address.orEmpty()

@@ -11,4 +11,26 @@
     <string name="auth_error_setup">请先在网页上完成初始化</string>
     <string name="auth_error_rejected">登录失败</string>
     <string name="auth_error_network">无法连接服务器</string>
+    <string name="auth_error_gate">需要验证访问</string>
+    <string name="auth_start">开始</string>
+    <string name="auth_next">下一步</string>
+    <string name="auth_checking">正在检查…</string>
+    <string name="auth_gate_title">访问验证</string>
+    <string name="auth_gate_browser">浏览器登录</string>
+    <string name="auth_gate_token">服务令牌</string>
+    <string name="auth_gate_client_id">Client ID</string>
+    <string name="auth_gate_client_secret">Client Secret</string>
+    <string name="auth_gate_verify">验证</string>
+    <string name="auth_gate_verifying">正在验证…</string>
+    <string name="auth_gate_token_rejected">令牌被拒绝</string>
+    <string name="auth_gate_not_passed">未通过验证</string>
+    <string name="auth_notifications_title">通知</string>
+    <string name="auth_allow">允许</string>
+    <string name="auth_skip">跳过</string>
+    <string name="auth_done_title">设置完成</string>
+    <string name="auth_open">进入</string>
+    <string name="auth_access_title">需要验证访问</string>
+    <string name="auth_access_title_token">令牌被拒绝</string>
+    <string name="auth_access_later">稍后</string>
+    <string name="auth_access_verify">验证</string>
 </resources>

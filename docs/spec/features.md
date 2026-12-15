@@ -2,6 +2,17 @@
 
 范围依据 [ADR 0006](../adr/0006-scope-app-vs-web.md)。状态：⬜ 未开始 · 🟨 进行中 · ✅ 完成。
 
+## 首次引导与访问网关（feature:auth）
+
+| 功能 | 接口 | 状态 |
+|---|---|---|
+| 向导：欢迎 → 服务器地址 → 网关（仅检测到时）→ 账号 → 通知权限（Android 13+）→ 完成；每步只有标题和输入/按钮 | `GET /api/auth/status`、`POST /api/auth/login` | ✅ 返回在步骤间移动；步骤、地址、用户名在旋转和进程被杀后保留（不存密码、令牌） |
+| 地址探测：规范化（补 `https://`）、是不是 DaMail、有没有网关；`http://` 显示警告图标 | `GET /api/auth/status` | ✅ |
+| 退出登录后回到服务器步骤，预填上次的地址、用户名、Client ID | 本地 | ✅ 会话被服务端结束（401）时保留网关凭证，向导自动跳过网关步骤 |
+| 网关：浏览器登录（应用内 WebView，邮箱 PIN/Google/GitHub/SSO 均可，取 Cookie 后清空 WebView） | 本地 + 探测 | ✅ Google 禁止内嵌 WebView 的 OAuth，用服务令牌（[ADR](../adr/0018-access-gate-and-onboarding.md)） |
+| 网关：Cloudflare Access 服务令牌（Client ID + Secret，只发给服务器源，退出登录时清除） | 请求头 `CF-Access-Client-Id/Secret` | ✅ 被撤销的令牌显示「令牌被拒绝」 |
+| 会话中网关过期：全局「重新验证」对话框，不退出登录；恢复后 SSE 重连并刷新收件箱、概览、发件箱 | | ✅ 「稍后」后 2 分钟内不再弹；后台新邮件检查在网关拦截时安静跳过 |
+
 ## 邮件（feature:mail）
 
 | 功能 | 接口 | 状态 |
@@ -30,7 +41,7 @@
 | 翻译 / 显示原文 | `POST /api/v1/messages/:id/translate` | ✅ 503 按 `Retry-After` 暂停 |
 | 安全提示（可疑/危险、信号、SPF/DKIM/DMARC），风险链接打开前确认 | message `security` | ✅ |
 | 退订（一键 / 邮件 / 链接） | `POST /api/v1/messages/:id/unsubscribe` | ✅ |
-| 跟进提醒：设置/取消 | `PUT/DELETE /api/v1/messages/:id/follow-up` | 🟨 预设 1/3/7/14 天；没有自选日期时间 |
+| 跟进提醒：设置/取消 | `PUT/DELETE /api/v1/messages/:id/follow-up` | ✅ 预设 1/3/7/14 天，或「选择日期和时间…」（滚轮选择，5 分钟后到 364 天内） |
 | 标签：查看与编辑 | `PUT /api/v1/messages/:id/labels`、`POST /api/v1/threads/labels` | ✅ 按邮件加减；不用会话级接口 |
 | 需回复：忽略/恢复 | `dismiss_needs_reply` / `restore_needs_reply` | ✅ |
 | 回复/全部回复/转发 → 写信 | `Route.Compose` | ✅ |

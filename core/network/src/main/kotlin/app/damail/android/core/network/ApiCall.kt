@@ -11,7 +11,15 @@ sealed class DamailException(message: String?, cause: Throwable? = null) : Excep
     class Http(val status: Int, message: String?) : DamailException(message)
 
     /** Session cookie missing, expired or revoked, or wrong credentials on sign-in. [message] is the server text when present. */
-    class Unauthorized(message: String? = null) : DamailException(message)
+    open class Unauthorized(message: String? = null) : DamailException(message)
+
+    /**
+     * An access gate in front of the server (Cloudflare Access, Authelia, …) stopped the request; DaMail never saw it.
+     * A kind of [Unauthorized] on purpose, so code that already stops or skips on "not authorized" (the background
+     * check, the SSE reconnect) does the right thing without knowing about gates; the session is NOT lost.
+     * Check for this type first when the difference matters.
+     */
+    class Gated(val info: GateInfo) : Unauthorized(null)
 
     /** No connection, DNS, TLS or timeout problems. */
     class Network(cause: Throwable) : DamailException(cause.message, cause)
@@ -35,9 +43,13 @@ suspend fun <T> apiCall(block: suspend () -> T): T = try {
     if (e.code() == 401) throw DamailException.Unauthorized(text?.takeIf { it != "unauthorized" })
     throw DamailException.Http(e.code(), text)
 } catch (e: IOException) {
-    throw DamailException.Network(e)
+    throw e.toDamailException()
 } catch (e: kotlinx.serialization.SerializationException) {
     throw DamailException.Protocol(e)
 } catch (e: IllegalArgumentException) {
     throw DamailException.Protocol(e)
 }
+
+/** [DamailException.Gated] for a request a gate stopped ([GateSignal]), [DamailException.Network] for any other I/O failure. */
+fun IOException.toDamailException(): DamailException =
+    if (this is GateSignal) DamailException.Gated(info) else DamailException.Network(this)

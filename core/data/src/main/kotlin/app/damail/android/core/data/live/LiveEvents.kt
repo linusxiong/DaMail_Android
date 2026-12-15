@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -39,6 +40,13 @@ class LiveEvents(private val network: DamailNetwork, session: StateFlow<SessionS
         }
     }
 
+    /** Screens only reload on events they know; this is the "something may have changed" burst after an outage. */
+    private suspend fun catchUp() {
+        _events.emit(LiveEvent.MessagesUpdated(accountId = 0, folderId = 0))
+        _events.emit(LiveEvent.DraftsUpdated(accountId = 0, draftId = 0, status = ""))
+        _events.emit(LiveEvent.FollowUpsUpdated(accountId = 0))
+    }
+
     fun setForeground(value: Boolean) {
         foreground.value = value
     }
@@ -46,6 +54,7 @@ class LiveEvents(private val network: DamailNetwork, session: StateFlow<SessionS
     private suspend fun runConnection(userId: Long) {
         var attempt = 0
         while (true) {
+            val epoch = network.accessGate.epoch.value
             try {
                 network.events.connect(userId).collect { event ->
                     if (event is LiveEvent.Ready) {
@@ -57,6 +66,14 @@ class LiveEvents(private val network: DamailNetwork, session: StateFlow<SessionS
             } catch (e: CancellationException) {
                 _connected.value = false
                 throw e
+            } catch (e: DamailException.Gated) {
+                // An access gate (Cloudflare Access …) stopped us, the DaMail session is fine: wait until the user
+                // verified again, reconnect, and nudge the screens to reload what failed in the meantime.
+                _connected.value = false
+                network.accessGate.epoch.first { it != epoch }
+                attempt = 0
+                catchUp()
+                continue
             } catch (e: DamailException.Unauthorized) {
                 _connected.value = false
                 return
