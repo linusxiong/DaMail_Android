@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -17,7 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.damail.android.core.ui.R
-import app.damail.android.core.ui.component.glass.blurredBarBackground
+import app.damail.android.core.ui.component.glass.GradientBar
 import app.damail.android.core.ui.component.glass.rememberGlassBackdrop
 import app.damail.android.core.ui.theme.DamailIcons
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -27,10 +27,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-
-/** Opacity of the top bar color over the blurred content (the rest is the blur showing through). */
-private const val GLASS_BAR_ALPHA = 0.72f
 
 /**
  * Standard page: miuix top bar (large collapsing title by default), optional back button, and a
@@ -41,12 +37,15 @@ private const val GLASS_BAR_ALPHA = 0.72f
  * Tab roots pass [bottomInset], the space the floating tab bar occupies at the bottom (bar height,
  * gap and navigation bar inset), and `onBack = null`.
  *
- * With blur on (Appearance), the top bar is translucent over a blurred recording of the content.
- * The content is laid out under the bar, so a scrolling list passed the padding as `contentPadding`
+ * The top bar has no background of its own: it sits on a progressive gradient (KernelSU's look). With
+ * blur on (Appearance), the strongest blur and page tint are at the top edge and both fade to nothing
+ * at the bottom of the bar, so scrolling content dissolves into it without a visible edge. The
+ * content is laid out under the bar, so a scrolling list passed the padding as `contentPadding`
  * scrolls beneath it; content padded with `Modifier.padding` simply shows the page color there.
- * [blurBar] = false keeps the bar opaque and records nothing. It is **required** for any page that
- * contains a WebView: the recording draws the content into an offscreen layer, and a WebView drawn
- * there crashes natively in hwui (`GLFunctorDrawable::onDraw`, seen on Android 13).
+ * [blurBar] = false (or blur off) keeps the gradient but as page color only, and records nothing. It
+ * is **required** for any page that contains a WebView: the recording draws the content into an
+ * offscreen layer, and a WebView drawn there crashes natively in hwui (`GLFunctorDrawable::onDraw`,
+ * seen on Android 13).
  */
 @Composable
 fun PageScaffold(
@@ -65,9 +64,6 @@ fun PageScaffold(
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = if (blurBar) rememberGlassBackdrop() else null
-    val surface = MiuixTheme.colorScheme.surface
-    val barColor = if (backdrop != null) surface.copy(alpha = GLASS_BAR_ALPHA) else surface
-    val barModifier = remember(backdrop) { if (backdrop != null) Modifier.blurredBarBackground(backdrop) else Modifier }
     // A page may supply its own leading icon (the mail tab's drawer button); otherwise Back when there is one.
     val leadingIcon: @Composable () -> Unit = navigationIcon ?: {
         if (onBack != null) {
@@ -79,25 +75,25 @@ fun PageScaffold(
     Scaffold(
         modifier = modifier,
         topBar = {
-            if (largeTitle) {
-                TopAppBar(
-                    title = title,
-                    modifier = barModifier,
-                    color = barColor,
-                    subtitle = subtitle,
-                    navigationIcon = leadingIcon,
-                    actions = actions,
-                    scrollBehavior = scrollBehavior,
-                )
-            } else {
-                SmallTopAppBar(
-                    title = title,
-                    modifier = barModifier,
-                    color = barColor,
-                    subtitle = subtitle,
-                    navigationIcon = leadingIcon,
-                    actions = actions,
-                )
+            GradientBar(backdrop) {
+                if (largeTitle) {
+                    TopAppBar(
+                        title = title,
+                        color = Color.Transparent,
+                        subtitle = subtitle,
+                        navigationIcon = leadingIcon,
+                        actions = actions,
+                        scrollBehavior = scrollBehavior,
+                    )
+                } else {
+                    SmallTopAppBar(
+                        title = title,
+                        color = Color.Transparent,
+                        subtitle = subtitle,
+                        navigationIcon = leadingIcon,
+                        actions = actions,
+                    )
+                }
             }
         },
         bottomBar = bottomBar,
