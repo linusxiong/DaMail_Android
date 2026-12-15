@@ -21,13 +21,3 @@ object LinkText {
 
     private const val MIN_LENGTH = "https://x".length - 1
 }
-
-/** The first address of a `mailto:` link (the part before `?`), decoded, or null when it does not look like one. */
-fun mailtoAddress(url: String): String? {
-    if (!url.startsWith("mailto:", ignoreCase = true)) return null
-    val raw = url.substring("mailto:".length).substringBefore('?').substringBefore(',')
-    val address = runCatching { java.net.URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8") }.getOrDefault(raw).trim()
-    return address.takeIf { '@' in it && it.length <= MAX_ADDRESS }
-}
-
-private const val MAX_ADDRESS = 320

@@ -28,6 +28,6 @@
 - **在 `MainActivity` 里解析**：无法单元测试，阅读页也用不上。
 
 ## 影响
-- 清单里只有 `SENDTO` 过滤器，浏览器发出的 `ACTION_VIEW mailto:` 不会选到本应用；需要在 `AndroidManifest.xml` 的同一个 `<activity>`
-  里再加一个 `VIEW` + `BROWSABLE` + `DEFAULT` 的 `mailto` 过滤器（清单不在本次任务的修改范围，已交给负责人）。
+- 清单里 `MainActivity` 有两个 `mailto` 过滤器：`SENDTO`（其他应用）和 `VIEW` + `BROWSABLE` + `DEFAULT`（浏览器）。
+  阅读页里点到的 `mailto:` 链接也走 `MailtoLink.parse`，与外部链接同一套规则。
 - 阅读页（`feature/reader`）里点到的 `mailto:` 目前只取收件人（`mailtoAddress`），可改为 `MailtoLink.parse(url)` 的结果直接 `push`。

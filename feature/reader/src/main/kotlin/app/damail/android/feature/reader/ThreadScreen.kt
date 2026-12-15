@@ -49,6 +49,7 @@ import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.MailFilter
+import app.damail.android.core.ui.navigation.MailtoLink
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.navigation.rememberPop
 import app.damail.android.core.ui.theme.DamailIcons
@@ -57,7 +58,6 @@ import app.damail.android.core.ui.util.userMessage
 import app.damail.android.feature.reader.data.attachmentRepository
 import app.damail.android.feature.reader.data.readerRepository
 import app.damail.android.feature.reader.html.HtmlPreparer
-import app.damail.android.feature.reader.html.mailtoAddress
 import app.damail.android.feature.reader.security.LinkRisk
 import app.damail.android.feature.reader.security.LinkWarning
 import app.damail.android.feature.reader.share.ShareFiles
@@ -305,7 +305,8 @@ private fun Notice.text(): String = when {
 /** Routes a tapped link: mailto opens the composer, http(s) opens a Custom Tab, risky ones ask first, the rest is ignored. */
 private fun handleLink(message: MessageDetail, url: String, push: (Route) -> Unit, ask: (LinkWarning) -> Unit, open: (String) -> Unit) {
     when (url.substringBefore(':').lowercase()) {
-        "mailto" -> push(Route.Compose(to = mailtoAddress(url)))
+        // Same RFC 6068 parsing as links from other apps: recipients, cc, bcc, subject and body.
+        "mailto" -> MailtoLink.parse(url)?.let(push)
 
         "http", "https" -> {
             val parsed = LinkRisk.parseHttp(url) ?: return

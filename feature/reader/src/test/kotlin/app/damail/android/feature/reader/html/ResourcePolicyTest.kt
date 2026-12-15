@@ -65,14 +65,4 @@ class ResourcePolicyTest {
     fun `a bare scheme is not a link`() {
         assertEquals(emptyList<IntRange>(), LinkText.ranges("https:// and http://."))
     }
-
-    @Test
-    fun `mailto addresses are extracted and decoded`() {
-        assertEquals("a@example.com", mailtoAddress("mailto:a@example.com"))
-        assertEquals("a@example.com", mailtoAddress("MAILTO:a%40example.com?subject=Hi&body=x"))
-        assertEquals("a@example.com", mailtoAddress("mailto:a@example.com,b@example.com"))
-        assertNull(mailtoAddress("mailto:"))
-        assertNull(mailtoAddress("https://example.com"))
-        assertNull(mailtoAddress("mailto:nobody"))
-    }
 }
