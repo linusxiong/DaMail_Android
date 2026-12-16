@@ -3,7 +3,7 @@
 ## 版本号
 - `app/build.gradle.kts` 里的 `versionName`（语义化版本）和 `versionCode`（整数，单调递增）写成字面量（F-Droid 读取）。
 - `versionCode = 主版本 × 10000 + 次版本 × 100 + 修订号`（1.0.0 → 10000，1.2.3 → 10203），保证单调递增且一眼能对上版本号。
-- 发版：改这两个值 → 在 `CHANGELOG.md` 写本版说明 → 在 `fastlane/metadata/android/*/changelogs/<versionCode>.txt` 写简短说明 → 提交 → 打 tag `vX.Y.Z`。
+- 发版：改这两个值 → 在 `CHANGELOG.md`（英文，GitHub Release 的说明取自它）和 `CHANGELOG.zh-CN.md`（中文）写本版说明 → 在 `fastlane/metadata/android/*/changelogs/<versionCode>.txt` 写简短说明 → 提交 → 打 tag `vX.Y.Z`。
 
 ## CI（`.github/workflows/ci.yml`）
 PR 与推送到 main/dev 时：格式检查（spotless）→ Android Lint → 单元测试 → `assembleDebug` 与未签名 `assembleRelease`。

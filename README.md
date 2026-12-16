@@ -1,43 +1,45 @@
 # DaMail for Android
 
-[DaMail](https://github.com/gopkg-dev/damail) 的原生安卓客户端。登录你自己的 DaMail 实例，在一处收发、阅读和管理所有邮箱。
+English | [简体中文](README.zh-CN.md)
+
+Native Android client for [DaMail](https://github.com/gopkg-dev/damail), the self-hosted mail aggregator. Sign in to your own DaMail instance to send, read and manage all your mailboxes in one place.
 
 <p>
-  <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/1.png" width="30%" alt="收件箱">
-  <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/2.png" width="30%" alt="侧边栏">
-  <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/3.png" width="30%" alt="阅读">
-  <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/4.png" width="30%" alt="AI 助手">
-  <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/5.png" width="30%" alt="概览">
-  <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/6.png" width="30%" alt="深色模式">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="30%" alt="Inbox">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="30%" alt="Sidebar">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="30%" alt="Reading">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="30%" alt="AI assistant">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="30%" alt="Overview">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="30%" alt="Dark mode">
 </p>
 
-## 功能
+## Features
 
-- 统一收件箱，Gmail 式侧边栏切换视图、分类、标签和邮箱
-- AI 摘要、翻译、钓鱼提醒、AI 助手
-- 富文本写信、附件、定时发送、撤销发送
-- 概览、统计、日报周报、订阅管理
-- 支持 Cloudflare Access 等访问网关
-- miuix 界面、液态玻璃底栏、深色模式
+- Unified inbox with a Gmail-style sidebar for views, categories, labels and mailboxes
+- AI summaries, translation, phishing warnings and an AI assistant
+- Rich-text compose, attachments, scheduled send and undo send
+- Overview, analytics, daily and weekly reports, subscription management
+- Works behind access gateways such as Cloudflare Access
+- miuix design, liquid-glass tab bar, dark mode
 
-## 下载
+## Download
 
 - [GitHub Releases](https://github.com/linusxiong/DaMail_Android/releases)
 - [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/linusxiong/DaMail_Android)
-- F-Droid 源（F-Droid、Droid-ify、Neo Store 中添加）：
+- F-Droid repository (add it in F-Droid, Droid-ify or Neo Store):
 
   ```
   https://linusxiong.github.io/DaMail_Android/repo?fingerprint=cc22c5297dcb4f582981e379476f2c96eaa120f028cfc00dcfe65142e6c0d3ed
   ```
 
-从 GitHub Releases 下载安装的版本会在应用内检查并安装更新（设置 → 关于）；几个渠道是同一个安装包、同一个签名，可以互相覆盖升级。
+Builds installed from GitHub Releases check for and install updates inside the app (Settings → About). All channels ship the same APK with the same signature, so you can switch between them and update in place.
 
-需要 Android 12 及以上，以及一台 DaMail 服务器。
+Requires Android 12 or later and a DaMail server.
 
-## 文档
+## Documentation
 
-架构、开发、发布、隐私与安全：[docs/README.md](docs/README.md)。更新记录：[CHANGELOG.md](CHANGELOG.md)。
+Architecture, development, releases, privacy and security: [docs/README.md](docs/README.md). Release history: [CHANGELOG.md](CHANGELOG.md).
 
-## 许可证
+## License
 
 [Apache-2.0](LICENSE)

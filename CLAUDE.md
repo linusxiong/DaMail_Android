@@ -17,6 +17,7 @@ DaMail（自托管多邮箱聚合服务）的原生安卓客户端。Kotlin + Je
 - 新依赖先在 ADR 0003 登记理由；不引入专有库（F-Droid）。
 - 并行开发时只改自己负责的模块和文件；共享文件（`Route.kt`、`DamailIcons.kt`、`libs.versions.toml`、`core:ui` 字符串）只追加。
 - 规格与决策变化写进 docs（同一提交）。提交信息用 Conventional Commits。
+- 面向用户的文档（`README.md`、`CHANGELOG.md`、`docs/README.md`）英文为默认，中文版是同名 `.zh-CN.md`，两份同时改；其余文档用中文。
 
 ## 常用命令
 多个 worktree 并行开发时，构建一律用 `tools/gradlew-locked`（全机一把锁，复用同一个 Gradle 守护进程，避免内存耗尽）。

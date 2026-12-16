@@ -1,51 +1,68 @@
 # Changelog
 
-格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
+English | [简体中文](CHANGELOG.zh-CN.md)
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow semantic versioning.
 
 ## [Unreleased]
 
 ## [1.2.1] - 2026-12-15
 
-- 修复：在网页上问的 AI 助手对话不出现在手机上（会话列表每次启动只取一次）。现在切到助手标签、从后台回来、从对话页返回都会重新取，
-  也可以下拉刷新；打开着的对话回到前台时也会补上网页上的新问答。
-- 改进：AI 回答的显示参照 ChatGPT 和 Claude：问题用灰色气泡；引用改成小号编号，回答下方是「来源」列表（主题、发件人、时间，点开邮件）；
-  代码块带语言和复制按钮；标题、段落、列表的间距更清楚；「已思考 N 秒」可展开；生成中有脉动圆点；回答下有复制、分享、重新生成。
-- 改进：发出问题后问题停在顶部，回答在下面生成而不把开头顶出屏幕；往上翻时出现「回到底部」按钮。
-- 修复：对话页顶栏的模型名不再和滚到下面的文字叠在一起。
+- Fixed: assistant conversations asked on the web did not show up on the phone (the conversation list was fetched only once per launch).
+  It is now fetched again when you switch to the Assistant tab, come back from the background or return from a chat, and you can pull to
+  refresh; an open chat also picks up new questions from the web when it comes back to the front.
+- Improved: AI answers are displayed like ChatGPT and Claude: your questions in a grey bubble; citations as small numbers with a "Sources"
+  list under the answer (subject, sender, time; tap to open the email); code blocks with the language and a copy button; clearer spacing
+  for headings, paragraphs and lists; an expandable "Thought for N seconds" row; a pulsing dot while the answer is written; copy, share
+  and regenerate under each answer.
+- Improved: after you send a question it stays at the top while the answer is generated below it, so the beginning is not pushed off
+  the screen; a "Scroll to bottom" button appears when you scroll up.
+- Fixed: the model name in the chat header no longer overlaps text scrolling behind it.
 
 ## [1.2.0] - 2026-12-15
 
-- 新增：应用内检查更新和安装。从 GitHub 下载安装的版本每天自动检查一次，有新版本时弹窗，点「更新」下载、校验后交给系统安装
-  （第一次需要允许「安装未知应用」）。设置 → 关于里可以手动检查、关闭自动检查。更新来自自建 F-Droid 源，和 F-Droid 客户端、Obtainium
-  是同一个安装包、同一个签名，可以混用；由 F-Droid 客户端或 Obtainium 安装的，默认不自动检查。见 ADR 0027。
-- 修复：底部弹层（收件人卡片、移动到、标签、跟进时间、定时发送、联系人操作）的最后一行压在手势条上。
-- 改进：搜索页的最近搜索改成一排小气泡（点按搜索，长按删除一条），清空记录改成图标；搜索框文字不再贴着放大镜，AI 图标与放大镜一样大。
-  联系人页的搜索框同样调整了间距。
+- New: check for and install app updates inside the app. Builds installed from GitHub check once a day and show a dialog when a new
+  version is out; "Update" downloads and verifies it, then hands it to the system installer (the first time, allow "Install unknown apps").
+  Settings → About lets you check by hand or turn automatic checks off. Updates come from the self-hosted F-Droid repository, the same APK
+  with the same signature as for F-Droid clients and Obtainium, so the channels can be mixed; installs made by an F-Droid client or
+  Obtainium do not check automatically by default. See ADR 0027.
+- Fixed: the last row of bottom sheets (address card, move to, labels, follow-up time, schedule send, contact actions) sat under the
+  gesture bar.
+- Improved: recent searches are a row of small chips (tap to search, long-press to remove one), and clearing the history is an icon;
+  the search text no longer touches the magnifier, and the AI icon is the same size as the magnifier. The contacts search field got the
+  same spacing.
 
 ## [1.1.0] - 2026-12-15
 
-- 新增：UnifiedPush 实时推送，新邮件几秒内到达。**需要服务端支持 Web Push 渠道**，这部分还在等 DaMail 合并
-  （gopkg-dev/damail#67）；现在的服务端上设置里不出现这一项，通知仍是每 15 分钟检查一次，和以前一样。
-  服务端支持后：设置 → 通知多一行「UnifiedPush」，装了分发器就自动注册。有 Google 服务的手机推荐 gCompat-UP
-  （经 Play 服务送达，没有常驻通知）；ntfy 也能用，但会保持自己的连接和常驻通知。15 分钟检查保留作兜底，不会重复通知；
-  退出登录或关闭通知时会删除服务端上的这个推送渠道。服务端的验证码、日报等事件也会作为通知显示。见 ADR 0026。
+- New: real-time push through UnifiedPush, new mail arrives within seconds. **The server needs the Web Push channel**, which is still
+  waiting to be merged into DaMail (gopkg-dev/damail#67); on current servers the setting does not appear and notifications are still
+  checked every 15 minutes, as before. Once the server supports it, Settings → Notifications shows a "UnifiedPush" row and registers
+  automatically when a distributor is installed. On phones with Google services gCompat-UP is recommended (delivered through Play
+  services, no persistent notification); ntfy works too but keeps its own connection and a persistent notification. The 15-minute check
+  stays as a fallback without duplicate notifications; signing out or turning notifications off deletes the push channel on the server.
+  Server events such as verification codes and daily reports are shown as notifications as well. See ADR 0026.
 
 ## [1.0.1] - 2026-12-15
 
-- 修复：正式版里这些操作提示「服务器版本不兼容」，请求根本没有发出：标记已读/未读、加星、归档、移到垃圾箱、删除、
-  移动、标记垃圾邮件、重新分析、取消跟进、删除报告、取消忽略联系人、手动同步、待处理草稿。原因是代码压缩（R8）
-  删掉了这些接口的返回类型；调试版不受影响。CI 和发布流程新增检查，防止再次发生。
+- Fixed: in the release build these actions said "server version incompatible" and the request was never sent: mark read/unread, star,
+  archive, move to trash, delete, move, mark as junk, re-analyze, cancel follow-up, delete report, stop ignoring a contact, manual sync,
+  pending drafts. Code shrinking (R8) had removed the return types of these endpoints; debug builds were not affected. CI and the release
+  workflow now check for this.
 
 ## [1.0.0] - 2026-12-15
 
-首个正式版本。
+First release.
 
-- 登录自己的 DaMail 实例：分步设置向导，支持 Cloudflare Access 等访问网关（浏览器验证或 Service Token）。
-- 邮件：统一收件箱、Gmail 式侧边栏（视图、分类、标签、邮箱与文件夹）、搜索与 AI 搜索、滑动操作、批量操作。
-- 阅读：安全渲染 HTML 邮件、AI 摘要与翻译、钓鱼提醒与风险链接确认、附件、跟进提醒、悬浮回复栏。
-- 写信：富文本、附件、定时发送、撤销发送、草稿同步、审批 AI 起草的邮件。
-- 概览、统计、日报周报、订阅管理与一键退订、联系人。
-- AI 助手：流式对话、邮件引用、可读的表格。
-- 界面：miuix、KernelSU 风格配色（可选 Monet 与主题色）、液态玻璃底栏、渐变模糊顶栏、深色模式。
-- 新邮件通知（前台实时、后台定时检查）。
-- 崩溃与诊断报告：本机收集 JVM 崩溃、原生崩溃和 ANR，下次启动时询问，同意后才发送；设置 → 关于 → 诊断报告可查看、分享或在 GitHub 反馈。
+- Sign in to your own DaMail instance: a step-by-step setup wizard that works behind access gateways such as Cloudflare Access (browser
+  sign-in or a service token).
+- Mail: unified inbox, Gmail-style sidebar (views, categories, labels, mailboxes and folders), search and AI search, swipe actions,
+  batch actions.
+- Reading: safe rendering of HTML mail, AI summaries and translation, phishing warnings and confirmation for risky links, attachments,
+  follow-up reminders, a floating reply bar.
+- Compose: rich text, attachments, scheduled send, undo send, draft sync, approving mail drafted by AI.
+- Overview, analytics, daily and weekly reports, subscriptions with one-tap unsubscribe, contacts.
+- AI assistant: streaming chat, email citations, readable tables.
+- Design: miuix, KernelSU-style colors (optional Monet and accent color), liquid-glass tab bar, blurred gradient top bar, dark mode.
+- New-mail notifications (real time in the foreground, periodic checks in the background).
+- Crash and diagnostic reports: JVM crashes, native crashes and ANRs are collected on the device and sent only after you agree at the
+  next start; Settings → About → Diagnostic reports lets you view, share or report them on GitHub.
