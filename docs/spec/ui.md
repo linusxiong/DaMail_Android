@@ -1,65 +1,50 @@
 # 界面规范
 
+整体照 iOS 26「邮件」的设计思路，理由与取舍见 [ADR 0028](../adr/0028-apple-mail-design.md)。
+
 ## 原则
 1. **简洁，不写解释性文字。** 页面上只有标签、数据和操作；不加说明段落、提示语、引导文案。
    空状态只用一个短语（「暂无邮件」），错误用一句话加「重试」。
-2. 全部使用 miuix 组件（`top.yukonga.miuix.kmp.basic.*`、`.preference.*`、`.overlay.*`/`.window.*`），
-   不混用 Material 组件。参考 miuix 源码中 `example/` 的用法（v0.9.4）。
-3. 视觉层级靠 miuix 的卡片分组（`Card` + `SmallTitle`）和列表，不自造装饰。
+2. **内容优先，控件浮在内容之上。** 没有实色的栏；按钮是玻璃圆钮和胶囊。常用操作在底部，页面级操作在右上角，次要操作收进「⋯」或操作面板。
+3. 控件只用 miuix 组件（`top.yukonga.miuix.kmp.*`，v0.9.4）和 `core:ui` 的底座组件，不混用 Material 组件。
 
 ## 页面结构
-- 推入页面用 `PageScaffold(title, onBack = rememberPop())`；标签页根用 `onBack = null` 并传 `bottomInset`；标签页根需要自己的左上角按钮时传 `navigationIcon`（邮件页的菜单按钮），推入页永远是返回键。
-- 默认大标题随滚动折叠；表单、对话类页面用 `largeTitle = false`。大标题要短，一行放得下（概览的大标题只是问候语，副标题只放日期：miuix 副标题不会省略号截断，用户名常是完整邮箱地址，放进去会折行）。
-- miuix `Card` 默认没有内边距（`insideMargin` 为 0）：卡片里直接放文字时必须给 `insideMargin`，否则就是一条贴边的窄条（助手会话列表踩过）。
-- 对话页（助手）的顶栏：标题 = 会话标题，副标题 = 当前模型与强度，右侧依次是模型菜单、更多菜单（重命名、删除）。
-- 列表把 `PageScaffold` 给的 padding 传给 `LazyColumn(contentPadding = …)`，不要用 `Modifier.padding` 包住列表（edge-to-edge 规则）。
-  这也是让内容在模糊顶栏下方滚动的前提：内容铺满整页，顶栏和底部标签栏只是盖在上面。
-- `PageScaffold` 只在大标题（`largeTitle = true`）时给容器装 `nestedScroll`：小标题页没有可折叠的栏，装了连接会吞掉所有上滑。
-- 小标题栏带副标题（对话页的模型、写信页的保存状态、报告详情的生成时间）时，栏下面多留 14 dp：渐变带和栏等高、最后约 30% 渐隐，副标题正好落在渐隐区，
-  滚到栏下面的内容会和副标题叠在一起看不清（对话页模型名压在回答文字上）。多出的空间让渐隐发生在副标题下方。
-- 标签页根传 `bottomInset` = 底部标签栏占用的空间（栏高 + 间距 + 导航栏 inset，已含导航栏，不要再加一次）；
-  列表末项和邮件列表的 FAB 都以它为准，不被栏挡住。
+- 两种页面，`PageScaffold(style = …)`：
+  - `Plain`：白底（深色纯黑）通栏，内容贴着屏幕边缘排，用细分隔线分隔。用于连续阅读和书写：邮件列表、阅读、写信、搜索、对话、发件箱、联系人、订阅、报告详情。
+  - `Grouped`：灰底（深色纯黑）加圆角卡片。用于入口和选项：邮箱页、设置各页、概览、统计。
+- 顶栏：左右是玻璃按钮（44 dp，距边 16 dp）。推入页左上角永远是返回；`actions` 自动装进一个玻璃胶囊，需要分开的按钮时传 `groupActions = false`，自己放 `GlassTextButton` / `GlassIconButton` / `GlassGroup`。
+- 标题：34 sp 粗体左对齐，副标题 14 sp 灰；滚动后收成居中 17 sp 半粗。阅读、写信、对话、表单用 `largeTitle = false`（只有居中小标题）。大标题要短，一行放得下。
+  钉在标题下、不随内容滚动的东西（收件箱的分类标签）放 `barContent`。
+- 底部工具条：`bottomToolbar`，悬浮的 48 dp 玻璃控件，下面有页面色渐隐。内容底部的留白已经算在 padding 里。标签栏只在标签页根出现，两条栏不会同时出现。
+- 所有滚动内容的 padding 来自 `PageScaffold` 给的 `PaddingValues`，放进滚动容器自己的 `contentPadding`（或 `verticalScroll` 内部），不要用 `Modifier.padding` 包住列表：
+  内容要铺满整页，从栏下面滚过去并渐隐。
+- `PageScaffold` 只在大标题时给容器装 `nestedScroll`：小标题页没有可折叠的栏，装了连接会吞掉所有上滑。
+- 标签页根传 `bottomInset` = 标签栏占用的空间（已含导航栏 inset，不要再加一次）。
 - 有输入框的页面：`Modifier.consumeWindowInsets(padding).imePadding()` 放在 `verticalScroll` 之前。
-- 对话框和底部弹层用 miuix 的 `OverlayDialog`/`WindowDialog`、`OverlayListPopup`；**底部弹层一律用 `core:ui` 的 `AppBottomSheet`**，不直接用 `OverlayBottomSheet`。
-  miuix 的底部弹层底部内边距为 0、只避开键盘，最后一行会落在手势条或导航按钮下面；`AppBottomSheet` 在内容后面补上导航栏（与标题栏）高度和 8 dp 间距，
-  键盘弹出时不重复计算（与 miuix 自带示例的做法相同）。对话框不受影响：miuix 的对话框自己处理导航栏。
-- **邮件页的抽屉**（`NavDrawer` + `MailDrawer`，[0023](../adr/0023-drawer-navigation.md)）：miuix 没有抽屉，自己用 `MiuixPopupUtils.DialogLayout` 渲染到根 Scaffold 宿主，
-  盖住顶栏、悬浮标签栏和按钮。宽度 80%（最大 360dp），终端侧圆角，面板色 `surfaceContainer`（浅色白、深色深灰；`surface` 在浅色是页面灰、深色是纯黑，分不出层次）。
-  顶部是应用名，然后一个 `LazyColumn`（key + contentType）：视图、分类、标签（色点）、邮箱（色点，可展开文件夹），分组之间一条细线加小号灰色标题。
-  行 = 图标/色点 + 名称 + 右对齐计数（未读加粗）；当前列表是终端侧圆角的整行高亮（主色 14% 底色 + 主色文字）。点行即应用并关闭；
-  点遮罩、系统返回（预测式，面板跟手）、向起始侧拖动、选中行都会关闭。列表滚到状态栏和手势条下面时用面板色渐隐盖住，不让文字与时钟、手势条叠在一起。
-- 所有滚动内容的 padding 来自 `PageScaffold` 给的 `PaddingValues`，放进滚动容器自己的 `contentPadding`（或 `verticalScroll` 内部），
-  这样内容能滚到半透明的顶栏、底栏后面。例外：搜索页的输入框与条件条是固定在列表上方的头部，不随列表滚动。
-- 栏上和行上的操作用图标按钮（`IconButton` + `contentDescription`）：排序、更多、退订。文字按钮只用在对话框、空状态的主操作和需要词义区分的行内操作（发件箱的审阅/拒绝/撤销）。
+- 分组卡片用 `GroupedList.kt`：`GroupCard`（或懒列表里的 `GroupItem(first, last)`）、`GroupHeader`、`GroupRow`、`GroupSwitchRow`。圆角 24 dp，行高至少 52 dp，标题 17 sp，值在右侧灰字；分隔线从文字起点开始，最后一行没有。
+  列表行的底色用 `LocalPageColor.current`，卡片色用 `groupColor()`，不写死主题色。
+- 对话框用 miuix 的 `OverlayDialog`，弹出菜单用 `OverlayListPopup`；**底部弹层一律用 `AppBottomSheet`**（分组页底色、圆角 34 dp，里面放 `GroupCard`；它已补上导航栏高度，键盘弹出时不重复计算）。
+
+## 导航
+- 主线是 邮箱 → 列表 → 邮件，逐级推入。冷启动的返回栈是 `[Main, Mailbox(收件箱)]`：打开就是收件箱，返回到「邮件」标签的根，也就是邮箱页。
+- 四个标签：邮件、概览、助手、设置。底部是悬浮玻璃标签栏，右侧分离出一个圆形写信按钮。
+- `MainScreen` 是一个 `HorizontalPager`，**只能点底栏切换，不能滑动**（邮件列表的行用横滑），四个标签始终存活。`Navigator.tab` 是唯一事实来源，点按的瞬间就是选中态，不等动画结束。
+- 再点当前标签：滚到顶部。
 
 ## 主题
-- 默认是 miuix 原生配色（浅色：灰底白卡、miuix 蓝；深色：黑底深灰卡），跟随系统；与 KernelSU 管理器一致。
+- 默认配色 `ApplePalette.kt`（iOS 系统色）：主色 007AFF / 0A84FF，分组页 F2F2F7，通栏页白色，深色页面纯黑、卡片 1C1C1E。固定含义的颜色在 `AppleColors`（旗标橙、开关绿、危险红），不随主题变。
 - 外观设置（`AppSettings`）：颜色模式（跟随系统/浅色/深色）、莫奈取色（默认关）、主题色（预设种子色，0 = 壁纸取色，仅莫奈开启时可选）、
-  纯黑背景（深色下页面背景为黑，仅莫奈开启时可见）、模糊（默认开）。设置页只有开关和色块，不写说明。
+  纯黑背景（深色下页面背景为黑，仅莫奈开启时可见）、模糊（默认开）。
 - 状态栏/导航栏图标对比度跟随**生效的**主题（而不是系统）：`DamailTheme` 里设置 `isAppearanceLightStatusBars`。
-- `DamailTheme(dynamicColor = false) { … }`、`DamailTheme(themeMode = …, dynamicColor = …)` 保持可用；`blur` 参数默认 `false`，
-  所以测试和预览不画任何特效，`MainActivity` 才传入存储的设置。
+- `blur` 参数默认 `false`，所以测试和预览不画任何特效，`MainActivity` 才传入存储的设置。
 
 ## 模糊与液态玻璃
-- 依赖 Kyant 的 `io.github.kyant0:backdrop`（Apache-2.0，ADR 见 [adr](../adr/README.md) 的「主题与液态玻璃」）。我们停在 miuix 0.9.4，不用 0.9.5 的移植版。
-- **顶栏**：渐变（KernelSU 的 `progressiveBlur` 顶栏的样子）。栏本身透明，背后是 `GradientBar`：模糊开启时，`PageScaffold` 把内容录进一个
-  `layerBackdrop`，栏后面铺「模糊图 × 纵向 alpha 蒙版 + 页面色渐变」，状态栏与标题处模糊、着色最强，向下逐渐透出内容，栏的下沿完全透明、没有边。
-  内容一页没滚动时栏后面只有页面色，所以展开的大标题是干净的。用 `Modifier.padding` 包住的内容只会看到页面色。
-  模糊关闭时只有页面色渐变（标题行几乎不透明，下沿为 0），不是一整条实色栏。
-  含 WebView 的页面（阅读页、网关登录页）**必须**传 `PageScaffold(blurBar = false)`：栏背后只有页面色渐变，不录制内容；
-  WebView 被画进离屏图层会原生崩溃（ADR 0020）。
-- **标签页切换**：`MainScreen` 是一个 `HorizontalPager`，**只能点底栏切换，不能滑动**（邮件列表的行用横滑），切换用 miuix 的 `springAnimateToPage`，
-  四个标签始终存活（状态、滚动位置保留）。`Navigator.tab` 是唯一事实来源：pager 跟随它，底栏直接读它，所以点按的瞬间就是选中态，
-  不等动画结束；深链接、通知调用 `selectTab` 同样有滑动动画。
-- **底部标签栏**：悬浮胶囊（iOS 26 / Kyant `LiquidBottomTabs` 风格），在导航栏 inset 之上，两侧留边，最大宽度 420dp。图标 + 标签，
-  指示器可点按、可拖动，按下时放大并折射。`MainScreen` 对整个 pager 录一份交给标签栏（两页滑动错开时也对），每个页面另录自己的内容给自己的顶栏；栏从不进自己采样的录制。
-- **悬浮回复条（阅读页）**：「回复 / 全部回复（收件人多于一个才有）/ 转发」悬浮在阅读页底部，导航栏 inset 之上，作用于焦点邮件、否则最新展开的一封、否则最新一封；
-  每封邮件的「⋯」菜单里也有这三项。它是 `GlassActionBar`：与标签栏同一套胶囊、阴影、高光和按压动画，但**不取样背后的内容**（这一页有 WebView，不能录制）。
-  内容底部留 `GlassActionBarDefaults.Occupied`，最后几行不被盖住。
-- 降级：API 33+ 为 模糊 + 饱和 + 透镜折射；API 31–32 没有 RuntimeShader，库自己跳过透镜，只剩模糊与着色；
-  设置里关闭模糊则是不透明的扁平胶囊，指示器仍可拖动。
-- 性能：动画值只在 draw/layout lambda 里读，不触发重组（pager 的偏移量、栏高、按压进度都只在 draw/layout 里读）；
-  录制只发生在 pager（一份）、各页内容（每页一份，只给自己的顶栏）和标签栏自身（小块）。
+- 依赖 Kyant 的 `io.github.kyant0:backdrop`（ADR [0020](../adr/0020-glass-theme-and-liquid-glass.md)）。
+- **顶栏**没有背景，背后是 `GradientBar`：模糊开启时铺「模糊图 × 纵向 alpha 蒙版 + 页面色渐变」，下沿完全透明、没有边；关闭时只有页面色渐变。
+- **玻璃控件**（`Modifier.glass`）取样 `LocalPageBackdrop`：`PageScaffold` 把内容录成一份，只提供给顶栏和底部工具条，不提供给内容自己（不能取样包含自己的录制）。
+- **含 WebView 的页面（阅读页、网关登录页）必须传 `PageScaffold(blurBar = false)`**：WebView 被画进离屏图层会原生崩溃。这时没有录制，玻璃自动退化成近乎不透明的着色 + 高光边 + 阴影。
+- 降级：API 33+ 为 模糊 + 饱和 + 透镜折射；API 31–32 只有模糊与着色；设置里关闭模糊则是不透明的扁平胶囊。
+- 性能：动画值（栏高、折叠进度、按压、pager 偏移）只在 draw/layout lambda 里读，不触发重组；录制只发生在 pager（一份）和各页内容（每页一份）。
 
 ## 文案
 - 所有文字放 `strings.xml`，英文在 `values/`，简体中文在 `values-zh-rCN/`，两份必须同步。
@@ -68,7 +53,7 @@
 - 服务端返回的错误文本已按 `x-damail-locale` 本地化，直接显示。
 
 ## 图标
-- 只用 `DamailIcons`（Material Symbols Outlined）。缺图标时运行 `tools/icons/fetch.sh <name>` 并加 getter。
+- 只用 `DamailIcons`（Material Symbols Rounded；SF Symbols 的许可不允许用在这里）。缺图标时运行 `tools/icons/fetch.sh <name>` 并加 getter。
 - 图标按钮必须有 `contentDescription`。
 
 ## 诊断报告（feature:settings，ADR 0024）
