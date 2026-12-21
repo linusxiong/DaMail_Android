@@ -19,7 +19,7 @@ import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
-/** DaMail's brand blue (the launcher icon color). Not a theme color: the default palette is plain miuix. */
+/** DaMail's brand blue (the launcher icon color). Not a theme color. */
 val BrandBlue = Color(0xFF1677FF)
 
 /** Whether blurred top bars and glass bottom tabs are drawn (Appearance, blur). Plain surfaces when false. */
@@ -29,8 +29,8 @@ val LocalBlurEnabled = staticCompositionLocalOf { false }
 val LocalDarkTheme = staticCompositionLocalOf { false }
 
 /**
- * App theme, modelled on KernelSU's: the plain miuix palette by default (light grey page, white
- * cards, miuix blue); [dynamicColor] switches to Monet (wallpaper colors, or [keyColor] as the
+ * App theme: the iOS-like palette by default ([AppleLightColors] / [AppleDarkColors], ADR 0028);
+ * [dynamicColor] switches to Monet (wallpaper colors, or [keyColor] as the
  * seed when it is not 0); [pureBlack] makes the dark page background black.
  *
  * [blur] only publishes [LocalBlurEnabled]; it is off by default so tests and previews draw plain
@@ -62,6 +62,8 @@ fun DamailTheme(
                     dark -> ColorSchemeMode.Dark
                     else -> ColorSchemeMode.Light
                 },
+                lightColors = AppleLightColors,
+                darkColors = AppleDarkColors,
                 keyColor = seed,
                 isDark = dark,
             )

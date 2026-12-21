@@ -16,8 +16,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.theme.darkColorScheme
-import top.yukonga.miuix.kmp.theme.lightColorScheme
 
 @RunWith(RobolectricTestRunner::class)
 class DamailThemeTest {
@@ -46,16 +44,21 @@ class DamailThemeTest {
     }
 
     @Test
-    fun `the default is the plain miuix palette`() {
+    fun `the default is the iOS-like palette`() {
         val (light, dark) =
             seen(
                 { DamailTheme(themeMode = ThemeMode.Light, content = it) },
                 { DamailTheme(themeMode = ThemeMode.Dark, content = it) },
             )
-        assertEquals(lightColorScheme().surface, light.colors!!.surface)
-        assertEquals(lightColorScheme().primary, light.colors!!.primary)
+        assertEquals(AppleLightColors.surface, light.colors!!.surface)
+        assertEquals(AppleLightColors.primary, light.colors!!.primary)
+        // Plain pages are white, grouped pages grey with white cards on them.
+        assertEquals(Color.White, light.colors!!.background)
+        assertEquals(Color.White, light.colors!!.surfaceContainer)
+        assertNotEquals(light.colors!!.surface, light.colors!!.surfaceContainer)
         assertFalse(light.dark!!)
-        assertEquals(darkColorScheme().primary, dark.colors!!.primary)
+        assertEquals(AppleDarkColors.primary, dark.colors!!.primary)
+        assertEquals(Color.Black, dark.colors!!.background)
         assertTrue(dark.dark!!)
     }
 
@@ -66,8 +69,8 @@ class DamailThemeTest {
                 { DamailTheme(themeMode = ThemeMode.Light, dynamicColor = true, keyColor = blue, content = it) },
                 { DamailTheme(themeMode = ThemeMode.Light, dynamicColor = false, keyColor = blue, content = it) },
             )
-        assertNotEquals(lightColorScheme().primary, monet.colors!!.primary)
-        assertEquals(lightColorScheme().primary, plain.colors!!.primary)
+        assertNotEquals(AppleLightColors.primary, monet.colors!!.primary)
+        assertEquals(AppleLightColors.primary, plain.colors!!.primary)
     }
 
     @Test

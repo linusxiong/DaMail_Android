@@ -1,16 +1,27 @@
 package app.damail.android.core.ui.component
 
 import androidx.compose.animation.core.animate
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -19,36 +30,57 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.damail.android.core.ui.R
+import app.damail.android.core.ui.component.glass.GlassDefaults
 import app.damail.android.core.ui.component.glass.GradientBar
+import app.damail.android.core.ui.component.glass.LocalPageBackdrop
 import app.damail.android.core.ui.component.glass.rememberGlassBackdrop
 import app.damail.android.core.ui.navigation.LocalTabReselect
 import app.damail.android.core.ui.theme.DamailIcons
+import app.damail.android.core.ui.theme.LocalPageColor
 import com.kyant.backdrop.backdrops.layerBackdrop
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** What the page looks like behind its content; see [app.damail.android.core.ui.theme.LocalPageColor]. */
+enum class PageStyle {
+    /** Grey page, content in rounded cards (mailboxes, settings, overview). */
+    Grouped,
+
+    /** White page, content edge to edge (thread list, message, composer, chat). */
+    Plain,
+}
+
+/** Metrics of the floating bottom toolbar of a page. */
+object PageToolbarDefaults {
+    val SideMargin = 20.dp
+    val BottomGap = 8.dp
+
+    /** Between the toolbar and the end of the scrolled content. */
+    val ContentGap = 12.dp
+
+    /** Space the toolbar takes above the navigation bar inset. */
+    val Occupied: Dp = GlassDefaults.ToolbarButton + BottomGap + ContentGap
+}
 
 /**
- * Standard page: miuix top bar (large collapsing title by default), optional back button, and a
- * content slot that receives the padding to apply. Scrollable content inside collapses the title
- * automatically (nested scroll is wired on the container, only when the large bar is rendered:
- * a connection without a bar to drive consumes every upward drag).
+ * Standard page (ADR 0028): glass buttons on a transparent bar, a 34 sp title that collapses into it, content that runs
+ * under both bars, and optionally a floating glass toolbar at the bottom.
  *
- * Tab roots pass [bottomInset], the space the floating tab bar occupies at the bottom (bar height,
- * gap and navigation bar inset), and `onBack = null`.
+ *  - [largeTitle] = false: only the small centered title (message, composer, chat, forms). No nested scroll is
+ *    installed then: a connection without a bar to drive consumes every upward drag (docs/mistakes.md).
+ *  - [navigationIcon] and [actions] are each wrapped in a glass capsule; [groupActions] = false leaves the actions as
+ *    they are, for pages that pass their own glass controls.
+ *  - [bottomToolbar]: glass controls in a row over the bottom edge (`GlassIconButton`, `GlassGroup`,
+ *    `GlassSearchButton`). The padding given to [content] already keeps the last row clear of it.
+ *  - [barContent]: pinned under the title (the category tabs of the inbox).
+ *  - [bottomInset]: tab roots pass the space the tab bar occupies.
  *
- * The top bar has no background of its own: it sits on a progressive gradient (KernelSU's look). With
- * blur on (Appearance), the strongest blur and page tint are at the top edge and both fade to nothing
- * at the bottom of the bar, so scrolling content dissolves into it without a visible edge. The
- * content is laid out under the bar, so a scrolling list passed the padding as `contentPadding`
- * scrolls beneath it; content padded with `Modifier.padding` simply shows the page color there.
- * [blurBar] = false (or blur off) keeps the gradient but as page color only, and records nothing. It
- * is **required** for any page that contains a WebView: the recording draws the content into an
- * offscreen layer, and a WebView drawn there crashes natively in hwui (`GLFunctorDrawable::onDraw`,
- * seen on Android 13).
+ * Scrollable content takes the padding as `contentPadding`, so it scrolls beneath the bars and dissolves into the
+ * gradient behind them. [blurBar] = false is **required** for any page that contains a WebView: with blur on the content
+ * is recorded into an offscreen layer, and a WebView drawn there crashes natively in hwui.
  */
 @Composable
 fun PageScaffold(
@@ -57,12 +89,16 @@ fun PageScaffold(
     modifier: Modifier = Modifier,
     subtitle: String = "",
     largeTitle: Boolean = true,
+    style: PageStyle = PageStyle.Grouped,
     bottomInset: Dp = 0.dp,
     blurBar: Boolean = true,
     navigationIcon: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    groupActions: Boolean = true,
+    barContent: @Composable () -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
+    bottomToolbar: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -78,38 +114,28 @@ fun PageScaffold(
             }
         }
     }
-    val backdrop = if (blurBar) rememberGlassBackdrop() else null
-    // A page may supply its own leading icon (the mail tab's drawer button); otherwise Back when there is one.
-    val leadingIcon: @Composable () -> Unit = navigationIcon ?: {
-        if (onBack != null) {
-            IconButton(onClick = onBack, modifier = Modifier.padding(start = 12.dp)) {
-                Icon(DamailIcons.Back, contentDescription = stringResource(R.string.common_back))
-            }
-        }
-    }
+    val pageColor = if (style == PageStyle.Plain) MiuixTheme.colorScheme.background else MiuixTheme.colorScheme.surface
+    val backdrop = if (blurBar) rememberGlassBackdrop(pageColor) else null
     Scaffold(
         modifier = modifier,
+        containerColor = pageColor,
         topBar = {
-            GradientBar(backdrop) {
-                if (largeTitle) {
-                    TopAppBar(
+            CompositionLocalProvider(LocalPageBackdrop provides backdrop, LocalPageColor provides pageColor) {
+                GradientBar(backdrop, pageColor) {
+                    AppTopBar(
                         title = title,
-                        color = Color.Transparent,
                         subtitle = subtitle,
-                        navigationIcon = leadingIcon,
+                        leading = {
+                            if (navigationIcon != null) {
+                                navigationIcon()
+                            } else if (onBack != null) {
+                                BackButton(onBack)
+                            }
+                        },
                         actions = actions,
-                        scrollBehavior = scrollBehavior,
-                    )
-                } else {
-                    SmallTopAppBar(
-                        title = title,
-                        // A subtitle sits in the lower part of the band, where the fade lets the content show through
-                        // behind the text (model line over a scrolled answer); extra space moves the fade below it.
-                        modifier = if (subtitle.isNotEmpty()) Modifier.padding(bottom = SubtitleFadeSpace) else Modifier,
-                        color = Color.Transparent,
-                        subtitle = subtitle,
-                        navigationIcon = leadingIcon,
-                        actions = actions,
+                        groupActions = groupActions,
+                        scrollBehavior = if (largeTitle) scrollBehavior else null,
+                        bottomContent = barContent,
                     )
                 }
             }
@@ -118,30 +144,69 @@ fun PageScaffold(
         floatingActionButton = floatingActionButton,
     ) { inner ->
         val direction = LocalLayoutDirection.current
+        // The inset below the content: the bottom bar, the tab bar (its inset already includes the navigation bar's; do
+        // not count it twice) or the floating toolbar.
+        val base = maxOf(inner.calculateBottomPadding(), bottomInset)
         val padding =
             PaddingValues(
                 start = inner.calculateStartPadding(direction),
                 top = inner.calculateTopPadding(),
                 end = inner.calculateEndPadding(direction),
-                // bottomInset already includes the navigation bar inset; do not count it twice.
-                bottom = maxOf(inner.calculateBottomPadding(), bottomInset),
+                bottom = base + if (bottomToolbar != null) PageToolbarDefaults.Occupied else 0.dp,
             )
-        Box(
-            Modifier
-                .fillMaxSize()
-                .then(if (largeTitle) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier)
-                // The empty graphicsLayer gives the content its own render node: layerBackdrop draws its content
-                // twice (to the screen and into the recording), and with a layer in between each of those is a
-                // cheap reference instead of running the content's draw code again.
-                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop).graphicsLayer { } else Modifier),
-        ) {
-            content(padding)
+        CompositionLocalProvider(LocalPageColor provides pageColor) {
+            Box(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .then(if (largeTitle) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier)
+                        // The empty graphicsLayer gives the content its own render node: layerBackdrop draws its content
+                        // twice (to the screen and into the recording), and with a layer in between each of those is a
+                        // cheap reference instead of running the content's draw code again.
+                        .then(if (backdrop != null) Modifier.layerBackdrop(backdrop).graphicsLayer { } else Modifier),
+                ) {
+                    content(padding)
+                }
+                if (bottomToolbar != null) {
+                    CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
+                        BottomToolbar(base, pageColor, bottomToolbar)
+                    }
+                }
+            }
         }
     }
 }
 
-/** Space under a small bar's subtitle, so the band's fade (the last ~30% of its height) is below the text. */
-private val SubtitleFadeSpace = 14.dp
+@Composable
+private fun BackButton(onBack: () -> Unit) {
+    IconButton(onClick = onBack) {
+        Icon(DamailIcons.Back, contentDescription = stringResource(R.string.common_back), modifier = Modifier.size(22.dp))
+    }
+}
+
+/** The floating toolbar over a short fade of the page color, so rows dissolve before they reach the screen edge. */
+@Composable
+private fun BoxScope.BottomToolbar(inset: Dp, pageColor: Color, content: @Composable RowScope.() -> Unit) {
+    val fade =
+        remember(pageColor) {
+            Brush.verticalGradient(
+                0f to pageColor.copy(alpha = 0f),
+                0.55f to pageColor.copy(alpha = 0.7f),
+                1f to pageColor.copy(alpha = 0.96f),
+            )
+        }
+    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(inset + PageToolbarDefaults.Occupied).background(fade))
+    Row(
+        Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .padding(horizontal = PageToolbarDefaults.SideMargin)
+            .padding(bottom = inset + PageToolbarDefaults.BottomGap),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        content = content,
+    )
+}
 
 /** Placeholder used by feature stubs until the screen is implemented. */
 @Composable

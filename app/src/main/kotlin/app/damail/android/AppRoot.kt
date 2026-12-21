@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.data.session.SessionState
 import app.damail.android.core.ui.LocalAppGraph
 import app.damail.android.core.ui.navigation.LocalNavigator
+import app.damail.android.core.ui.navigation.MailFilter
 import app.damail.android.core.ui.navigation.Navigator
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.feature.assistant.assistantEntries
@@ -42,7 +43,8 @@ fun AppRoot(pendingRoute: MutableStateFlow<Route?>) {
 
 @Composable
 private fun SignedInApp(pendingRoute: MutableStateFlow<Route?>) {
-    val backStack = rememberNavBackStack<Route>(Route.Main)
+    // Like Mail on iOS: the app opens in the inbox, and going back from it leads to the mailbox list (the tabs).
+    val backStack = rememberNavBackStack<Route>(Route.Main, Route.Mailbox(MailFilter()))
     val navigator = remember(backStack) { Navigator(backStack) }
     val pending by pendingRoute.collectAsStateWithLifecycle()
     LaunchedEffect(pending) {

@@ -6,7 +6,7 @@ import androidx.compose.ui.res.vectorResource
 import app.damail.android.core.ui.R
 
 /**
- * Material Symbols (Outlined) used by the app. Add new ones with `tools/icons/fetch.sh <name>`
+ * Material Symbols (Rounded) used by the app. Add new ones with `tools/icons/fetch.sh <name>` (`<name>:fill` for the filled one)
  * and a getter here; do not add an icon library dependency (ADR 0003).
  */
 @Suppress("TooManyFunctions")
@@ -17,10 +17,10 @@ object DamailIcons {
     val Home: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_home)
     val Chat: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_chat)
     val Settings: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_settings)
-    val Edit: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_edit)
+    val Edit: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_edit_square)
     val Search: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_search)
-    val Back: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_arrow_back)
-    val More: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_more_vert)
+    val Back: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_arrow_back_ios_new)
+    val More: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_more_horiz)
     val Refresh: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_refresh)
     val Check: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_check)
     val Close: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_close)
@@ -87,4 +87,18 @@ object DamailIcons {
     val Menu: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_menu)
     val BugReport: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_bug_report)
     val DeleteSweep: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_delete_sweep)
+    val ChevronUp: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_keyboard_arrow_up)
+    val ChevronDown: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_keyboard_arrow_down)
+    val ArrowUp: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_arrow_upward)
+    val Transactions: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_shopping_cart_filled)
+    val Primary: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_person_filled)
+    val Updates: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_chat_filled)
+    val Promotions: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_campaign_filled)
+    val FlagFilled: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_flag_filled)
+    val CheckCircleFilled: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_check_circle_filled)
+    val Circle: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_radio_button_unchecked)
+    val AllInbox: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_all_inbox)
+    val TextFormat: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_match_case)
+    val Pencil: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_edit)
+    val Calendar: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_calendar_month)
 }

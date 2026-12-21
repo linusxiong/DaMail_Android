@@ -10,9 +10,14 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import app.damail.android.core.ui.theme.LocalDarkTheme
+import app.damail.android.core.ui.theme.LocalGroupColor
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Every bottom sheet in the app. miuix's [OverlayBottomSheet] draws to the bottom edge of the screen with no bottom
@@ -31,16 +36,25 @@ fun AppBottomSheet(
     onDismissFinished: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    val colors = MiuixTheme.colorScheme
     OverlayBottomSheet(
         show = show,
         modifier = modifier,
         title = title,
         startAction = startAction,
         endAction = endAction,
+        // iOS sheets: the grouped page color with raised cards on it.
+        backgroundColor = if (LocalDarkTheme.current) colors.surfaceContainer else colors.surface,
+        cornerRadius = 34.dp,
+        insideMargin = DpSize(0.dp, 0.dp),
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
     ) {
-        content()
+        CompositionLocalProvider(
+            LocalGroupColor provides if (LocalDarkTheme.current) colors.surfaceContainerHigh else colors.surfaceContainer,
+        ) {
+            content()
+        }
         SheetBottomSpace()
     }
 }

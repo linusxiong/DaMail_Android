@@ -17,6 +17,12 @@ class Navigator(val backStack: NavBackStack, initialTab: MainTab = MainTab.Mail)
     var tab by mutableStateOf(initialTab)
         private set
 
+    /**
+     * Thread ids in the order of the list the open conversation came from, for the reader's previous / next buttons. The
+     * list writes it when a row is opened; empty after process death or when a thread was opened from elsewhere.
+     */
+    var threadOrder: List<String> by mutableStateOf(emptyList())
+
     /** Pushes [route] unless the same value is already on the stack (double taps). */
     fun push(route: Route) {
         if (route !in backStack) backStack.add(route)
