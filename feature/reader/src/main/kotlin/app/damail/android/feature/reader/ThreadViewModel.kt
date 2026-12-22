@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -45,6 +46,7 @@ class ThreadViewModel(
     private val focusMessageId: Long? = null,
     private val now: () -> Instant = Instant::now,
     private val reanalyzeTimeoutMillis: Long = REANALYZE_TIMEOUT_MILLIS,
+    summaries: Flow<Boolean> = flowOf(true),
 ) : ViewModel() {
     private val _state = MutableStateFlow(ThreadUiState())
     val state: StateFlow<ThreadUiState> = _state.asStateFlow()
@@ -59,6 +61,7 @@ class ThreadViewModel(
     init {
         viewModelScope.launch { repo.observe(threadId).collect { it?.let(::onThread) } }
         viewModelScope.launch { autoLoadImages.collect { value -> _state.update { it.copy(autoLoadImages = value) } } }
+        viewModelScope.launch { summaries.collect { value -> _state.update { it.copy(showSummaries = value) } } }
         viewModelScope.launch {
             try {
                 files.trim()

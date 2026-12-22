@@ -59,7 +59,6 @@ internal fun MessageItem(
     imagesAllowed: Boolean,
     showOriginal: Boolean,
     translating: Boolean,
-    reanalyzing: Boolean,
     downloading: Set<String>,
     vm: ThreadViewModel,
     screen: ScreenActions,
@@ -76,7 +75,7 @@ internal fun MessageItem(
         message.security?.let { SecurityBanner(it, cards) }
         message.insight?.let { insight ->
             val copy = remember(screen) { { text: String -> screen.copy(text, true) } }
-            SummaryCard(insight, reanalyzing, copy, cards)
+            Facts(insight.extracted, copy, cards)
         }
         val onLink = remember(message.id, screen) { { url: String -> screen.openLink(message, url) } }
         // The strips stack on each other and on the body, only a hairline of page between them.

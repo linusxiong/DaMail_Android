@@ -101,7 +101,7 @@ class ThreadScreenSmokeTest {
         }
     }
 
-    @Test fun `a conversation shows its subject once, the count in the bar, and reads the unread message`() {
+    @Test fun `a conversation shows its subject once, the count above it, and reads the unread message`() {
         show()
         compose.onAllNodesWithText("Subject").assertCountEquals(1)
         compose.onNodeWithText("2 messages").assertExists()

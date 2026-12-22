@@ -48,7 +48,11 @@
     <string name="reader_translated_to">已翻译为%1$s</string>
     <string name="reader_retranslate">重新翻译</string>
     <string name="reader_translate_busy">AI 繁忙，%1$d 秒后重试</string>
-    <string name="reader_ai_summary">摘要</string>
+    <string name="reader_summarize">总结</string>
+    <string name="reader_summarizing">总结中…</string>
+    <string name="reader_summary_menu">摘要选项</string>
+    <string name="reader_summarize_again">重新总结</string>
+    <string name="reader_hide_summary">隐藏摘要</string>
     <string name="reader_priority_high">高优先级</string>
     <string name="reader_priority_low">低优先级</string>
     <string name="reader_needs_reply">需回复</string>

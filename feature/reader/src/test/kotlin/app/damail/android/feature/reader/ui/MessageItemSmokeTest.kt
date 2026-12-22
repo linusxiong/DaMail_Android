@@ -51,7 +51,7 @@ class MessageItemSmokeTest {
         screen: ScreenActions,
         expanded: Boolean = true,
         subject: String? = null,
-    ) = MessageItem(message, expanded, subject == null, subject, false, false, false, false, emptySet(), vm, screen)
+    ) = MessageItem(message, expanded, subject == null, subject, false, false, false, emptySet(), vm, screen)
 
     @Test fun `a message with every card composes`() {
         val vm = ThreadViewModel(FakeReader(), FakeFiles(), MutableSharedFlow(), MutableStateFlow(false), "t1")
@@ -77,7 +77,9 @@ class MessageItemSmokeTest {
         compose.onNodeWithText("High risk: suspected phishing email").assertExists()
         // Replying is the toolbar's and the panel's business; a message carries no buttons of its own.
         compose.onAllNodesWithText("Forward").assertCountEquals(0)
-        compose.onNodeWithText("Short summary").assertExists()
+        // The summary is the business of the page's head.
+        compose.onAllNodesWithText("Short summary").assertCountEquals(0)
+        compose.onNodeWithText("Reply").assertExists()
         compose.onNodeWithText("$1.50").assertExists()
         compose.onNodeWithText("123456").performClick()
         assertEquals("123456", copied)

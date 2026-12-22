@@ -43,6 +43,8 @@ data class ThreadUiState(
     val working: Boolean = false,
     /** Settings: always load remote images (never for mail judged dangerous). */
     val autoLoadImages: Boolean = false,
+    /** Settings: summaries at the top of a conversation; the user hides them there. */
+    val showSummaries: Boolean = true,
     /** Folders by mailbox and all labels, fetched when a picker opens. */
     val folders: Map<Long, List<Folder>> = emptyMap(),
     val labels: List<Label>? = null,

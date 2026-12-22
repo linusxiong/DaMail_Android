@@ -40,7 +40,7 @@
 | HTML 正文（WebView，禁 JS，默认拦截远程图片，可单次加载），通栏：版式邮件占满屏宽、文字类邮件留边距；纯文本正文（可选择、链接可点） | | ✅ 见 ADR 0017、0019、0028 |
 | 内嵌图片（cid）与附件列表：预览、下载、分享 | `GET /api/v1/messages/:id/attachments/:index` | ✅ 预览交给系统应用（FileProvider + 选择器）；保存到「下载」 |
 | 打开时标为已读；旗标、已读/未读、归档、删除、移动、垃圾 | `POST /api/v1/messages/batch` | ✅ 工具条作用于整个会话，操作面板作用于一封；处理完去下一封 |
-| AI 洞察：摘要、分类、优先级、验证码（一键复制）、金额、截止日期、快递单号、待办；重新分析 | `POST /api/v1/messages/:id/reanalyze` | ✅ |
+| AI 洞察：摘要（页首纯文字，可隐藏；没有时点「总结」）、分类、优先级、验证码（一键复制）、金额、截止日期、快递单号、待办；重新分析 | `POST /api/v1/messages/:id/reanalyze` | ✅ |
 | 翻译 / 显示原文 / 重新翻译 | `POST /api/v1/messages/:id/translate` | ✅ 503 按 `Retry-After` 暂停 |
 | 安全提示（可疑/危险、信号、SPF/DKIM/DMARC），风险链接打开前确认 | message `security` | ✅ |
 | 退订（一键 / 邮件 / 链接） | `POST /api/v1/messages/:id/unsubscribe` | ✅ |
