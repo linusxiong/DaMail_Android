@@ -215,6 +215,10 @@
 - **在布局阶段从 `LazyListState.layoutInfo` 取视口、内边距算尺寸，总是晚一帧。** `layoutInfo` 是上一次测量的结果；助手的最新回答用它算「屏幕剩余高度」做最小高度，
   键盘收起那一帧内边距已经变了、回答还是旧高度，列表被「内容不够长」往回夹，问题被带离顶部 300 dp（Robolectric 测试暴露）。
   规则：随内边距变的量，用交给列表的同一次组合里已知的内边距（作为修饰符参数）加上不随它变的视口高度；`layoutInfo` 只用来观察结果（是否在末尾、视口变了没有）。
+- **下拉刷新把「向下拖」全部吃掉，收起的大标题再也拉不开。** `PullToRefresh` 在列表和 `PageScaffold` 之间，列表到顶后的剩余位移先到它手里；只有滚到顶、点标签回顶时标题才展开，截图里一直是小标题才发现。
+  规则：页面有可折叠标题时传 `PullToRefresh(topAppBarScrollBehavior = LocalPageScrollBehavior.current)`；提示语用 `pullRefreshTexts()`，miuix 默认的是英文。
+- **设了 `lineHeight` 加 `LineHeightStyle(Center, Trim.None)`，中文行仍比拉丁行高 1–2 dp，列表里各行高矮不齐。** 回退字体（中文、emoji、箭头）的行距由 `StaticLayout` 另算，不受行高样式约束。
+  规则：要求等高的行用 `Modifier.layout` 直接报「行高 × 行数」，文字居中放进去（`ThreadRow` 的 `Line`），不要用固定 dp（字体缩放会裁字）。
 
 ## 网络与接口
 

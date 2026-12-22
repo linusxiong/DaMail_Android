@@ -13,6 +13,15 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 
+/** The indicator's words; miuix's own are English. */
+@Composable
+fun pullRefreshTexts(): List<String> = listOf(
+    stringResource(R.string.common_pull_down),
+    stringResource(R.string.common_pull_release),
+    stringResource(R.string.common_pull_refreshing),
+    stringResource(R.string.common_pull_done),
+)
+
 /**
  * Pull to refresh around a scrolling list. [onRefresh] runs in a coroutine; the indicator stays until it returns.
  * Background refreshes (opening the screen, live events, coming back to the app) do not show it.
@@ -21,13 +30,6 @@ import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 fun PullRefresh(onRefresh: suspend () -> Unit, contentPadding: PaddingValues, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     var pulling by remember { mutableStateOf(false) }
-    val texts =
-        listOf(
-            stringResource(R.string.common_pull_down),
-            stringResource(R.string.common_pull_release),
-            stringResource(R.string.common_pull_refreshing),
-            stringResource(R.string.common_pull_done),
-        )
     PullToRefresh(
         isRefreshing = pulling,
         onRefresh = {
@@ -44,7 +46,8 @@ fun PullRefresh(onRefresh: suspend () -> Unit, contentPadding: PaddingValues, co
         },
         pullToRefreshState = rememberPullToRefreshState(),
         contentPadding = contentPadding,
-        refreshTexts = texts,
+        topAppBarScrollBehavior = LocalPageScrollBehavior.current,
+        refreshTexts = pullRefreshTexts(),
         content = content,
     )
 }
