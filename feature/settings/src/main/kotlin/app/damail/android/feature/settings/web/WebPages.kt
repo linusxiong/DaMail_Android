@@ -1,9 +1,7 @@
 package app.damail.android.feature.settings.web
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -13,16 +11,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.damail.android.core.network.ServerUrls
 import app.damail.android.core.ui.LocalAppGraph
+import app.damail.android.core.ui.component.GroupHeader
+import app.damail.android.core.ui.component.GroupRow
 import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.navigation.rememberPop
-import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.openUrl
+import app.damail.android.feature.settings.ExternalIcon
 import app.damail.android.feature.settings.R
 import app.damail.android.feature.settings.SettingsCard
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import app.damail.android.feature.settings.endSpace
 import app.damail.android.core.ui.R as CoreR
 
 internal class WebPage(val path: String, @StringRes val title: Int)
@@ -104,25 +101,20 @@ fun WebPagesScreen() {
     PageScaffold(title = stringResource(CoreR.string.common_open_web), onBack = rememberPop()) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             items(WebGroups, key = { it.id }, contentType = { "group" }) { group ->
-                SmallTitle(stringResource(group.title))
-                SettingsCard {
+                GroupHeader(stringResource(group.title))
+                SettingsCard(top = 0.dp) {
                     group.pages.forEach { page ->
-                        BasicComponent(
+                        GroupRow(
                             title = stringResource(page.title),
-                            endActions = {
-                                Icon(
-                                    DamailIcons.OpenInNew,
-                                    contentDescription = null,
-                                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                )
-                            },
                             enabled = base != null,
+                            divider = page !== group.pages.last(),
                             onClick = { base?.let { context.openUrl(ServerUrls.resolve(it, page.path).toString()) } },
+                            trailing = { ExternalIcon() },
                         )
                     }
                 }
             }
-            item(key = "end", contentType = "spacer") { Spacer(Modifier.height(12.dp)) }
+            endSpace()
         }
     }
 }

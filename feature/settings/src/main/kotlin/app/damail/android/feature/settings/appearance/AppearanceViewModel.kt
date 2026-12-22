@@ -32,4 +32,8 @@ class AppearanceViewModel(private val store: SettingsStore) : ViewModel() {
     fun setBlur(enabled: Boolean) {
         viewModelScope.launch { store.setBlur(enabled) }
     }
+
+    fun setMailCategories(enabled: Boolean) {
+        viewModelScope.launch { store.setMailCategories(enabled) }
+    }
 }

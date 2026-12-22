@@ -5,16 +5,16 @@ import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,33 +27,35 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.data.settings.ThemeMode
 import app.damail.android.core.ui.LocalAppGraph
+import app.damail.android.core.ui.component.AppAlert
+import app.damail.android.core.ui.component.GroupButtonRow
+import app.damail.android.core.ui.component.GroupDefaults
+import app.damail.android.core.ui.component.GroupRow
 import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.navigation.ScrollToTopOnTabReselect
+import app.damail.android.core.ui.theme.AppleColors
 import app.damail.android.core.ui.theme.DamailIcons
-import app.damail.android.feature.settings.language.AppLanguage
-import app.damail.android.feature.settings.language.PlatformAppLanguageController
+import app.damail.android.feature.settings.language.LanguageSaveFailure
+import app.damail.android.feature.settings.language.label
+import app.damail.android.feature.settings.language.languageSetting
 import app.damail.android.feature.settings.notifications.pushControl
 import app.damail.android.feature.settings.notifications.rememberNotificationAccess
 import app.damail.android.feature.settings.notifications.signOutAfterCleanup
 import app.damail.android.feature.settings.update.appUpdater
 import app.damail.android.feature.settings.update.release
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as CoreR
 
@@ -65,15 +67,13 @@ fun SettingsTab(bottomInset: Dp) {
             SettingsViewModel(
                 sessions = graph.session.state,
                 settings = graph.settingsStore.settings,
-                language = PlatformAppLanguageController(graph.context),
-                serverLocale = graph.settingsRepository(),
+                language = graph.languageSetting(),
                 signOutAction = { graph.pushControl().signOutAfterCleanup { graph.session.signOut() } },
                 appScope = graph.appScope,
             )
         }
     val state by vm.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
-    val context = LocalContext.current
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     // On means switched on here and allowed by the system (permission, app and channel settings).
     val notificationsOn = state.notifications && rememberNotificationAccess().allowed
@@ -82,144 +82,161 @@ fun SettingsTab(bottomInset: Dp) {
     val updater = remember(graph) { graph.appUpdater() }
     val newVersion = updater.state.collectAsStateWithLifecycle().value.release?.versionName
 
-    ToastEffect(if (state.localeSaveFailed) stringResource(R.string.settings_locale_save_failed) else null, vm::consumeLocaleSaveFailed)
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshLanguage() }
+    LanguageSaveFailure(remember(graph) { graph.languageSetting() })
 
     val listState = rememberLazyListState()
     ScrollToTopOnTabReselect(listState)
     PageScaffold(title = stringResource(R.string.settings_title), onBack = null, bottomInset = bottomInset) { padding ->
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = padding) {
             state.account?.let { account ->
-                item(key = "account", contentType = "card") {
-                    SettingsCard {
-                        BasicComponent(
-                            title = account.username,
-                            summary = account.host,
-                            startAction = { Avatar(account.username) },
-                        )
-                    }
+                item(key = "account", contentType = "account") {
+                    SettingsCard(top = FirstCardGap) { AccountRow(account) }
                 }
             }
             item(key = "mailboxes", contentType = "card") {
                 SettingsCard {
-                    ArrowPreference(
+                    GroupRow(
                         title = stringResource(R.string.settings_mailboxes),
-                        startAction = { RowIcon(DamailIcons.Mail) },
+                        icon = DamailIcons.MailFilled,
+                        iconBackground = AppleColors.Blue,
+                        chevron = true,
+                        divider = false,
                         onClick = { navigator.push(Route.Mailboxes) },
                     )
                 }
             }
             item(key = "preferences", contentType = "card") {
                 SettingsCard {
-                    ArrowPreference(
+                    GroupRow(
                         title = stringResource(R.string.settings_appearance),
-                        summary = themeLabel(state.themeMode),
-                        startAction = { RowIcon(DamailIcons.Palette) },
+                        icon = DamailIcons.PaletteFilled,
+                        iconBackground = AppleColors.Indigo,
+                        value = state.themeMode.label(),
+                        chevron = true,
                         onClick = { navigator.push(Route.Appearance) },
                     )
-                    LanguagePreference(
-                        selected = state.language,
-                        perApp = state.perAppLanguage,
-                        onSelect = vm::setLanguage,
-                        onOpenSystemSettings = { context.startActivity(Intent(Settings.ACTION_LOCALE_SETTINGS)) },
-                    )
-                    ArrowPreference(
+                    LanguageRow(value = if (state.perAppLanguage) state.language.label() else null)
+                    GroupRow(
                         title = stringResource(R.string.settings_notifications),
-                        summary = stringResource(if (notificationsOn) R.string.settings_on else R.string.settings_off),
-                        startAction = { RowIcon(DamailIcons.Notifications) },
+                        icon = DamailIcons.NotificationsFilled,
+                        iconBackground = AppleColors.Red,
+                        value = stringResource(if (notificationsOn) R.string.settings_on else R.string.settings_off),
+                        chevron = true,
+                        divider = false,
                         onClick = { navigator.push(Route.NotificationSettings) },
                     )
                 }
             }
-            item(key = "web", contentType = "card") {
+            item(key = "more", contentType = "card") {
                 SettingsCard {
-                    ArrowPreference(
+                    GroupRow(
                         title = stringResource(CoreR.string.common_open_web),
-                        startAction = { RowIcon(DamailIcons.OpenInNew) },
+                        icon = DamailIcons.OpenInNew,
+                        iconBackground = AppleColors.Blue,
+                        chevron = true,
                         onClick = { navigator.push(Route.WebPages) },
                     )
-                }
-            }
-            item(key = "about", contentType = "card") {
-                SettingsCard {
-                    ArrowPreference(
+                    GroupRow(
                         title = stringResource(R.string.settings_about),
-                        summary = newVersion?.let { stringResource(R.string.settings_app_new_version, it) },
-                        startAction = { RowIcon(DamailIcons.Info) },
+                        icon = DamailIcons.InfoFilled,
+                        iconBackground = AppleColors.Gray,
+                        value = newVersion?.let { stringResource(R.string.settings_app_new_version, it) },
+                        valueColor = MiuixTheme.colorScheme.primary,
+                        chevron = true,
+                        divider = false,
                         onClick = { navigator.push(Route.About) },
                     )
                 }
             }
             item(key = "sign_out", contentType = "card") {
                 SettingsCard {
-                    BasicComponent(
-                        title = stringResource(R.string.settings_sign_out),
-                        titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.error),
-                        startAction = { RowIcon(DamailIcons.Logout, MiuixTheme.colorScheme.error) },
+                    GroupButtonRow(
+                        text = stringResource(R.string.settings_sign_out),
+                        color = MiuixTheme.colorScheme.error,
                         onClick = { confirmSignOut = true },
                     )
                 }
             }
-            item(key = "end", contentType = "spacer") { Spacer(Modifier.height(12.dp)) }
+            endSpace()
         }
     }
 
-    OverlayDialog(
+    AppAlert(
         show = confirmSignOut,
         title = stringResource(R.string.settings_sign_out),
-        summary = state.account?.let { "${it.username} · ${it.host}" },
+        message = state.account?.let { "${it.username}\n${it.host}" },
+        confirmText = stringResource(R.string.settings_sign_out),
+        destructive = true,
+        onConfirm = {
+            confirmSignOut = false
+            vm.signOut()
+        },
         onDismissRequest = { confirmSignOut = false },
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            TextButton(
-                text = stringResource(CoreR.string.common_cancel),
-                onClick = { confirmSignOut = false },
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(
-                text = stringResource(R.string.settings_sign_out),
-                onClick = {
-                    confirmSignOut = false
-                    vm.signOut()
-                },
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
-    }
+    )
 }
 
 @Composable
-private fun themeLabel(mode: ThemeMode): String = stringResource(
-    when (mode) {
-        ThemeMode.System -> R.string.settings_follow_system
+internal fun ThemeMode.label(): String = stringResource(
+    when (this) {
+        ThemeMode.System -> R.string.settings_theme_auto
         ThemeMode.Light -> R.string.settings_theme_light
         ThemeMode.Dark -> R.string.settings_theme_dark
     },
 )
 
 /**
- * Android 13+ has per-app languages, so the choice is made here. Android 12/12L has none (ADR 0002):
- * the app follows the device, and the row opens the system language settings instead.
+ * Android 13+ has per-app languages, so the row opens the choice. Android 12/12L has none (ADR 0002): [value] is null,
+ * the row shows the device language and opens the system language settings instead.
  */
 @Composable
-private fun LanguagePreference(selected: AppLanguage, perApp: Boolean, onSelect: (AppLanguage) -> Unit, onOpenSystemSettings: () -> Unit) {
-    val title = stringResource(R.string.settings_language)
-    if (perApp) {
-        val system = stringResource(R.string.settings_follow_system)
-        val zh = stringResource(R.string.settings_language_zh)
-        val en = stringResource(R.string.settings_language_en)
-        val items = remember(system, zh, en) { listOf(system, zh, en) }
-        OverlayDropdownPreference(
-            title = title,
-            items = items,
-            selectedIndex = selected.ordinal,
-            onSelectedIndexChange = { onSelect(AppLanguage.entries[it]) },
-            startAction = { RowIcon(DamailIcons.Language) },
-        )
-    } else {
-        val locale = LocalLocale.current.platformLocale
-        val device = locale.getDisplayName(locale)
-        ArrowPreference(title = title, summary = device, startAction = { RowIcon(DamailIcons.Language) }, onClick = onOpenSystemSettings)
+private fun LanguageRow(value: String?) {
+    val navigator = LocalNavigator.current
+    val context = LocalContext.current
+    val locale = LocalLocale.current.platformLocale
+    GroupRow(
+        title = stringResource(R.string.settings_language),
+        icon = DamailIcons.Language,
+        iconBackground = AppleColors.Teal,
+        value = value ?: locale.getDisplayName(locale),
+        chevron = true,
+        onClick = {
+            if (value != null) {
+                navigator.push(Route.LanguageSettings)
+            } else {
+                context.startActivity(Intent(Settings.ACTION_LOCALE_SETTINGS))
+            }
+        },
+    )
+}
+
+@Composable
+private fun AccountRow(account: AccountInfo) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = GroupDefaults.Inset, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Avatar(account.username)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                account.username,
+                fontSize = 20.sp,
+                lineHeight = 25.sp,
+                fontWeight = FontWeight.SemiBold,
+                // The user name is often a whole e-mail address.
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                account.host,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -227,9 +244,9 @@ private fun LanguagePreference(selected: AppLanguage, perApp: Boolean, onSelect:
 private fun Avatar(name: String) {
     val initial = name.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "?"
     Box(
-        Modifier.size(40.dp).clip(CircleShape).background(MiuixTheme.colorScheme.primary),
+        Modifier.size(56.dp).clip(CircleShape).background(MiuixTheme.colorScheme.primary),
         contentAlignment = Alignment.Center,
     ) {
-        Text(initial, color = MiuixTheme.colorScheme.onPrimary, fontWeight = FontWeight.Medium, fontSize = 17.sp)
+        Text(initial, color = MiuixTheme.colorScheme.onPrimary, fontWeight = FontWeight.Medium, fontSize = 25.sp)
     }
 }

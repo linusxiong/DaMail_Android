@@ -1,44 +1,63 @@
 package app.damail.android.feature.settings.ui
 
 import android.app.LocaleManager
+import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import app.damail.android.core.data.AppGraph
+import app.damail.android.core.data.cache.JsonCache
 import app.damail.android.core.data.session.Session
 import app.damail.android.core.data.session.SessionState
 import app.damail.android.core.data.settings.AppSettings
 import app.damail.android.core.data.settings.ThemeMode
+import app.damail.android.core.model.AccountStatus
+import app.damail.android.core.model.OkResponse
+import app.damail.android.core.network.DamailJson
+import app.damail.android.core.network.api.AuthApi
+import app.damail.android.core.network.api.MailApi
+import app.damail.android.core.network.api.SettingsApi
 import app.damail.android.core.ui.LocalAppGraph
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.Navigator
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.theme.DamailTheme
+import app.damail.android.feature.settings.FakeCacheDao
+import app.damail.android.feature.settings.SettingsRepository
 import app.damail.android.feature.settings.SettingsTab
 import app.damail.android.feature.settings.about.AboutScreen
 import app.damail.android.feature.settings.about.LicensesScreen
+import app.damail.android.feature.settings.account
 import app.damail.android.feature.settings.appearance.AppearanceScreen
+import app.damail.android.feature.settings.language.LanguageScreen
 import app.damail.android.feature.settings.mailboxes.MailboxesScreen
 import app.damail.android.feature.settings.notifications.NotificationSettingsScreen
+import app.damail.android.feature.settings.stub
 import app.damail.android.feature.settings.web.WebPagesScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.nav.core.navBackStackOf
@@ -59,7 +78,18 @@ class SettingsScreensTest {
     private val navigator = Navigator(backStack)
 
     /** The stored settings, read on a background thread so the test can poll without blocking the UI thread. */
-    private fun storedSettings(): AppSettings = runBlocking(Dispatchers.Default) { graph.settingsStore.settings.first() }
+    private fun storedSettings(): AppSettings =
+        runBlocking(Dispatchers.Default) { withTimeout(10_000) { graph.settingsStore.settings.first() } }
+
+    /**
+     * Loads the store before any click can write to it. DataStore runs the write's transform on the caller's dispatcher
+     * (the main thread) while it holds its lock; a first read that needs the same lock and blocks the main thread
+     * ([storedSettings]) would then wait forever.
+     */
+    @Before
+    fun loadStore() {
+        storedSettings()
+    }
 
     /**
      * [rootScaffold] mimics MainScreen, whose Scaffold hosts the tab's dialog; pushed pages have no
@@ -110,20 +140,39 @@ class SettingsScreensTest {
     }
 
     @Test
-    fun `choosing a language sets the per-app locale`() {
-        val locales = RuntimeEnvironment.getApplication().getSystemService(LocaleManager::class.java)
+    fun `the language row opens the choices with the current one checked`() {
         show(rootScaffold = true) { SettingsTab(bottomInset = Dp.Hairline) }
         compose.onNodeWithText("Language").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("简体中文").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(Route.LanguageSettings, backStack.last())
+    }
+
+    @Test
+    fun `choosing a language sets the per-app locale`() {
+        val locales = RuntimeEnvironment.getApplication().getSystemService(LocaleManager::class.java)
+        show { LanguageScreen() }
+        compose.onNodeWithText("System").assertIsSelected()
         compose.onNodeWithText("简体中文").performClick()
         compose.waitForIdle()
+        compose.onNodeWithText("简体中文").assertIsSelected()
+        compose.onNodeWithText("System").assertIsNotSelected()
         assertEquals("zh-CN", locales.applicationLocales.toLanguageTags())
+    }
+
+    /** Android 12 has no per-app languages: the row shows the device language and opens the system settings. */
+    @Test
+    @Config(sdk = [31])
+    fun `without per-app languages the row leads to the system settings`() {
+        show(rootScaffold = true) { SettingsTab(bottomInset = Dp.Hairline) }
+        compose.onNodeWithText("Language").performClick()
+        compose.waitForIdle()
+        assertEquals(Route.Main, backStack.last())
+        assertEquals(Settings.ACTION_LOCALE_SETTINGS, shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity?.action)
     }
 
     @Test
     fun `appearance switch persists monet and reveals its options`() {
         show { AppearanceScreen() }
-        compose.onNodeWithText("Mode").assertIsDisplayed()
+        compose.onNodeWithText("Automatic").assertIsSelected()
         compose.onAllNodesWithText("Key color").assertCountEquals(0)
         compose.onNodeWithText("Monet").performClick()
         awaitStored { it.dynamicColor }
@@ -142,6 +191,8 @@ class SettingsScreensTest {
         awaitStored { it.keyColor == 0xFF2196F3.toInt() }
         compose.onNodeWithText("Blur").performClick()
         awaitStored { !it.blur }
+        compose.onNodeWithText("Inbox categories").performClick()
+        awaitStored { !it.mailCategories }
     }
 
     /** Polls the store, letting the UI thread idle between reads (the write lands on a background thread). */
@@ -155,12 +206,12 @@ class SettingsScreensTest {
     }
 
     @Test
-    fun `appearance mode dropdown opens on a pushed page and applies the choice`() {
+    fun `tapping a mode picture applies it`() {
         show { AppearanceScreen() }
-        compose.onNodeWithText("Mode").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Dark").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Dark").performClick()
         awaitStored { it.themeMode == ThemeMode.Dark }
+        compose.onNodeWithText("Dark").assertIsSelected()
+        compose.onNodeWithText("Automatic").assertIsNotSelected()
     }
 
     @Test
@@ -192,6 +243,40 @@ class SettingsScreensTest {
     fun `web pages list the groups`() {
         show { WebPagesScreen() }
         compose.onNodeWithText("Models").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a mailbox row shows its state and syncs just that mailbox`() {
+        val synced = ArrayList<Long>()
+        graph.singleton(SettingsRepository::class) {
+            SettingsRepository(
+                stub<MailApi> { method, _ ->
+                    check(method == "accounts")
+                    listOf(account(1, unread = 3), account(2, AccountStatus.Error, "login refused"))
+                },
+                stub<SettingsApi> { method, args ->
+                    check(method == "syncAccount")
+                    synced += args.first() as Long
+                    OkResponse()
+                },
+                stub<AuthApi> { method, _ -> error(method) },
+                JsonCache(FakeCacheDao(), DamailJson),
+            )
+        }
+        show { MailboxesScreen() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Account 1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("user1@example.com").assertIsDisplayed()
+        compose.onNodeWithText("OK · Last sync Never · 3 unread").assertIsDisplayed()
+        compose.onNodeWithText("Error · Last sync Never").assertIsDisplayed()
+        compose.onNodeWithText("login refused").assertIsDisplayed()
+        compose.onNodeWithText("Add account").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Sync all").assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("Sync now")[1].performClick()
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            synced.isNotEmpty()
+        }
+        assertEquals(listOf(2L), synced)
     }
 
     @Test
