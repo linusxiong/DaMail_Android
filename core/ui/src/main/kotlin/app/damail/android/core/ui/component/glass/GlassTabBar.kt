@@ -224,7 +224,9 @@ fun GlassTabBar(
                     )
                 }
             }
-        val indicatorBackdrop = rememberCombinedBackdrop(surfaceBackdrop, tabsBackdrop)
+        val capsuleSource = rememberGlassSource(surfaceBackdrop)
+        val accentSource = rememberGlassSource(surfaceBackdrop)
+        val indicatorSource = rememberGlassSource(surfaceBackdrop, sample = rememberCombinedBackdrop(surfaceBackdrop, tabsBackdrop))
 
         // 1. The capsule with the tabs in their normal color. It takes all the touches.
         Row(
@@ -232,7 +234,7 @@ fun GlassTabBar(
                 .selectableGroup()
                 .graphicsLayer { translationX = panelOffset }
                 .drawBackdrop(
-                    backdrop = surfaceBackdrop,
+                    backdrop = capsuleSource,
                     shape = { CircleShape },
                     effects = {
                         if (glass) {
@@ -248,7 +250,8 @@ fun GlassTabBar(
                         scaleY = scale
                     },
                     onDrawSurface = { drawRect(containerColor) },
-                ).then(interactiveHighlight.modifier)
+                ).then(capsuleSource.tracker)
+                .then(interactiveHighlight.modifier)
                 .then(interactiveHighlight.gestureModifier)
                 .then(drag.modifier)
                 .height(GlassTabBarDefaults.Height)
@@ -272,7 +275,7 @@ fun GlassTabBar(
                     .layerBackdrop(tabsBackdrop)
                     .graphicsLayer { translationX = panelOffset }
                     .drawBackdrop(
-                        backdrop = surfaceBackdrop,
+                        backdrop = accentSource,
                         shape = { CircleShape },
                         effects = {
                             if (glass) {
@@ -283,7 +286,8 @@ fun GlassTabBar(
                         },
                         highlight = null,
                         onDrawSurface = { drawRect(containerColor) },
-                    ).then(interactiveHighlight.modifier)
+                    ).then(accentSource.tracker)
+                    .then(interactiveHighlight.modifier)
                     .height(IndicatorHeight)
                     .fillMaxWidth()
                     .padding(horizontal = BarPadding),
@@ -300,7 +304,7 @@ fun GlassTabBar(
                     val offset = drag.value * tabWidth
                     translationX = if (isLtr) offset + panelOffset else -offset + panelOffset
                 }.drawBackdrop(
-                    backdrop = indicatorBackdrop,
+                    backdrop = indicatorSource,
                     shape = { CircleShape },
                     effects = {
                         val progress = drag.pressProgress
@@ -321,7 +325,8 @@ fun GlassTabBar(
                         drawRect(indicatorColor, alpha = 1f - progress)
                         drawRect(Color.Black.copy(alpha = 0.03f * progress))
                     },
-                ).height(IndicatorHeight)
+                ).then(indicatorSource.tracker)
+                .height(IndicatorHeight)
                 .fillMaxWidth(1f / tabsCount),
         )
     }

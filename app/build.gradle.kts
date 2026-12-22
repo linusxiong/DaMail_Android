@@ -75,6 +75,11 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             isProfileable = true
             matchingFallbacks += "release"
+            // For tools/perf/baseline-profile.py: a profile is recorded with the names of the source, R8 renames it in each build.
+            if (providers.gradleProperty("damail.unminified").isPresent) {
+                isMinifyEnabled = false
+                isShrinkResources = false
+            }
         }
     }
 
