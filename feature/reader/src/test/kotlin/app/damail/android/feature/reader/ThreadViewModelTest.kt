@@ -510,6 +510,36 @@ class ThreadViewModelTest {
         assertEquals(emptyList<Any>(), vm.state.value.labels)
     }
 
+    @Test fun `pickers show what is cached at once and then what the server says`() = kotlinx.coroutines.test.runTest(dispatcher) {
+        val vm = loaded(thread(message(1)))
+        reader.foldersCached = listOf(Folder(1, 1, "INBOX", "INBOX"))
+        reader.pickersError = DamailException.Http(500, "down")
+        vm.loadFolders(1)
+        advanceUntilIdle()
+        assertEquals(listOf("INBOX"), vm.state.value.folders[1]!!.map { it.path })
+        // There is something to pick from: no message about the refresh that failed.
+        assertNull(vm.state.value.notice)
+
+        reader.pickersError = null
+        reader.foldersResult = listOf(Folder(1, 1, "INBOX", "INBOX"), Folder(2, 1, "Work", "Work"))
+        vm.loadFolders(1)
+        advanceUntilIdle()
+        assertEquals(listOf("INBOX", "Work"), vm.state.value.folders[1]!!.map { it.path })
+    }
+
+    @Test fun `a picker with nothing to show says why, and asks again the next time`() = kotlinx.coroutines.test.runTest(dispatcher) {
+        val vm = loaded(thread(message(1)))
+        reader.pickersError = DamailException.Http(500, "down")
+        vm.loadLabels()
+        advanceUntilIdle()
+        assertNotNull(vm.state.value.notice)
+        assertNull(vm.state.value.labels)
+        reader.pickersError = null
+        vm.loadLabels()
+        advanceUntilIdle()
+        assertEquals(emptyList<Any>(), vm.state.value.labels)
+    }
+
     @Test fun `old downloads are trimmed when the screen opens`() = kotlinx.coroutines.test.runTest(dispatcher) {
         loaded(thread(message(1)))
         assertEquals(1, files.trimmed)

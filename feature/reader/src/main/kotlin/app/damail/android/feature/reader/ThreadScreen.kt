@@ -147,6 +147,7 @@ fun ThreadScreen(route: Route.Thread) {
     val messages = thread?.messages.orEmpty()
     // Reply and its panel act on one message.
     val target = replyTarget(messages, state.expanded, route.focusMessageId)
+    PrefetchNext(thread != null, route.threadId, navigator, vm)
     PageScaffold(
         title = "",
         subtitle = if (messages.size > 1) pluralStringResource(R.plurals.reader_message_count, messages.size, messages.size) else "",
@@ -157,17 +158,18 @@ fun ThreadScreen(route: Route.Thread) {
         blurBar = false,
         actions = { StepButtons(route.threadId, navigator) },
         bottomToolbar =
-        if (target == null) {
+        if (target == null && !state.loading) {
             null
         } else {
             {
+                // There from the start, also while the conversation is loading: stepping to the next one must not blink it.
                 ThreadToolbar(
                     messages = messages,
                     enabled = !state.working,
-                    onDelete = { if (messages.all { it.inTrash }) overlay.show(Overlay.Purge(null)) else vm.trash() },
+                    onDelete = { if (messages.isGone()) overlay.show(Overlay.Purge(null)) else vm.trash() },
                     onArchive = vm::archive,
-                    onMove = { overlay.show(Overlay.Folders(null)) },
-                    onReply = { panel.show(target) },
+                    onMove = { if (target != null) overlay.show(Overlay.Folders(null)) },
+                    onReply = { target?.let(panel::show) },
                     onCompose = { navigator.push(Route.Compose()) },
                 )
             }
@@ -223,7 +225,13 @@ private fun RowScope.StepButtons(threadId: String, navigator: Navigator) {
     )
 }
 
-/** Delete, archive, move (the whole conversation) and reply in one capsule; a new mail on its own at the right. */
+/** Everything is in Trash already, so deleting is for good. */
+private fun List<MessageDetail>.isGone() = isNotEmpty() && all { it.inTrash }
+
+/**
+ * Delete, archive, move (the whole conversation) and reply in one capsule; a new mail on its own at the right. No
+ * [messages] yet: as for a mail in the inbox, which most are.
+ */
 @Composable
 private fun RowScope.ThreadToolbar(
     messages: List<MessageDetail>,
@@ -235,7 +243,7 @@ private fun RowScope.ThreadToolbar(
     onCompose: () -> Unit,
 ) {
     val slot = Modifier.size(ToolbarSlot, GlassDefaults.ToolbarButton)
-    val gone = messages.all { it.inTrash }
+    val gone = messages.isGone()
     GlassGroup(height = GlassDefaults.ToolbarButton) {
         GlassGroupIcon(
             DamailIcons.Delete,
@@ -244,7 +252,7 @@ private fun RowScope.ThreadToolbar(
             slot,
             enabled,
         )
-        if (messages.any { it.inInbox }) {
+        if (messages.isEmpty() || messages.any { it.inInbox }) {
             GlassGroupIcon(DamailIcons.Archive, stringResource(R.string.reader_archive), onArchive, slot, enabled)
         }
         GlassGroupIcon(DamailIcons.Folder, stringResource(R.string.reader_move_to), onMove, slot, enabled)
@@ -352,6 +360,15 @@ private fun LoadingSoon(modifier: Modifier) {
 private const val LOADING_DELAY_MILLIS = 400L
 
 // ---- effects ----
+
+/** Once this conversation is there, the one the reader is likely to step to is fetched ahead; the way it came is the way on. */
+@Composable
+private fun PrefetchNext(loaded: Boolean, threadId: String, navigator: Navigator, vm: ThreadViewModel) {
+    val backwards = remember { ThreadStep.directionFor(threadId) < 0 }
+    val neighbours = neighboursOf(navigator.threadOrder, threadId)
+    val ahead = if (backwards) neighbours?.previous else neighbours?.next
+    LaunchedEffect(loaded, ahead) { if (loaded && ahead != null) vm.prefetch(ahead) }
+}
 
 @Composable
 private fun Notices(state: ThreadUiState, vm: ThreadViewModel, snackbar: SnackbarHostState) {
