@@ -282,6 +282,9 @@
   规则：要求等高的行用 `Modifier.layout` 直接报「行高 × 行数」，文字居中放进去（`ThreadRow` 的 `Line`），不要用固定 dp（字体缩放会裁字）。
 - **给第三方组件的静态 `CompositionLocal` 传了每次新建的对象，它下面的所有内容每次都强制重组，连参数没变的也不例外。** Markdown 库的链接表、图片加载器都是 `staticCompositionLocalOf`，
   默认参数每次新建一个，流式回答因此每 50 ms 整篇重组。规则：用第三方组件前看它提供了哪些 `CompositionLocal`、哪些是静态的；给静态的传常量，会变的内容放进它持有的快照状态里。
+- **每次写入各自 `scope.launch { store.edit … }`，先后顺序没有保证。** 令牌和 Cookie 连续保存时旧值会盖住新值，退出登录后还可能被晚到的写入写回来；
+  表现只是 CI 上一个测试偶尔失败（`SessionRepositoryGateTest`）。规则：不等结果的写入排成一队（公平的 `Mutex` 加 `CoroutineStart.UNDISPATCHED`，
+  见 `SessionStore`）；偶尔失败的测试先当成真问题查，用重复几十轮的测试稳定复现，不要只点重跑。
 - **`LaunchedEffect(text) { parse(text) }` 在 `text` 变得比解析快时永远解析不完**（每次变化都取消重来）。规则：高频输入用一个长期协程
   `snapshotFlow { latest }.collect { }`（收集慢时自然跳过中间值），不要用键重启。
 

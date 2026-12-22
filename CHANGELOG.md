@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+- Fixed: cookies and the access token were saved in no fixed order, so an older one could stay on the phone: you might have to sign in again
+  after a restart, or the token could still be there after signing out.
+
 ## [1.3.0] - 2026-12-22
 
 - New design, modelled on Apple's Mail (ADR 0028). Every screen follows it, in light and dark:

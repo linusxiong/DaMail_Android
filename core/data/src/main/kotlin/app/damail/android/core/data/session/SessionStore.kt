@@ -1,6 +1,7 @@
 package app.damail.android.core.data.session
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -9,10 +10,13 @@ import app.damail.android.core.network.CookiePersistence
 import app.damail.android.core.network.ServiceToken
 import app.damail.android.core.network.ServiceTokenPersistence
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.Cookie
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -44,6 +48,20 @@ class SessionStore(private val store: DataStore<Preferences>, private val scope:
         val lastGateClientId = stringPreferencesKey("last_gate_client_id")
     }
 
+    /**
+     * Writes happen one after the other, in the order they were asked for: the lock is fair, and [writeLater] gets in line before
+     * it returns. Launched on their own they overtook each other, and an old token or cookie stayed on disk, even after signing out.
+     */
+    private val line = Mutex()
+
+    private suspend fun write(change: (MutablePreferences) -> Unit) {
+        line.withLock { store.edit { change(it) } }
+    }
+
+    private fun writeLater(change: (MutablePreferences) -> Unit) {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { write(change) }
+    }
+
     val session =
         store.data.map { p ->
             val server = p[Keys.server]
@@ -59,11 +77,11 @@ class SessionStore(private val store: DataStore<Preferences>, private val scope:
     suspend fun current(): Session? = session.first()
 
     suspend fun saveLastGateClientId(clientId: String) {
-        store.edit { it[Keys.lastGateClientId] = clientId }
+        write { it[Keys.lastGateClientId] = clientId }
     }
 
     suspend fun save(session: Session) {
-        store.edit {
+        write {
             it[Keys.server] = session.serverUrl
             it[Keys.userId] = session.userId
             it[Keys.username] = session.username
@@ -77,7 +95,7 @@ class SessionStore(private val store: DataStore<Preferences>, private val scope:
      * ended our session, the gate has not): the next sign-in at the same server passes the gate right away.
      */
     suspend fun clearSession(keepGate: Boolean = false) {
-        store.edit {
+        write {
             it.remove(Keys.server)
             it.remove(Keys.userId)
             it.remove(Keys.username)
@@ -94,17 +112,11 @@ class SessionStore(private val store: DataStore<Preferences>, private val scope:
         return if (parts.size == 3) ServiceToken(parts[0], parts[1], parts[2]) else null
     }
 
-    override fun saveToken(token: ServiceToken?) {
-        scope.launch {
-            store.edit {
-                if (token ==
-                    null
-                ) {
-                    it.remove(Keys.gateToken)
-                } else {
-                    it[Keys.gateToken] = "${token.origin}\t${token.clientId}\t${token.clientSecret}"
-                }
-            }
+    override fun saveToken(token: ServiceToken?) = writeLater {
+        if (token == null) {
+            it.remove(Keys.gateToken)
+        } else {
+            it[Keys.gateToken] = "${token.origin}\t${token.clientId}\t${token.clientSecret}"
         }
     }
 
@@ -115,7 +127,7 @@ class SessionStore(private val store: DataStore<Preferences>, private val scope:
 
     override fun save(cookies: List<Cookie>) {
         val raw = cookies.joinToString("\n", transform = ::encodeCookie)
-        scope.launch { store.edit { it[Keys.cookies] = raw } }
+        writeLater { it[Keys.cookies] = raw }
     }
 
     // Cookie.toString() is Set-Cookie syntax; parse it back against its own domain.
