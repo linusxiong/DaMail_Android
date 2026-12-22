@@ -33,9 +33,9 @@ object HtmlPreparer {
     fun inlinePath(messageId: Long, index: Int): String = "/api/v1/messages/$messageId/attachments/$index"
 
     fun contentSecurityPolicy(allowRemoteImages: Boolean): String {
-        val remote = if (allowRemoteImages) " https: http:" else ""
+        val remote = if (allowRemoteImages) " https:" else ""
         return "default-src 'none'; img-src data: cid: https://$INLINE_HOST$remote; style-src 'unsafe-inline'; " +
-            "font-src data:; form-action 'none'; base-uri 'none'"
+            "font-src data:; form-action 'none'; base-uri https://$INLINE_HOST"
     }
 
     /** True when [html] loads something over http(s): `src`, `background`, `srcset` or CSS `url()`. */
@@ -56,6 +56,9 @@ object HtmlPreparer {
                 append("<meta http-equiv=\"Content-Security-Policy\" content=\"")
                 append(contentSecurityPolicy(allowRemoteImages))
                 append("\">")
+                // The document itself has no address (see MailWebView). Relative ones lead to the placeholder host, never
+                // anywhere real, and those without a scheme get https. The first base counts; the mail's own are removed.
+                append("<base href=\"https://").append(INLINE_HOST).append("/\">")
                 append("<meta name=\"viewport\" content=\"width=").append(layout.viewportWidth ?: "device-width").append("\">")
                 append("<style>").append(BASE_CSS)
                 if (!layout.designed) append(TEXT_CSS)
@@ -131,10 +134,11 @@ object HtmlPreparer {
     /**
      * Reading defaults; the sender's own CSS follows and wins. No `style` on `<body>` so its attributes merge in. No
      * background either: the page color shows through, so mail that paints none has no visible edge (in the dark theme a
-     * darkened white would be a grey box on the black page).
+     * darkened white would be a grey box on the black page). At least 1 px high: a view of 0 px is one that has not been
+     * laid out yet (`BodyHeight`).
      */
     private const val BASE_CSS =
-        "html{color:#000}" +
+        "html{color:#000;min-height:1px}" +
             "body{margin:0;font:16px/1.5 sans-serif;word-break:break-word;overflow-wrap:anywhere;" +
             "-webkit-text-size-adjust:100%}" +
             "img{max-width:100%;height:auto}a{color:#007aff}pre{white-space:pre-wrap}" +

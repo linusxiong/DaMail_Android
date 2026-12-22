@@ -351,6 +351,7 @@ class ChatListTest {
                             markdown = rememberMarkdownStyle(handler),
                             onOpenThread = {},
                             onCitation = {},
+                            known = { null },
                             lookup = { null },
                             onCopy = {},
                             onShare = {},

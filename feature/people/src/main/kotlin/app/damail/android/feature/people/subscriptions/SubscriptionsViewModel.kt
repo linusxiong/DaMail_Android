@@ -7,6 +7,7 @@ import app.damail.android.core.model.SubscriptionFilter
 import app.damail.android.core.model.SubscriptionMethod
 import app.damail.android.core.model.SubscriptionRow
 import app.damail.android.core.model.SubscriptionUnsubscribeStatus
+import app.damail.android.core.ui.util.keepWhileLoading
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -42,6 +43,8 @@ data class SubscriptionsUiState(
     /** Null until the cache or the network answered. */
     val items: List<SubscriptionRow>? = null,
     val total: Int = 0,
+    /** Which list [items] are; behind [filter] and [sort] for a moment while the next one loads. */
+    val shown: Pair<SubscriptionFilter, SubscriptionSort> = filter to sort,
     /** Size of each filter, for the tab labels (known once any page has arrived). */
     val counts: SubscriptionCounts = SubscriptionCounts(),
     val refreshing: Boolean = true,
@@ -103,9 +106,10 @@ class SubscriptionsViewModel(
     val events: Flow<SubscriptionsEvent> = eventChannel.receiveAsFlow()
 
     val state: StateFlow<SubscriptionsUiState> =
-        combine(core, core.map { it.filter }.distinctUntilChanged().flatMapLatest(repository::observeFirstPage)) { c, cached ->
-            // The cache only holds the default order; another order waits for its own first page.
-            val stand = cached?.takeIf { c.sort.isDefault }
+        combine(core, core.map { it.filter }.distinctUntilChanged().flatMapLatest(::cachedPage)) { c, (filter, cached) ->
+            // The cache only holds the default order; another order waits for its own first page. Right after a switch the
+            // page here is still the one of the filter before.
+            val stand = cached?.takeIf { c.sort.isDefault && c.filter == filter }
             SubscriptionsUiState(
                 filter = c.filter,
                 sort = c.sort,
@@ -118,11 +122,16 @@ class SubscriptionsViewModel(
                 confirming = c.confirming,
                 working = c.working,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SubscriptionsUiState())
+        }.keepWhileLoading(
+            isLoading = { it.loading },
+            keep = { state, before -> state.copy(items = before.items, total = before.total, shown = before.shown) },
+        ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SubscriptionsUiState())
 
     init {
         startLoad(SubscriptionFilter.All)
     }
+
+    private fun cachedPage(filter: SubscriptionFilter) = repository.observeFirstPage(filter).map { filter to it }
 
     fun selectFilter(filter: SubscriptionFilter) {
         if (filter != core.value.filter) startLoad(filter)

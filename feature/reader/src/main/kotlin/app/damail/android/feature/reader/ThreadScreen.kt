@@ -27,6 +27,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -69,7 +71,6 @@ import app.damail.android.feature.reader.html.HtmlPreparer
 import app.damail.android.feature.reader.security.LinkRisk
 import app.damail.android.feature.reader.security.LinkWarning
 import app.damail.android.feature.reader.share.ShareFiles
-import app.damail.android.feature.reader.ui.ConversationHead
 import app.damail.android.feature.reader.ui.MessageItem
 import app.damail.android.feature.reader.ui.MessagePanel
 import app.damail.android.feature.reader.ui.OverlayState
@@ -77,12 +78,11 @@ import app.damail.android.feature.reader.ui.PanelAction
 import app.damail.android.feature.reader.ui.PanelContext
 import app.damail.android.feature.reader.ui.ScreenActions
 import app.damail.android.feature.reader.ui.SubjectLine
-import app.damail.android.feature.reader.ui.SummaryActions
 import app.damail.android.feature.reader.ui.rememberCopier
 import app.damail.android.feature.reader.ui.softFill
-import app.damail.android.feature.reader.ui.summaryTarget
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.SnackbarHost
@@ -95,9 +95,11 @@ import app.damail.android.core.ui.R as UiR
  * and next at the top, delete / archive / move / reply and a new mail at the bottom, everything else in the panel behind
  * reply. The page is one scrolling column (not a lazy list) on purpose: a thread has few messages, and a WebView must
  * keep its state and measured height while it is off screen — a lazy list would destroy and re-create it while scrolling.
+ *
+ * [depth]: where the page is in a page transition, from -1 (still outside) to 0 (here); more is below another page.
  */
 @Composable
-fun ThreadScreen(route: Route.Thread) {
+fun ThreadScreen(route: Route.Thread, depth: () -> Float = { 0f }) {
     val vm =
         graphViewModel(key = "thread:${route.threadId}:${route.focusMessageId}") { graph ->
             ThreadViewModel(
@@ -120,8 +122,10 @@ fun ThreadScreen(route: Route.Thread) {
     val copiedText = stringResource(UiR.string.common_copied)
     val copy = rememberCopier { scope.launch { snackbar.showSnackbar(copiedText) } }
 
+    val settings = LocalAppGraph.current.settingsStore
+
     val actions =
-        remember(navigator, context, copy) {
+        remember(navigator, context, copy, settings) {
             ScreenActions(
                 openLink = { message, url ->
                     handleLink(message, url, navigator::push, { overlay.show(Overlay.RiskyLink(it)) }, context::openUrl)
@@ -137,17 +141,7 @@ fun ThreadScreen(route: Route.Thread) {
                 showAddress = { overlay.show(Overlay.Contact(it)) },
                 showPanel = { panel.show(it) },
                 copy = copy,
-            )
-        }
-
-    val settings = LocalAppGraph.current.settingsStore
-    val summary =
-        remember(vm, copy, settings) {
-            SummaryActions(
-                show = { scope.launch { settings.setMailSummaries(true) } },
-                hide = { scope.launch { settings.setMailSummaries(false) } },
-                analyze = { summaryTarget(vm.state.value.thread?.messages.orEmpty())?.let { vm.reanalyze(it.id) } },
-                copy = { copy(it, false) },
+                showSummaries = { scope.launch { settings.setMailSummaries(it) } },
             )
         }
 
@@ -158,8 +152,10 @@ fun ThreadScreen(route: Route.Thread) {
     val messages = thread?.messages.orEmpty()
     // Reply and its panel act on one message.
     val target = replyTarget(messages, state.expanded, route.focusMessageId)
+    PrefetchNext(thread != null, route.threadId, navigator, vm)
     PageScaffold(
         title = "",
+        subtitle = if (messages.size > 1) pluralStringResource(R.plurals.reader_message_count, messages.size, messages.size) else "",
         onBack = rememberPop(),
         largeTitle = false,
         style = PageStyle.Plain,
@@ -167,17 +163,18 @@ fun ThreadScreen(route: Route.Thread) {
         blurBar = false,
         actions = { StepButtons(route.threadId, navigator) },
         bottomToolbar =
-        if (target == null) {
+        if (target == null && !state.loading) {
             null
         } else {
             {
+                // There from the start, also while the conversation is loading: stepping to the next one must not blink it.
                 ThreadToolbar(
                     messages = messages,
                     enabled = !state.working,
-                    onDelete = { if (messages.all { it.inTrash }) overlay.show(Overlay.Purge(null)) else vm.trash() },
+                    onDelete = { if (messages.isGone()) overlay.show(Overlay.Purge(null)) else vm.trash() },
                     onArchive = vm::archive,
-                    onMove = { overlay.show(Overlay.Folders(null)) },
-                    onReply = { panel.show(target) },
+                    onMove = { if (target != null) overlay.show(Overlay.Folders(null)) },
+                    onReply = { target?.let(panel::show) },
                     onCompose = { navigator.push(Route.Compose()) },
                 )
             }
@@ -185,9 +182,14 @@ fun ThreadScreen(route: Route.Thread) {
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
             when {
-                thread != null -> Arriving(route.threadId) { Conversation(state, route.focusMessageId, padding, vm, actions, summary) }
+                thread != null -> Arriving(route.threadId, depth) { arrived ->
+                    Conversation(state, route.focusMessageId, padding, vm, actions, arrived)
+                }
+
                 state.loading -> LoadingSoon(Modifier.padding(padding))
+
                 state.notFound -> EmptyState(stringResource(R.string.reader_not_found), Modifier.padding(padding))
+
                 else -> ErrorState(state.error?.userMessage().orEmpty(), onRetry = { vm.refresh() }, modifier = Modifier.padding(padding))
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding()))
@@ -233,7 +235,13 @@ private fun RowScope.StepButtons(threadId: String, navigator: Navigator) {
     )
 }
 
-/** Delete, archive, move (the whole conversation) and reply in one capsule; a new mail on its own at the right. */
+/** Everything is in Trash already, so deleting is for good. */
+private fun List<MessageDetail>.isGone() = isNotEmpty() && all { it.inTrash }
+
+/**
+ * Delete, archive, move (the whole conversation) and reply in one capsule; a new mail on its own at the right. No
+ * [messages] yet: as for a mail in the inbox, which most are.
+ */
 @Composable
 private fun RowScope.ThreadToolbar(
     messages: List<MessageDetail>,
@@ -245,7 +253,7 @@ private fun RowScope.ThreadToolbar(
     onCompose: () -> Unit,
 ) {
     val slot = Modifier.size(ToolbarSlot, GlassDefaults.ToolbarButton)
-    val gone = messages.all { it.inTrash }
+    val gone = messages.isGone()
     GlassGroup(height = GlassDefaults.ToolbarButton) {
         GlassGroupIcon(
             DamailIcons.Delete,
@@ -254,7 +262,7 @@ private fun RowScope.ThreadToolbar(
             slot,
             enabled,
         )
-        if (messages.any { it.inInbox }) {
+        if (messages.isEmpty() || messages.any { it.inInbox }) {
             GlassGroupIcon(DamailIcons.Archive, stringResource(R.string.reader_archive), onArchive, slot, enabled)
         }
         GlassGroupIcon(DamailIcons.Folder, stringResource(R.string.reader_move_to), onMove, slot, enabled)
@@ -277,7 +285,7 @@ private fun Conversation(
     padding: PaddingValues,
     vm: ThreadViewModel,
     actions: ScreenActions,
-    summary: SummaryActions,
+    arrived: () -> Boolean,
 ) {
     val thread = state.thread ?: return
     val focus = remember { BringIntoViewRequester() }
@@ -294,12 +302,6 @@ private fun Conversation(
     }
     val several = thread.messages.size > 1
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
-        ConversationHead(
-            messages = thread.messages,
-            shown = state.showSummaries,
-            working = thread.messages.any { it.id in state.reanalyzing },
-            actions = summary,
-        )
         if (several) SubjectLine(thread.subject, thread.threadId, Modifier.padding(top = 4.dp, bottom = 8.dp))
         thread.messages.forEachIndexed { index, message ->
             key(message.id) {
@@ -313,9 +315,12 @@ private fun Conversation(
                     imagesAllowed = state.loadsRemoteImages(message),
                     showOriginal = message.id in state.showOriginal,
                     translating = message.id in state.translating,
+                    summarizing = message.id in state.reanalyzing,
+                    showSummary = state.showSummaries,
                     downloading = state.downloading,
                     vm = vm,
                     screen = actions,
+                    arrived = arrived,
                     modifier = if (message.id == focusMessageId) Modifier.bringIntoViewRequester(focus) else Modifier,
                 )
             }
@@ -327,21 +332,31 @@ private fun Conversation(
  * How a conversation arrives from the previous / next buttons: it slides in a little from the side it lies on while the
  * page color over it clears. The veil is drawn **on top**: the content holds a WebView, which must not be drawn into a
  * translucent layer. Opened in any other way the page transition is enough and this does nothing.
+ *
+ * [content] is told once the page has arrived, by whichever of the two: as good as, both end so slowly that a frame
+ * missed there moves nothing anymore.
  */
 @Composable
-private fun Arriving(threadId: String, content: @Composable () -> Unit) {
+internal fun Arriving(threadId: String, depth: () -> Float, content: @Composable (arrived: () -> Boolean) -> Unit) {
     val direction = remember { ThreadStep.directionFor(threadId) }
     val progress = remember { Animatable(if (direction == 0) 1f else 0f) }
     LaunchedEffect(Unit) {
         ThreadStep.end(threadId)
         progress.animateTo(1f, spring(stiffness = ARRIVAL_STIFFNESS))
     }
+    val isHere = { progress.value > 1f - AS_GOOD_AS && depth() > -AS_GOOD_AS }
+    // Stays so: going back moves the page again, with everything on it.
+    var arrived by remember { mutableStateOf(Snapshot.withoutReadObservation(isHere)) }
+    LaunchedEffect(Unit) {
+        if (!arrived) snapshotFlow(isHere).first { it }
+        arrived = true
+    }
     val pageColor = LocalPageColor.current
     Box(
         Modifier.fillMaxSize().offset {
             IntOffset(0, (direction * (1f - progress.value) * ArrivalSlide.toPx()).roundToInt())
         },
-    ) { content() }
+    ) { content { arrived } }
     Spacer(
         Modifier.fillMaxSize().drawBehind {
             val veil = 1f - progress.value
@@ -352,6 +367,12 @@ private fun Arriving(threadId: String, content: @Composable () -> Unit) {
 
 private val ArrivalSlide = 56.dp
 private const val ARRIVAL_STIFFNESS = 380f
+
+/**
+ * What may be missing of the way, as a share of it. Both animations take their last 200 ms for it and move a dozen pixels
+ * a frame by then: the frame that the WebView costs does not show, and the body is there when the page comes to rest.
+ */
+private const val AS_GOOD_AS = 0.05f
 
 /** The spinner only when loading takes noticeably long: most conversations come from the cache or arrive at once. */
 @Composable
@@ -367,6 +388,15 @@ private fun LoadingSoon(modifier: Modifier) {
 private const val LOADING_DELAY_MILLIS = 400L
 
 // ---- effects ----
+
+/** Once this conversation is there, the one the reader is likely to step to is fetched ahead; the way it came is the way on. */
+@Composable
+private fun PrefetchNext(loaded: Boolean, threadId: String, navigator: Navigator, vm: ThreadViewModel) {
+    val backwards = remember { ThreadStep.directionFor(threadId) < 0 }
+    val neighbours = neighboursOf(navigator.threadOrder, threadId)
+    val ahead = if (backwards) neighbours?.previous else neighbours?.next
+    LaunchedEffect(loaded, ahead) { if (loaded && ahead != null) vm.prefetch(ahead) }
+}
 
 @Composable
 private fun Notices(state: ThreadUiState, vm: ThreadViewModel, snackbar: SnackbarHostState) {

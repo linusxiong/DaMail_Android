@@ -8,11 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -48,42 +44,16 @@ import com.mikepenz.markdown.model.MarkdownColors
 import com.mikepenz.markdown.model.MarkdownDimens
 import com.mikepenz.markdown.model.MarkdownPadding
 import com.mikepenz.markdown.model.MarkdownTypography
+import com.mikepenz.markdown.model.NoOpImageTransformerImpl
 import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.markdownAlertColors
 import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownDimens
 import com.mikepenz.markdown.model.markdownPadding
-import com.mikepenz.markdown.model.parseMarkdown
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.intellij.markdown.IElementType
 import org.intellij.markdown.MarkdownElementTypes
-import org.intellij.markdown.MarkdownTokenTypes
+import org.intellij.markdown.ast.LeafASTNode
 import org.intellij.markdown.ast.getTextInNode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-
-/**
- * Parsed markdown by source text. Rows scrolling back into view find their text already parsed, so
- * they do not pop in after a blank frame. Streaming intermediates are never stored (they would only
- * push useful entries out).
- */
-internal object MarkdownCache {
-    private const val MAX_ENTRIES = 48
-    private val entries =
-        object : LinkedHashMap<String, State>(MAX_ENTRIES, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, State>) = size > MAX_ENTRIES
-        }
-
-    fun peek(text: String): State? = synchronized(entries) { entries[text] }
-
-    /** Parses on a background thread; the main thread only ever receives the finished tree. */
-    suspend fun parse(text: String, store: Boolean): State {
-        peek(text)?.let { return it }
-        val parsed = withContext(Dispatchers.Default) { parseMarkdown(text) }
-        if (store) synchronized(entries) { entries[text] = parsed }
-        return parsed
-    }
-}
 
 /**
  * Everything that styles and routes an answer's markdown, resolved once per screen (not per row, see
@@ -162,7 +132,7 @@ internal fun rememberMarkdownStyle(uriHandler: UriHandler): MarkdownStyle {
 
 /**
  * An assistant answer rendered as markdown. [text] may grow while streaming: each new text is parsed
- * off the main thread and the previous tree stays on screen meanwhile, so there is no flicker.
+ * off the main thread and the previous version stays on screen meanwhile, so there is no flicker.
  * [onCopy] is what the copy button of a code block calls with the code.
  */
 @Composable
@@ -173,59 +143,41 @@ internal fun AssistantMarkdown(
     modifier: Modifier = Modifier,
     onCopy: (String) -> Unit = {},
 ) {
-    val source = remember(text, streaming) { withCitationLinks(text, streaming) }
-    var parsed by remember { mutableStateOf(MarkdownCache.peek(source)) }
-    LaunchedEffect(source) { parsed = MarkdownCache.parse(source, store = !streaming) }
-    val state = parsed ?: return
+    val links = remember { AnswerLinks() }
+    val answer = rememberParsedAnswer(text, streaming, links) ?: return
+    // Only hands the theme down: what is drawn are the blocks, so nothing in here may change from one version of the
+    // answer to the next (several of the library's composition locals are static).
+    val theme = remember(links) { State.Success(NO_NODE, content = "", linksLookedUp = true, referenceLinkHandler = links) }
     CompositionLocalProvider(LocalUriHandler provides style.uriHandler, LocalCodeCopy provides onCopy) {
         Markdown(
-            state,
+            theme,
             colors = style.colors,
             typography = style.typography,
             modifier = modifier,
             padding = style.padding,
             dimens = style.dimens,
+            imageTransformer = NO_IMAGES,
             annotator = style.annotator,
             components = style.components,
-            success = answerBlocks,
+            success = { _, components, column ->
+                Column(column) { answer.blocks.forEach { AnswerBlockView(it, components) } }
+            },
         )
     }
 }
 
 /**
- * The blocks of an answer with the spacing of [blockGap] between them. The library puts one fixed gap
- * before every node, line ends included, which adds up to an uneven rhythm and a gap above the first block.
+ * One block with the space above it. The library puts one fixed gap before every node, line ends included, which adds
+ * up to an uneven rhythm and a gap above the first block; here it is [blockGap].
  */
-private val answerBlocks: @Composable (State.Success, MarkdownComponents, Modifier) -> Unit = { state, components, modifier ->
-    Column(modifier) {
-        var previous: IElementType? = null
-        state.node.children.forEach { node ->
-            if (node.type == MarkdownTokenTypes.EOL) return@forEach
-            previous?.let { Spacer(Modifier.height(blockGap(it, node.type))) }
-            MarkdownElement(node, components, state.content, includeSpacer = false)
-            previous = node.type
-        }
-    }
+@Composable
+private fun AnswerBlockView(block: AnswerBlock, components: MarkdownComponents) {
+    if (block.gap > 0.dp) Spacer(Modifier.height(block.gap))
+    MarkdownElement(block.node, components, block.content, includeSpacer = false)
 }
 
-private val HEADINGS =
-    setOf(
-        MarkdownElementTypes.ATX_1,
-        MarkdownElementTypes.ATX_2,
-        MarkdownElementTypes.ATX_3,
-        MarkdownElementTypes.ATX_4,
-        MarkdownElementTypes.ATX_5,
-        MarkdownElementTypes.ATX_6,
-        MarkdownElementTypes.SETEXT_1,
-        MarkdownElementTypes.SETEXT_2,
-    )
-
-/** Space between two neighbouring blocks: a heading gets more above it and sits close to what it introduces. */
-internal fun blockGap(previous: IElementType, next: IElementType): Dp = when {
-    next in HEADINGS -> HEADING_GAP_ABOVE
-    previous in HEADINGS -> HEADING_GAP_BELOW
-    else -> BLOCK_GAP
-}
+private val NO_NODE = LeafASTNode(MarkdownElementTypes.MARKDOWN_FILE, 0, 0)
+private val NO_IMAGES = NoOpImageTransformerImpl()
 
 /**
  * An inline citation as a small numbered marker in the link colour, raised like a footnote number. It is
@@ -333,9 +285,6 @@ private fun rememberMarkdownPadding(): MarkdownPadding = markdownPadding(
     blockQuoteBar = PaddingValues.Absolute(left = QUOTE_BAR / 2, top = 2.dp, right = 0.dp, bottom = 2.dp),
 )
 
-internal val BLOCK_GAP = 12.dp
-private val HEADING_GAP_ABOVE = 20.dp
-private val HEADING_GAP_BELOW = 8.dp
 private val ITEM_GAP = 6.dp
 private val NESTED_INDENT = 4.dp
 private val BULLET_WIDTH = 18.dp

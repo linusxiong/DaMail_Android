@@ -52,7 +52,7 @@ import java.util.Locale
 import app.damail.android.core.ui.R as CoreR
 
 /** All texts a row needs, resolved once by the list so rows do not read composition locals. */
-internal class OutboxLabels(
+internal data class OutboxLabels(
     val review: String,
     val reject: String,
     val undo: String,
@@ -78,7 +78,7 @@ internal fun rememberOutboxLabels(): OutboxLabels {
         "rule" to stringResource(R.string.outbox_source_rule),
         "assistant" to stringResource(R.string.outbox_source_assistant),
     )
-    return OutboxLabels(
+    val labels = OutboxLabels(
         review = stringResource(R.string.outbox_review),
         reject = stringResource(R.string.outbox_reject),
         undo = stringResource(R.string.outbox_undo),
@@ -92,6 +92,8 @@ internal fun rememberOutboxLabels(): OutboxLabels {
         noSubject = stringResource(R.string.outbox_no_subject),
         sources = sources,
     )
+    // The same object while the texts are the same: rows are compared by it and would all recompose on every refresh.
+    return remember(labels) { labels }
 }
 
 /** What the user can do with a mail without opening it. */

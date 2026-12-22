@@ -3,13 +3,13 @@ package app.damail.android
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import app.damail.android.core.ui.navigation.MainTab
-import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
 
 /**
@@ -38,21 +38,34 @@ internal fun FollowSelectedTab(pagerState: PagerState, tab: MainTab) {
 }
 
 /**
- * How many pages beside the selected one are kept composed, growing by one every [stepMillis] after
- * the first frame: all tabs stay alive (their state and scroll position survive a switch) without
- * composing every tab in the frame that shows the first one.
+ * How many pages beside the selected one are kept composed. All tabs stay alive (their state and scroll position survive a
+ * switch), but each costs a slow frame to compose the first time, so the number grows by one whenever the screen is [quiet].
  */
 @Composable
-internal fun rememberPreloadedPages(max: Int, stepMillis: Long = PRELOAD_STEP_MILLIS): Int {
+internal fun rememberPreloadedPages(max: Int, quiet: QuietTime): Int {
     var count by remember { mutableIntStateOf(0) }
-    LaunchedEffect(max) {
-        withFrameNanos { }
+    LaunchedEffect(max, quiet) {
         while (count < max) {
-            delay(stepMillis)
+            quiet.await()
             count++
         }
     }
     return count
 }
 
-private const val PRELOAD_STEP_MILLIS = 150L
+/**
+ * [tabs], but not at once while other pages cover them: the app opens on the inbox above the tabs, and composing both makes the
+ * first frame later. They follow when the screen is [quiet], or as soon as they are [revealed].
+ */
+@Composable
+internal fun DeferredTabs(revealed: () -> Boolean, quiet: QuietTime, tabs: @Composable () -> Unit) {
+    val visible by remember(revealed) { derivedStateOf(revealed) }
+    var started by remember { mutableStateOf(false) }
+    if (!started) {
+        LaunchedEffect(visible) {
+            if (!visible) quiet.await()
+            started = true
+        }
+    }
+    if (started || visible) tabs()
+}

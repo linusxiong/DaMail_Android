@@ -9,8 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - New design, modelled on Apple's Mail (ADR 0028). Every screen follows it, in light and dark:
   - **Reading**: the mail takes the full width of the screen, without a card or side margins around it. Previous and next are at the top,
     delete, archive, move and reply in a floating toolbar at the bottom; "Reply" opens a sheet with everything else.
-  - **Summary**: plain text at the top of the mail, above the sender, instead of a grey card. "Summarize" asks for one when there is none;
-    the ⋯ next to it copies, renews or hides it. Codes and tracking numbers are small buttons under the subject; tap to copy.
+  - **Summary**: plain text under the subject, together with the things to do, instead of a grey card. "Summarize" asks for one when there is
+    none; the ⋯ next to it copies, renews or hides it. Codes and tracking numbers are small buttons; tap to copy.
   - **Mailboxes**: the Mail tab starts with a page of inboxes, views and folders instead of the drawer. The app still opens on your inbox;
     going back from it leads here. "Edit" hides the rows you do not need.
   - **Message list**: category tabs (Primary, Transactions, Updates, Promotions, All Mail), an unread filter, search and compose at the
@@ -20,6 +20,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - New: move mails to a folder from the list and the search results too, one or several at once; so far only the reader could.
 - Changed: tapping a sender's picture opens the mail; to select, use "Select" or a long press. Unread mails have a blue dot instead of
   bold text. Starred is now called Flagged. After deleting or archiving in the reader the next mail opens.
+- Improved: HTML mails show their text about half a second sooner. Opening and closing a mail, stepping to the next one, switching tabs,
+  the assistant and the composer run more smoothly.
 - Fixed: a recipient typed quickly could be cut off in the composer, and the last words typed right before sending could be missing.
 - Fixed: the ignore list of the contacts page could briefly show an old state after a change.
 - Fixed: pulling down on a list with a collapsed title refreshed it instead of opening the title.

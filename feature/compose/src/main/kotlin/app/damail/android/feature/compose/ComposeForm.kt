@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -38,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -74,7 +76,8 @@ import app.damail.android.core.ui.R as CoreR
 
 /**
  * The mail on one page (ADR 0028): title, header lines, body, files, signature, quote. No boxes; the page scrolls under
- * the bar and the toolbar as a whole, and the empty rest of it belongs to the body.
+ * the bar and the toolbar as a whole, and the empty rest of it belongs to the body. While it is not [complete] only the
+ * header lines are there: the first frame of a page that opens.
  */
 @Composable
 internal fun ComposeForm(
@@ -82,6 +85,7 @@ internal fun ComposeForm(
     vm: ComposeViewModel,
     form: ComposeFormState,
     padding: PaddingValues,
+    complete: Boolean,
     takeFocus: Boolean,
     onFocusTaken: () -> Unit,
     onOpenThread: (String) -> Unit,
@@ -99,6 +103,8 @@ internal fun ComposeForm(
         Column(
             Modifier
                 .fillMaxSize()
+                // A field that got the cursor before [FirstFocus] ran keeps it.
+                .onFocusChanged { if (it.hasFocus) onFocusTaken() }
                 .imePadding()
                 .verticalScroll(scroll)
                 .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()),
@@ -107,33 +113,36 @@ internal fun ComposeForm(
             Notices(ready, vm)
             if (!ready.editable && ready.send is SendPhase.Idle) StatusRow(ready, onCancel = vm::cancelQueued, onOpenThread = onOpenThread)
             Header(ready, vm, form, onPickFrom, onPickContact)
-            if (ready.sourceView) {
-                SourceBody(form.body, ready.editable)
-            } else {
-                RichBody(form.body, ready.editable, onFocus = {
-                    form.bodyFocused =
-                        it
-                })
-            }
-            Attachments(ready, vm)
-            Signature(ready)
-            Quote(ready)
-            // The scroller passes the height of the page on as a minimum: what is left of it takes taps for the body.
-            Spacer(
-                Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .then(
-                        if (ready.editable) {
-                            Modifier.pointerInput(form, ready.sourceView) { detectTapGestures { form.body.focusEnd(ready.sourceView) } }
-                        } else {
-                            Modifier
-                        },
-                    ),
-            )
+            if (complete) Content(ready, vm, form)
         }
     }
-    if (takeFocus) FirstFocus(ready, form, onFocusTaken)
+    if (takeFocus && complete) FirstFocus(ready, form, onFocusTaken)
+}
+
+/** Everything below the header lines: the body, files, signature, quote. */
+@Composable
+private fun ColumnScope.Content(ready: ComposeUiState.Ready, vm: ComposeViewModel, form: ComposeFormState) {
+    if (ready.sourceView) {
+        SourceBody(form.body, ready.editable)
+    } else {
+        RichBody(form.body, ready.editable, onFocus = { form.bodyFocused = it })
+    }
+    Attachments(ready, vm)
+    Signature(ready)
+    Quote(ready)
+    // The scroller passes the height of the page on as a minimum: what is left of it takes taps for the body.
+    Spacer(
+        Modifier
+            .fillMaxWidth()
+            .weight(1f)
+            .then(
+                if (ready.editable) {
+                    Modifier.pointerInput(form, ready.sourceView) { detectTapGestures { form.body.focusEnd(ready.sourceView) } }
+                } else {
+                    Modifier
+                },
+            ),
+    )
 }
 
 /** Keeps the line being written clear of the glass above and below: the scroller itself reaches behind both. */
@@ -439,8 +448,9 @@ private fun Signature(ready: ComposeUiState.Ready) {
 /** The quoted or forwarded mail behind a blue bar; the first lines until it is tapped. */
 @Composable
 private fun Quote(ready: ComposeUiState.Ready) {
-    val quote = ready.quoteText?.takeIf { it.isNotBlank() && ready.includeQuote } ?: return
+    val quoted = ready.quoteText?.takeIf { it.isNotBlank() && ready.includeQuote } ?: return
     var open by rememberSaveable { mutableStateOf(false) }
+    val quote = remember(quoted, open) { if (open) quoted.trim() else quoted.trim().opening(QUOTE_LINES) }
     val bar = MiuixTheme.colorScheme.primary
     val label = stringResource(if (ready.mode == ComposeMode.Forward) R.string.compose_view_forward else R.string.compose_view_quote)
     Box(
@@ -457,7 +467,9 @@ private fun Quote(ready: ComposeUiState.Ready) {
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
-            quote.trim(),
+            quote,
+            // A given width: left to choose its own, the text first measures all of itself as one line.
+            Modifier.fillMaxWidth(),
             fontSize = 15.sp,
             lineHeight = 22.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -466,6 +478,22 @@ private fun Quote(ready: ComposeUiState.Ready) {
         )
     }
 }
+
+/**
+ * What a text cut to [lines] lines can show of itself, and a bit more so that it still ends in an ellipsis. A quoted mail
+ * can be hundreds of kilobytes, which must not go to the text layout for eight lines.
+ */
+internal fun String.opening(lines: Int): String {
+    var end = -1
+    repeat(lines + 1) {
+        end = indexOf('\n', end + 1)
+        if (end < 0) return take(OPENING_CHARS)
+    }
+    return take(minOf(end, OPENING_CHARS))
+}
+
+/** More than eight lines of small print on a tablet. */
+private const val OPENING_CHARS = 4_000
 
 private const val SIGNATURE_LINES = 6
 private const val QUOTE_LINES = 8

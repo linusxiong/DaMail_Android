@@ -152,6 +152,12 @@ private fun SmallTitle(title: String, subtitle: String, scrollBehavior: ScrollBe
     }
 }
 
+/**
+ * How far the large title is scrolled away, in whole pixels: 0 down to minus its height. For layout only. Whatever follows the
+ * title has to use this one value, or it ends up a pixel off.
+ */
+internal fun ScrollBehavior.titleOffset(): Int = state.heightOffset.coerceIn(state.heightOffsetLimit, 0f).roundToInt()
+
 @Composable
 private fun LargeTitle(title: String, subtitle: String, scrollBehavior: ScrollBehavior) {
     Box(
@@ -163,7 +169,7 @@ private fun LargeTitle(title: String, subtitle: String, scrollBehavior: ScrollBe
                 val state = scrollBehavior.state
                 val limit = -placeable.height.toFloat()
                 if (state.heightOffsetLimit != limit) state.heightOffsetLimit = limit
-                val offset = state.heightOffset.coerceIn(limit, 0f).roundToInt()
+                val offset = scrollBehavior.titleOffset()
                 layout(placeable.width, placeable.height + offset) { placeable.place(0, offset) }
             },
     ) {

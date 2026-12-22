@@ -10,7 +10,10 @@ import app.damail.android.feature.mail.FakeThreadSource
 import app.damail.android.feature.mail.data.PAGE_SIZE
 import app.damail.android.feature.mail.data.ThreadQuery
 import app.damail.android.feature.mail.threads
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -22,6 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** An inbox split into tabs: what "Primary" reads, when it stops, and what happens to the other tabs meanwhile. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ThreadListTabsTest {
     private val source = FakeThreadSource()
 
@@ -210,6 +214,59 @@ class ThreadListTabsTest {
         assertEquals(ListPhase.Ready, c.state.value.phase)
         assertEquals(listOf("t1", "t4"), c.ids)
         assertTrue(c.state.value.unreadOnly)
+    }
+
+    @Test
+    fun `the unread filter starts from the unread rows that are there, and turning it off from all of them`() = runTest {
+        val rows = mixed.mapIndexed { i, t -> if (i == 0) t.copy(unread = false) else t }
+        server(rows + threads(2, from = 5, unread = true))
+        val c = primary()
+        assertEquals(listOf("t1", "t4", "t5", "t6"), c.ids)
+        c.setUnreadOnly(true)
+        assertEquals(ListPhase.Ready, c.state.value.phase)
+        assertEquals(listOf("t4", "t5", "t6"), c.ids)
+        assertFalse("not known to be all", c.state.value.settled)
+        assertFalse(c.state.value.loadsMoreByItself)
+        server(rows.drop(1) + threads(4, from = 5, unread = true).drop(1)) // t5 has been read elsewhere, t7 and t8 are new
+        advanceUntilIdle()
+        assertEquals(listOf("t4", "t6", "t7", "t8"), c.ids)
+        assertTrue(c.state.value.settled)
+        c.setUnreadOnly(false)
+        assertEquals(listOf("t1", "t4", "t5", "t6"), c.ids)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `without an unread row among the loaded ones the filter has to ask`() = runTest {
+        server(threads(3))
+        val c = primary()
+        c.setUnreadOnly(true)
+        assertEquals(ListPhase.Loading, c.state.value.phase)
+        advanceUntilIdle()
+        assertEquals(ListPhase.Ready, c.state.value.phase)
+        assertTrue(c.state.value.items.isEmpty())
+    }
+
+    @Test
+    fun `a new tab only waits visibly once the device has no copy of it`() = runTest {
+        server(mixed)
+        val c = primary()
+        val seen = mutableListOf<ThreadListState>()
+        val watch = launch(UnconfinedTestDispatcher(testScheduler)) { c.state.collect { seen += it } }
+        c.setTab(InboxTab.Promotions)
+        advanceUntilIdle()
+        watch.cancel()
+        val tab = seen.filter { it.tab == InboxTab.Promotions }
+        assertFalse("the first look: ${tab.first()}", tab.first().lookedUp)
+        assertTrue(tab.any { it.phase == ListPhase.Loading && it.lookedUp })
+
+        source.cached = ThreadPage(mixed.take(1), null)
+        seen.clear()
+        val again = launch(UnconfinedTestDispatcher(testScheduler)) { c.state.collect { seen += it } }
+        c.setTab(InboxTab.Transactions)
+        advanceUntilIdle()
+        again.cancel()
+        assertTrue("no wait with a copy", seen.none { it.tab == InboxTab.Transactions && it.phase == ListPhase.Loading && it.lookedUp })
     }
 
     @Test

@@ -410,6 +410,24 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `a conversation opens once its newest answers are ready to draw, the others follow`() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        gateway.serverConversations[5] = conversation(5, *Array(12) { "message $it" })
+        val prepared = mutableListOf<List<String>>()
+        val gate = CompletableDeferred<Unit>()
+        val vm =
+            ChatViewModel(gateway, prefs, conversationId = 5, contextThreadId = null) {
+                prepared += it
+                gate.await()
+            }
+        assertEquals(listOf(listOf("message 11", "message 9", "message 7", "message 5")), prepared)
+        assertTrue(vm.state.value.loadingHistory)
+        gate.complete(Unit)
+        assertEquals(12, vm.state.value.messages.size)
+        assertEquals(listOf("message 11", "message 9", "message 7", "message 5", "message 3", "message 1"), prepared.last())
+    }
+
+    @Test
     fun `without cache a failed load is an error that can be retried`() {
         gateway.conversationError = DamailException.Network(IOException())
         val vm = vm(conversationId = 5)

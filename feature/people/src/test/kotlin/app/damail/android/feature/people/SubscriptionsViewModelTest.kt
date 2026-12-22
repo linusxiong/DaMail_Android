@@ -76,6 +76,23 @@ class SubscriptionsViewModelTest {
     }
 
     @Test
+    fun theOldRowsStayUntilTheNewOnesArrive() = runTest(timeout = 30.seconds) {
+        TestServer().use { server ->
+            serve(server, Fixtures.subscription(1))
+            val vm = viewModel(server)
+            vm.state.test(timeout = 10.seconds) {
+                until { it.items != null && !it.refreshing }
+                vm.selectFilter(SubscriptionFilter.Ignored)
+                val state = until { it.filter == SubscriptionFilter.Ignored }
+                assertEquals(1, state.items?.size)
+                assertEquals(SubscriptionFilter.All, state.shown.first)
+                until { it.shown.first == SubscriptionFilter.Ignored && it.items != null }
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    @Test
     fun theDefaultOrderIsCachedAndAnotherOrderIsRequestedButNotCached() = runTest(timeout = 30.seconds) {
         TestServer().use { server ->
             serve(server, Fixtures.subscription(1), Fixtures.subscription(2))

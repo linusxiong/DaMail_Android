@@ -3,6 +3,7 @@ package app.damail.android.feature.home.analytics
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.damail.android.core.model.Analytics
+import app.damail.android.core.ui.util.keepWhileLoading
 import app.damail.android.feature.home.common.RefreshTracker
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -16,7 +17,7 @@ import kotlinx.coroutines.launch
 
 data class AnalyticsUiState(
     val days: Int = 30,
-    /** Data of [days]: the cached response at first, the fresh one when the refresh is done. */
+    /** Data of [days] (the range before it for a moment): the cached response at first, the fresh one when the refresh is done. */
     val analytics: Analytics? = null,
     val refreshing: Boolean = true,
     val error: Throwable? = null,
@@ -36,7 +37,8 @@ class AnalyticsViewModel(private val repository: AnalyticsRepository, initialDay
                 combine(repository.observe(d), tracker.state) { analytics, refresh ->
                     AnalyticsUiState(d, analytics, refresh.running, refresh.error)
                 }
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AnalyticsUiState(initialDays))
+            }.keepWhileLoading(isLoading = { it.loading }, keep = { state, before -> state.copy(analytics = before.analytics) })
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AnalyticsUiState(initialDays))
 
     init {
         startRefresh(initialDays)

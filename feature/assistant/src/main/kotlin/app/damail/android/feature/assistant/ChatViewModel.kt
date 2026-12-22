@@ -65,6 +65,8 @@ class ChatViewModel(
     contextThreadId: String?,
     /** Text deltas closer together than this are rendered in one step. */
     private val textBatchMillis: Long = TEXT_BATCH_MILLIS,
+    /** Gets the answers of a loaded conversation ready to draw ([MarkdownCache.prepare]), newest first. */
+    private val prepare: suspend (List<String>) -> Unit = {},
 ) : ViewModel() {
     private val _state =
         MutableStateFlow(
@@ -251,6 +253,9 @@ class ChatViewModel(
         null
     }
 
+    /** What [citedMessage] already found for an email, without asking. */
+    fun knownCitedMessage(messageId: Long): AssistantMessageRef? = gateway.knownCited(messageId)
+
     /** Finds the thread of an email an answer cites; null when it is gone or the lookup failed. */
     suspend fun threadOfCitedMessage(messageId: Long): String? = citedMessage(messageId)?.threadId
 
@@ -296,12 +301,17 @@ class ChatViewModel(
         }
     }
 
-    private fun applyHistory(conversation: AssistantConversation) {
+    private suspend fun applyHistory(conversation: AssistantConversation) {
         // Never replace what a running or finished local answer shows with an older server copy.
         if (_state.value.streaming || conversation.messages == loadedHistory) {
             _state.update { it.copy(loadingHistory = false) }
             return
         }
+        // A row whose answer is not ready comes in empty and grows a frame later. So the end, where a chat opens, waits
+        // for its answers, and the ones above are made ready before anyone scrolls there.
+        val answers = conversation.messages.asReversed().filter { it.role == AssistantRole.Assistant }.map { it.content }
+        prepare(answers.take(FIRST_ANSWERS))
+        viewModelScope.launch { prepare(answers) }
         loadedHistory = conversation.messages
         _state.update {
             if (it.streaming) {
@@ -346,5 +356,8 @@ class ChatViewModel(
 
     private companion object {
         const val TEXT_BATCH_MILLIS = 50L
+
+        /** Answers that can be on screen when a conversation opens; more than a screenful only when they are tiny. */
+        const val FIRST_ANSWERS = 4
     }
 }

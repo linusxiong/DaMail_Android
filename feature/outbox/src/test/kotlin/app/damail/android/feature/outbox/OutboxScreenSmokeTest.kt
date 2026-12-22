@@ -1,7 +1,11 @@
 package app.damail.android.feature.outbox
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
@@ -15,6 +19,7 @@ import app.damail.android.core.model.DraftSummary
 import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.theme.DamailTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -117,5 +122,21 @@ class OutboxScreenSmokeTest {
         rule.waitForIdle()
         rule.onNodeWithText("Delete").performClick()
         assertEquals(listOf("reject 1", "delete 6"), calls)
+    }
+
+    @Test
+    fun `an action that fails says so above the rows`() {
+        val drafts = List(60) { draft(it + 1L, DraftStatus.Draft, "Draft $it") }
+        var state by mutableStateOf(OutboxUiState(loaded = true, sections = OutboxGroups.group(drafts, 0)))
+        rule.setContent {
+            DamailTheme(dynamicColor = false) {
+                PageScaffold(title = "Outbox", onBack = null, largeTitle = false) { padding ->
+                    OutboxList(state, padding, RowCallbacks({}, {}, {}, {}, {}), onDismissError = {})
+                }
+            }
+        }
+        val before = rule.onNodeWithText("Draft 0").getUnclippedBoundsInRoot().top
+        state = state.copy(actionError = IllegalStateException("down"))
+        assertTrue(rule.onNodeWithText("Draft 0").getUnclippedBoundsInRoot().top > before)
     }
 }

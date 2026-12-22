@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import app.damail.android.core.ui.navigation.MainTab
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -88,20 +89,69 @@ class TabPagerTest {
     }
 
     @Test
-    fun `pages are kept composed one by one after the first frame`() {
+    fun `pages are composed ahead one by one, never while the screen is touched`() {
+        val quiet = QuietTime(millis = 100)
         var count = -1
         compose.mainClock.autoAdvance = false
-        compose.setContent {
-            val n = rememberPreloadedPages(max = 3, stepMillis = 100)
-            count = n
+        compose.setContent { count = rememberPreloadedPages(max = 3, quiet) }
+
+        fun advance(millis: Long) {
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(millis)
+            compose.waitForIdle()
         }
-        compose.mainClock.advanceTimeByFrame()
+        advance(50)
         assertEquals(0, count)
-        compose.mainClock.advanceTimeBy(150)
+        advance(100)
         assertEquals(1, count)
-        compose.mainClock.advanceTimeBy(400)
+
+        quiet.touched(down = true)
+        advance(1000)
+        assertEquals("a finger rests on the screen", 1, count)
+        quiet.touched(down = false)
+        advance(60)
+        quiet.touched(down = false)
+        advance(60)
+        assertEquals("the pause starts over with every touch", 1, count)
+        advance(1000)
         assertEquals(3, count)
-        compose.mainClock.advanceTimeBy(1000)
-        assertEquals(3, count)
+    }
+
+    private var revealed by mutableStateOf(false)
+
+    private fun showDeferred() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { DeferredTabs({ revealed }, QuietTime(millis = 400)) { Text("tabs") } }
+        compose.mainClock.advanceTimeByFrame()
+    }
+
+    private fun tabs(): Int {
+        compose.waitForIdle()
+        return compose.onAllNodesWithText("tabs").fetchSemanticsNodes().size
+    }
+
+    @Test
+    fun `the tabs under the inbox are composed a moment after the first frame`() {
+        showDeferred()
+        assertEquals(0, tabs())
+        compose.mainClock.advanceTimeBy(500)
+        assertEquals(1, tabs())
+    }
+
+    @Test
+    fun `leaving the inbox at once shows the tabs without waiting`() {
+        showDeferred()
+        assertEquals(0, tabs())
+        compose.runOnUiThread { revealed = true }
+        compose.waitForIdle()
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        assertEquals(1, tabs())
+    }
+
+    @Test
+    fun `tabs that nothing covers are there in the first frame`() {
+        revealed = true
+        showDeferred()
+        assertEquals(1, tabs())
     }
 }

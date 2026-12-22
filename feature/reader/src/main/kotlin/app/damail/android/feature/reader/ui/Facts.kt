@@ -52,7 +52,6 @@ private class Fact(val icon: ImageVector, val kind: String, val text: String, va
 internal fun Facts(extracted: Extracted, onCopy: (String) -> Unit, modifier: Modifier = Modifier) {
     val facts = factsOf(extracted)
     if (facts.isEmpty() && extracted.actionItems.isEmpty()) return
-    val colors = MiuixTheme.colorScheme
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (facts.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -61,17 +60,21 @@ internal fun Facts(extracted: Extracted, onCopy: (String) -> Unit, modifier: Mod
         }
         extracted.actionItems.forEach { todo ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(
-                    DamailIcons.Circle,
-                    contentDescription = stringResource(R.string.reader_todo),
-                    tint = colors.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(top = 2.dp).size(17.dp),
-                )
+                LineIcon(DamailIcons.Circle, stringResource(R.string.reader_todo))
                 Text(todo, fontSize = 15.sp, lineHeight = 21.sp)
             }
         }
     }
 }
+
+/** The icon in front of a line of 15 / 21 sp text (summary, thing to do), level with its first line. */
+@Composable
+internal fun LineIcon(icon: ImageVector, description: String) = Icon(
+    icon,
+    contentDescription = description,
+    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+    modifier = Modifier.padding(top = 2.dp).size(17.dp),
+)
 
 @Composable
 private fun factsOf(extracted: Extracted): List<Fact> {

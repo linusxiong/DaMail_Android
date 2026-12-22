@@ -48,6 +48,7 @@
     <string name="reader_translated_to">Translated to %1$s</string>
     <string name="reader_retranslate">Translate again</string>
     <string name="reader_translate_busy">AI is busy. Try again in %1$d s</string>
+    <string name="reader_ai_summary">Summary</string>
     <string name="reader_summarize">Summarize</string>
     <string name="reader_summarizing">Summarizing…</string>
     <string name="reader_summary_menu">Summary options</string>

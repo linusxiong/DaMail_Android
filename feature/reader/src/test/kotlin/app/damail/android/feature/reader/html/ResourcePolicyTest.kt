@@ -29,6 +29,8 @@ class ResourcePolicyTest {
         assertEquals(ResourceDecision.Block, blocked.decide("https://tracker.example.com/pixel.gif"))
         assertEquals(ResourceDecision.Block, blocked.decide("http://tracker.example.com/pixel.gif"))
         assertEquals(ResourceDecision.Allow, remote.decide("https://tracker.example.com/pixel.gif"))
+        // Not in clear text, not even then.
+        assertEquals(ResourceDecision.Block, remote.decide("http://tracker.example.com/pixel.gif"))
     }
 
     @Test

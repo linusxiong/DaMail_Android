@@ -13,11 +13,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -51,8 +55,19 @@ import app.damail.android.core.ui.R as CoreR
 @Composable
 fun ChatScreen(route: Route.AssistantChat) {
     val vm =
-        graphViewModel { ChatViewModel(it.assistantRepository(), it.assistantPreferences(), route.conversationId, route.contextThreadId) }
-    val state by vm.state.collectAsStateWithLifecycle()
+        graphViewModel {
+            ChatViewModel(
+                it.assistantRepository(),
+                it.assistantPreferences(),
+                route.conversationId,
+                route.contextThreadId,
+                prepare = MarkdownCache::prepare,
+            )
+        }
+    val chat = vm.state.collectAsStateWithLifecycle()
+    // Everything but the messages: an answer being written changes those twenty times a second, and the bars and
+    // menus around them must not be composed for each new word. Only [ChatContent] reads them.
+    val state by remember(chat) { derivedStateOf { chat.value.copy(messages = emptyList()) } }
     val navigator = LocalNavigator.current
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -78,6 +93,7 @@ fun ChatScreen(route: Route.AssistantChat) {
                 markdown = markdown,
                 onOpenThread = { navigator.push(Route.Thread(it)) },
                 onCitation = openCitation,
+                known = vm::knownCitedMessage,
                 lookup = vm::citedMessage,
                 onCopy = { text ->
                     scope.launch {
@@ -129,27 +145,19 @@ fun ChatScreen(route: Route.AssistantChat) {
             }
         },
         bottomBar = {
-            ChatInputBar(
-                streaming = state.streaming,
-                enabled = state.canSend,
-                context = state.context,
-                onSend = vm::send,
-                onStop = vm::stop,
-                onRemoveContext = vm::removeContext,
-            )
+            OneFrameLater {
+                ChatInputBar(
+                    streaming = state.streaming,
+                    enabled = state.canSend,
+                    context = state.context,
+                    onSend = vm::send,
+                    onStop = vm::stop,
+                    onRemoveContext = vm::removeContext,
+                )
+            }
         },
     ) { padding ->
-        when {
-            state.historyError != null && state.messages.isEmpty() ->
-                ErrorState(state.historyError!!.userMessage(), onRetry = vm::reload, modifier = Modifier.padding(padding))
-
-            state.loadingHistory && state.messages.isEmpty() -> LoadingState(Modifier.padding(padding))
-
-            state.messages.isEmpty() ->
-                Suggestions(withContext = state.context != null, padding = padding, onPick = { vm.send(it) })
-
-            else -> MessageList(state.messages, actions, padding)
-        }
+        ChatContent(chat, actions, padding, onReload = vm::reload, onAsk = { vm.send(it) })
     }
 
     val kind = dialog
@@ -171,6 +179,42 @@ fun ChatScreen(route: Route.AssistantChat) {
                     onDismiss = { dialogShown = false },
                 )
         }
+    }
+}
+
+/**
+ * [content] in the frame after the page's first one, in which a page that slides in is still outside the screen: bars and
+ * input together take longer than a frame. A page that comes back has it at once.
+ */
+@Composable
+internal fun OneFrameLater(content: @Composable () -> Unit) {
+    var ready by rememberSaveable { mutableStateOf(false) }
+    if (ready) {
+        content()
+    } else {
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            ready = true
+        }
+    }
+}
+
+/** The messages, or what stands in for them. The only part of the page that is composed while an answer is written. */
+@Composable
+private fun ChatContent(
+    chat: State<ChatUiState>,
+    actions: ChatActions,
+    padding: PaddingValues,
+    onReload: () -> Unit,
+    onAsk: (String) -> Unit,
+) {
+    val state = chat.value
+    val error = state.historyError
+    when {
+        state.messages.isNotEmpty() -> MessageList(state.messages, actions, padding)
+        error != null -> ErrorState(error.userMessage(), onRetry = onReload, modifier = Modifier.padding(padding))
+        state.loadingHistory -> LoadingState(Modifier.padding(padding))
+        else -> Suggestions(withContext = state.context != null, padding = padding, onPick = onAsk)
     }
 }
 

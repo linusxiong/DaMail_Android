@@ -138,6 +138,8 @@
   「收件箱」大标题盖住了最新一封；模拟器冷启动看不出来（没有新邮件）。第一版只判断 `firstVisibleItemIndex`，新行落在顶部留白里，
   index 仍是 0，修复无效。规则：用户在顶部时记住顶行 key，若它被推到 index > 0 且不是手势滚动，就 `scrollToItem(0)`
   （`ThreadListView.StayAtTopOnNewMail`）；验证要在 App 停在顶部时真的投递新邮件（`seed.py --mail` 后再同步）。
+  同一个坑也藏在「出错时在最前面插一行提示」里：概览、联系人、订阅、发件箱的错误行都落在标题栏后面，用户看不到。这种时有时无的首行要
+  **始终保留 item，内容为空时高度为 0**；测试的内容必须超过一屏（不满一屏时列表会自己补上前面的行，测不出来）。
 - **只用空数据或短数据验收，真机上一有内容就露馅。** 助手会话行（miuix `Card` 默认无内边距，文字贴边成一条窄条）、
   概览副标题（用户名是完整邮箱时折行）在模拟器上都没出现：测试实例没有会话，用户名是 `admin`。规则：
   验收前按真实形态造数据（有内容的列表、邮箱形式的用户名、长标题）；用户报告的问题先在真机上复现到具体组件再派工。
@@ -166,7 +168,9 @@
   它的作用域被取消，上传的结果被丢弃，报告停在「未发送」，没有任何报错（模拟器上第一次发送就这样「失败」，日志里没有请求）。
   规则：上传、写入这类动作放在应用作用域（`graph.appScope`），状态记录用 `NonCancellable`（`CrashReporter.upload`，有测试）；弹窗回调不依赖弹窗自己的组合作用域。
 - **`LazyColumn` 里先存在的项会成为滚动锚点。** 详情页数据没到时只有末尾间距项（key `end`），数据到了在它前面插入内容，列表为保持该项位置，页面一打开就滚到最底。
-  规则：依赖数据的页面，末尾间距项和内容同在 `if (data != null)` 里；`StateFlow` 的初始值尽量从内存里已有的数据算出，别先给空。
+  搜索页也中过：快捷筛选先在，「最近搜索」从数据库读到后插在它上面，键盘弹出时整组被顶到屏幕外，看起来像没有历史。
+  规则：依赖数据的页面，末尾间距项和内容同在 `if (data != null)` 里；`StateFlow` 的初始值尽量从内存里已有的数据算出，别先给空。「还没读到」用 `null` 和「没有」分开，
+  没读到时一组都不放（`SearchUiState.history`，测试 `SearchScreenTest`）。
 - **`PageScaffold(largeTitle = false)` 曾经把整页的上滑吞掉。** 内容容器无条件挂了 `nestedScroll(MiuixScrollBehavior().nestedScrollConnection)`，
   但 `SmallTopAppBar` 没有拿到这个 behavior，它的 `heightOffsetLimit` 一直是默认的 `-Float.MAX_VALUE`：`onPreScroll` 把每次上滑都当成
   「折叠标题栏」消费掉，内容拿到 0。阅读页（纯文本邮件也不能向下滚）、邮件源码、写信等所有 `largeTitle = false` 的可滚动页面都中招。
@@ -179,6 +183,11 @@
 - **别改 Chromium 给 WebView 量出来的高度，哪怕 1 px。** 让邮件 WebView 的 `onMeasure` 结果与 Chromium 自己的不同，它就退出 wrap-content 模式，
   按新高度重新排版，文档随之变高，再量再变高（实测 38 335 → 88 813 → 120 000 px）。规则：只在 `onDraw` 里比较 `contentHeight * scale` 与已量高度，
   差超过容差再 `requestLayout()`，由 Chromium 重新量；`computeVerticalScrollRange()` 在视图被改高后会跟着涨，不能当内容高度。
+- **给 `loadDataWithBaseURL` 传 http(s) 地址，wrap-content 的 WebView 要空白半秒才出正文。** 真机 trace 里 6 次「创建 → 第一次绘制」都是 564–575 ms，与邮件大小无关：
+  Chromium 对地址是 http(s) 的文档推迟提交第一帧，直到画出内容或满 500 ms（paint holding，`LocalFrameView`）；而高度为 0 的视图什么也画不出，高度又要等第一帧提交才报上来。
+  规则：用 `null`（`about:blank`）加载，相对地址用文档里的 `<base>` 解决；时间总是同一个整数附近时先怀疑有定时器，不要先去优化内容。
+- **页面重建后滚动位置回到顶部，因为正文是异步的。** 页面被两层以上的页面盖住、旋转、切换深色都会重建；`ScrollState` 恢复了位置，但第一次测量时 WebView 还是 0 高，
+  位置被夹到 `maxValue`，内容回来后也不会再滚回去。规则：高度异步得出的内容，把上次的高度存进 `rememberSaveable` 并先占住（`BodyHeight`），不要只恢复滚动位置。
 - **WebView 的算法变暗不会把 `#fff` 变成纯黑，而是 `#121212`。** 发件人只要写了一句 `background:#fff`，深色下邮件就是黑页面上的一个灰盒子；
   自己的基础 CSS 写白底也一样。规则：基础 CSS 不写背景，只有白底的邮件由 `HtmlPreparer` 让背景透明；深色效果用截图取像素核对，肉眼分不出 #000 和 #121212。
 - **`Row(horizontalArrangement = spacedBy(n))` 里的空 `FlowRow`（没有任何子项）仍占一个间距**，行尾的邮箱名因此缩进 8dp。
@@ -249,12 +258,18 @@
   规则：发送、关闭、切到后台前先调 `ComposeFormState.commit()` / `pushText()`，再读 ViewModel 的状态。
 - **放在 `key(generation)` 里的「只做一次」效果会随表单重建再做一次。** 写信页撤销发送后服务端副本重新载入，表单重建，「打开时聚焦」又跑一遍，键盘自己弹起来。
   规则：一次性的标记放在 `key` 外面（页面级 `rememberSaveable`）。
+- **miuix 的底部弹层和对话框关完时会收键盘，不管键盘是谁弹的。** 从弹层里点「回复」，写信页在弹层还在关的时候就聚焦并弹出键盘，约 450 ms 后弹层消失，`MiuixPopupUtils` 看到键盘占着位置就 `hide()`。
+  单独渲染写信页的测试看不出来：要有正在关闭的弹层，还要把键盘的 insets 派发给窗口（`ComposeKeyboardTest`）。规则：从弹层打开、又要弹键盘的页面，等弹层关完再聚焦；弹层关闭期间它还盖着页面，触摸也到不了下面。
 - **同一行里的中文标签和英文内容，内边距相同也对不齐。** 中文走后备字体，行更高、基线更低（16 sp 时差约 4 dp）；`lineHeight` 的首尾又默认被裁掉。
   规则：标签与内容用 `alignByBaseline()`；高度不能随文字变化的地方（占位的一行、富文本的每一段）给固定高度或 `LineHeightStyle(Center, Trim.None)`。
 - **下拉刷新把「向下拖」全部吃掉，收起的大标题再也拉不开。** `PullToRefresh` 在列表和 `PageScaffold` 之间，列表到顶后的剩余位移先到它手里；只有滚到顶、点标签回顶时标题才展开，截图里一直是小标题才发现。
   规则：页面有可折叠标题时传 `PullToRefresh(topAppBarScrollBehavior = LocalPageScrollBehavior.current)`；提示语用 `pullRefreshTexts()`，miuix 默认的是英文。
 - **设了 `lineHeight` 加 `LineHeightStyle(Center, Trim.None)`，中文行仍比拉丁行高 1–2 dp，列表里各行高矮不齐。** 回退字体（中文、emoji、箭头）的行距由 `StaticLayout` 另算，不受行高样式约束。
   规则：要求等高的行用 `Modifier.layout` 直接报「行高 × 行数」，文字居中放进去（`ThreadRow` 的 `Line`），不要用固定 dp（字体缩放会裁字）。
+- **给第三方组件的静态 `CompositionLocal` 传了每次新建的对象，它下面的所有内容每次都强制重组，连参数没变的也不例外。** Markdown 库的链接表、图片加载器都是 `staticCompositionLocalOf`，
+  默认参数每次新建一个，流式回答因此每 50 ms 整篇重组。规则：用第三方组件前看它提供了哪些 `CompositionLocal`、哪些是静态的；给静态的传常量，会变的内容放进它持有的快照状态里。
+- **`LaunchedEffect(text) { parse(text) }` 在 `text` 变得比解析快时永远解析不完**（每次变化都取消重来）。规则：高频输入用一个长期协程
+  `snapshotFlow { latest }.collect { }`（收集慢时自然跳过中间值），不要用键重启。
 
 ## 网络与接口
 
@@ -357,3 +372,12 @@
 - **检验「第一帧就在末尾」的测试，最后一行必须比屏幕高、并记录哪些行被组合过。** 最后一行比屏幕矮时，从「最后一行、偏移 0」开始也会被列表夹到末尾，
   把初始偏移改成 0 测试照样通过。规则：滚动类测试写完后故意弄坏实现（偏移 0、关掉跟随、去掉最小高度）确认会红；
   「从没显示过开头」用组合记录（`SideEffect` 里记 key）断言，不要只看最后的位置（后续效果会把位置纠正过来）。
+- **数「重画了几次」的测试用 `view.draw(Canvas(bitmap))`，次数永远偏多。** 位图画布没有 RenderNode，每一层每次都从头执行绘制代码，改没改都是红的。
+  规则：录进 `RenderNode("window").beginRecording()`，和真实窗口一样只重录失效的层（`GlassRedrawTest`）。Robolectric 的原生渲染编译不了玻璃和圆角的 AGSL
+  （`cannot swizzle value of type 'shader'`、`'color' is not a valid layout qualifier`），这类测试加 `sdk = [32]`，走没有 RuntimeShader 的分支。
+- **`mainClock.autoAdvance = false` 时，`runOnUiThread { 改状态 }` 之后直接推进时钟，界面不会变。** 快照的变更通知还在主线程队列里。
+  规则：改完先 `waitForIdle()`（时钟不会走），再 `advanceTimeBy`。
+- **拿几小时前量的旧数字当「改前」，得出了不存在的改善。** 收件箱滚动的 p95 从 23 ms「降」到 14 ms，把旧包重新装上再量也是 15 ms：变的是手机的状态，不是代码。
+  规则：改前改后的包交替安装、同一时段各量至少三轮，范围重叠就算没有变化；没这样量过之前不对外说「变快了」。
+- **从 trace 推断「哪个页面重组了」时，只看时间先后会认错页面。** 返回后 700 ms 的 41 ms 长帧先被当成收件箱列表重组，其实是首页：它在返回动画的最后一帧才重新进入组合。
+  规则：对照帧里的线索（`compose:pager`、`insertMovableContent`、`onForgotten`），再用一个只记录进入和离开组合的小测试跑一遍同样的导航。

@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
@@ -25,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.core.app.ApplicationProvider
 import app.damail.android.core.data.AppGraph
+import app.damail.android.core.data.cache.CacheDao
+import app.damail.android.core.data.cache.CacheEntry
 import app.damail.android.core.data.cache.JsonCache
 import app.damail.android.core.model.AccountSummary
 import app.damail.android.core.model.Folder
@@ -56,6 +59,8 @@ import app.damail.android.core.ui.theme.DamailTheme
 import app.damail.android.feature.mail.FakeCacheDao
 import app.damail.android.feature.mail.data.MailRepository
 import app.damail.android.feature.mail.threads
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -125,6 +130,16 @@ private class SearchActionsApi : MailActionsApi {
     override suspend fun syncAccount(accountId: Long) = SyncResponse()
 }
 
+/** A cache whose search history can be made to take a while: until [historyRead] is completed. */
+private class SlowHistoryDao(private val dao: CacheDao = FakeCacheDao()) : CacheDao by dao {
+    @Volatile var historyRead: CompletableDeferred<Unit>? = null
+
+    override suspend fun get(key: String): CacheEntry? {
+        if (key == "search:history") historyRead?.await()
+        return dao.get(key)
+    }
+}
+
 /** The search page on a scripted API: field at the bottom, suggestions, results, conditions, scope and AI search. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")
@@ -132,13 +147,15 @@ class SearchScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val api = SearchMailApi()
     private val actions = SearchActionsApi()
+    private val dao = SlowHistoryDao()
+    private val repo = MailRepository(api, actions, JsonCache(dao, DamailJson))
     private lateinit var graph: AppGraph
     private lateinit var backStack: NavBackStack
     private lateinit var navigator: Navigator
 
     @Before fun setUp() {
         graph = AppGraph(ApplicationProvider.getApplicationContext<Context>(), isDebug = false, versionName = "test")
-        graph.singleton(MailRepository::class) { MailRepository(api, actions, JsonCache(FakeCacheDao(), DamailJson)) }
+        graph.singleton(MailRepository::class) { repo }
     }
 
     private fun show(scope: MailFilter = MailFilter()) = compose.setContent {
@@ -174,6 +191,27 @@ class SearchScreenTest {
         val bounds = compose.onNodeWithContentDescription("Close search").getBoundsInRoot()
         assertTrue("close button ends at ${bounds.bottom} of ${page.height}", page.bottom - bounds.bottom < 60.dp)
         assertEquals(48.dp.value, bounds.height.value, 0.5f)
+    }
+
+    /** The history is read from the database after the page is there; a list keeps its first row where it is (docs/mistakes.md). */
+    @Test
+    @Config(qualifiers = "w411dp-h500dp-xxhdpi")
+    fun `recent searches that arrive late are in sight`() {
+        runBlocking { repo.pushHistory("invoice") }
+        val read = CompletableDeferred<Unit>()
+        dao.historyRead = read
+        show()
+        repeat(5) {
+            compose.waitForIdle()
+            Thread.sleep(20)
+        }
+        read.complete(Unit)
+        repeat(5) {
+            compose.waitForIdle()
+            Thread.sleep(20)
+        }
+        compose.onNodeWithText("Recent searches").assertIsDisplayed()
+        compose.onNodeWithText("invoice").assertIsDisplayed()
     }
 
     @Test fun `the round button closes the page`() {

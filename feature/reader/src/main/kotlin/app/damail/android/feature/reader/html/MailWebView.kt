@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.util.trace
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
@@ -33,15 +34,12 @@ import java.io.IOException
 import kotlin.math.roundToInt
 import android.graphics.Color as AndroidColor
 
-/** The document's own address: the placeholder host, so relative URLs in the mail can never reach anywhere real. */
-private const val DOCUMENT_URL = "https://${HtmlPreparer.INLINE_HOST}/"
-
 /**
  * Renders one message's prepared HTML (docs/spec/security.md). JavaScript, file and content access
  * are off; the client below decides every navigation and every sub-resource. The view is exactly as
  * tall as its document ([ContentWebView]), so the page scrolls as a whole instead of nesting a second
  * scroller. One instance exists per expanded message and is destroyed when the message collapses or
- * the screen closes; it never lives in a recycled lazy item.
+ * the screen closes; it never lives in a recycled lazy item. [onLoaded]: the whole document, pictures included, is there.
  */
 @Composable
 internal fun MailWebView(
@@ -50,6 +48,7 @@ internal fun MailWebView(
     policy: ResourcePolicy,
     inlineTypes: Map<Int, String>,
     onLink: (String) -> Unit,
+    onLoaded: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val graph = LocalAppGraph.current
@@ -62,16 +61,20 @@ internal fun MailWebView(
     // The WebView's notion of dark follows the app theme, which is fixed at creation.
     key(dark, generation) {
         AndroidView(
-            factory = { context -> createMailWebView(context, dark, client) },
+            factory = { context -> trace("MailWebView.create") { createMailWebView(context, dark, client) } },
             update = { view ->
                 client.messageId = messageId
                 client.policy = policy
                 client.inlineTypes = inlineTypes
                 client.onLink = onLink
+                client.onLoaded = onLoaded
                 view.settings.textZoom = (fontScale * PERCENT).roundToInt()
                 if (view.tag !== document) {
                     view.tag = document
-                    view.loadDataWithBaseURL(DOCUMENT_URL, document, "text/html", "utf-8", null)
+                    // No address (about:blank), never an http(s) one: Chromium holds the first frame of such a page back until
+                    // something is painted, 500 ms at most, and a view without a height paints nothing. The height only comes
+                    // with that frame, so every mail would stand empty for half a second (docs/mistakes.md).
+                    trace("MailWebView.load") { view.loadDataWithBaseURL(null, document, "text/html", "utf-8", null) }
                 }
             },
             onRelease = { view ->
@@ -140,7 +143,11 @@ internal class MailWebClient(private val http: OkHttpClient) : WebViewClient() {
 
     @Volatile var onLink: (String) -> Unit = {}
 
+    var onLoaded: () -> Unit = {}
+
     var onRendererGone: () -> Unit = {}
+
+    override fun onPageFinished(view: WebView, url: String?) = onLoaded()
 
     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
         onRendererGone()

@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,14 +71,12 @@ import app.damail.android.core.ui.R as UiR
 @Composable
 internal fun SearchScreen(scope: MailFilter) {
     val vm = graphViewModel { graph -> SearchViewModel(graph.mailRepository(), scope) }
-    val uiState = vm.state.collectAsStateWithLifecycle()
-    val ui = uiState.value
+    val ui = vm.state.collectAsStateWithLifecycle().value
     val list = ui.list
     val lang = rememberSearchLang()
     val navigator = LocalNavigator.current
     val keyboard = LocalSoftwareKeyboardController.current
     val pop = rememberPop()
-    val selection = remember(uiState) { derivedStateOf { uiState.value.list.selected } }
     val aiMode = ui.ai !is AiState.Off
     val selecting = list.selecting && !aiMode && ui.submitted.isNotEmpty()
 
@@ -159,7 +155,8 @@ internal fun SearchScreen(scope: MailFilter) {
     val groups =
         remember(input.text, input.selection.start, lang, ui.nav, ui.history) {
             val cursor = input.selection.start
-            listOfNotNull(wordSearches(input.text, cursor)) + suggestions(input.text, cursor, lang, ui.nav, ui.history)
+            val history = ui.history ?: return@remember emptyList()
+            listOfNotNull(wordSearches(input.text, cursor)) + suggestions(input.text, cursor, lang, ui.nav, history)
         }
     val conditions =
         remember(ui.submitted, aiMode, suggestionsShown, lang) {
@@ -248,7 +245,7 @@ internal fun SearchScreen(scope: MailFilter) {
                         onPlain = ::search,
                     )
 
-                else -> PlainResults(vm, ui, selection, padding)
+                else -> PlainResults(vm, ui, padding)
             }
         }
     }
@@ -275,7 +272,7 @@ internal fun SearchScreen(scope: MailFilter) {
 
 /** The only place that calls the shared thread list. */
 @Composable
-private fun PlainResults(vm: SearchViewModel, ui: SearchUiState, selection: State<Set<String>>, contentPadding: PaddingValues) {
+private fun PlainResults(vm: SearchViewModel, ui: SearchUiState, contentPadding: PaddingValues) {
     val navigator = LocalNavigator.current
     val haptics = LocalHapticFeedback.current
     val rowCallbacks =
@@ -298,7 +295,6 @@ private fun PlainResults(vm: SearchViewModel, ui: SearchUiState, selection: Stat
         state = ui.list,
         context = ui.context,
         nav = ui.nav,
-        selection = selection,
         contentPadding = contentPadding,
         rowCallbacks = rowCallbacks,
         onRefresh = vm::refresh,

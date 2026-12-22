@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -158,7 +159,8 @@ internal fun ContactsContent(
     ) { padding ->
         WithSnackbar(snackbars, padding) {
             PullRefresh(onRefresh = onRefresh, contentPadding = padding) {
-                val listState = rememberLazyListState()
+                // Another list starts at its top.
+                val listState = key(state.shown) { rememberLazyListState() }
                 LoadMoreAtEnd(listState, state.hasMore, onLoadMore)
                 LazyColumn(state = listState, contentPadding = rememberListPadding(padding)) {
                     when {
@@ -169,8 +171,10 @@ internal fun ContactsContent(
                         }
 
                         else -> {
-                            if (state.error != null) {
-                                item(key = "refresh-error", contentType = "error-line") { ErrorLine(state.error.userMessage(), onRetry) }
+                            // Always there, empty or not: a list keeps its first row in place, so a row added above it would be
+                            // behind the title.
+                            item(key = "refresh-error", contentType = "error-line") {
+                                state.error?.let { ErrorLine(it.userMessage(), onRetry) }
                             }
                             if (contacts.isEmpty()) {
                                 item(key = "empty", contentType = "empty") { InlineEmpty(stringResource(emptyText(state))) }
@@ -178,7 +182,7 @@ internal fun ContactsContent(
                                 itemsIndexed(contacts, key = { _, it ->
                                     it.address
                                 }, contentType = { _, _ -> "contact" }) { index, contact ->
-                                    ContactItem(contact, state.query.sort, divider = index < contacts.lastIndex) {
+                                    ContactItem(contact, state.shown.sort, divider = index < contacts.lastIndex) {
                                         sheetAddress = contact.address
                                         showSheet = true
                                     }
@@ -227,8 +231,8 @@ internal fun ContactsContent(
 }
 
 private fun emptyText(state: ContactsUiState): Int = when {
-    state.query.text.isNotBlank() -> R.string.people_contacts_no_match
-    state.query.ignoredOnly -> R.string.people_contacts_no_ignored
+    state.shown.text.isNotBlank() -> R.string.people_contacts_no_match
+    state.shown.ignoredOnly -> R.string.people_contacts_no_ignored
     else -> R.string.people_contacts_empty
 }
 

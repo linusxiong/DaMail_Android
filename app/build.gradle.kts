@@ -67,7 +67,27 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
         }
+        // What users get, but installable next to the other builds and open to profilers (docs/spec/performance.md).
+        create("perf") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug.perf" + providers.gradleProperty("damail.idSuffix").getOrElse("")
+            versionNameSuffix = "-perf"
+            signingConfig = signingConfigs.getByName("debug")
+            isProfileable = true
+            matchingFallbacks += "release"
+            // For tools/perf/baseline-profile.py: a profile is recorded with the names of the source, R8 renames it in each build.
+            if (providers.gradleProperty("damail.unminified").isPresent) {
+                isMinifyEnabled = false
+                isShrinkResources = false
+            }
+        }
     }
+
+    // The perf build is a release build: its sources too.
+    sourceSets
+        .getByName("perf")
+        .kotlin.directories
+        .add("src/release/kotlin")
 
     buildFeatures { buildConfig = true }
 

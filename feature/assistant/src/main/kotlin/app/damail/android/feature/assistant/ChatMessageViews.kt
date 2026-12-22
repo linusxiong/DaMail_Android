@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -67,6 +69,8 @@ internal class ChatActions(
     val markdown: MarkdownStyle,
     val onOpenThread: (String) -> Unit,
     val onCitation: (Long) -> Unit,
+    /** The email behind a citation if it was looked up before, for the first frame of its row. */
+    val known: (Long) -> AssistantMessageRef?,
     /** The email behind a citation for the sources list; null when it is gone or the lookup failed. */
     val lookup: suspend (Long) -> AssistantMessageRef?,
     val onCopy: (String) -> Unit,
@@ -172,7 +176,7 @@ private fun AssistantAnswer(message: ChatMessage, isLast: Boolean, actions: Chat
         }
         if (m.content.isNotEmpty()) {
             val cited = remember(m.content) { citedMessageIds(m.content) }
-            AnswerSources(cited, actions.lookup, actions.onCitation)
+            AnswerSources(cited, actions.known, actions.lookup, actions.onCitation)
             AnswerActions(m.content, canRegenerate = isLast && failure == null, actions)
         }
     }
@@ -200,20 +204,34 @@ private fun Thinking() {
     }
 }
 
-/** A dot that pulses under the text while the answer is still coming, like Claude's; gone when it finishes. */
+/**
+ * A dot that pulses under the text while the answer is still coming, like Claude's; gone when it finishes. It stands
+ * still while it is out of sight: a long answer grows on below the screen, and a pulse nobody sees would still have the
+ * whole page drawn again on every frame.
+ */
 @Composable
 private fun StreamingDot() {
-    val transition = rememberInfiniteTransition(label = "streaming dot")
-    val alpha by transition.animateFloat(
-        initialValue = DOT_ALPHA_LOW,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(DOT_PULSE_MILLIS, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "streaming dot alpha",
-    )
+    var inSight by remember { mutableStateOf(false) }
+    val alpha = if (inSight) rememberPulse() else null
     val color = MiuixTheme.colorScheme.onSurface
     // The alpha is read while drawing, so the pulse never recomposes the row.
-    Box(Modifier.padding(vertical = 4.dp).size(DOT_SIZE).graphicsLayer { this.alpha = alpha }.background(color, CircleShape))
+    Box(
+        Modifier
+            .padding(vertical = 4.dp)
+            .size(DOT_SIZE)
+            .onVisibilityChanged { inSight = it }
+            .graphicsLayer { this.alpha = alpha?.value ?: DOT_ALPHA_LOW }
+            .background(color, CircleShape),
+    )
 }
+
+@Composable
+private fun rememberPulse(): State<Float> = rememberInfiniteTransition(label = "streaming dot").animateFloat(
+    initialValue = DOT_ALPHA_LOW,
+    targetValue = 1f,
+    animationSpec = infiniteRepeatable(tween(DOT_PULSE_MILLIS, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+    label = "streaming dot alpha",
+)
 
 /** One short line, never a wall of text: the server's AI errors can carry a whole upstream response. */
 @Composable

@@ -73,6 +73,25 @@ class AnalyticsViewModelTest {
     }
 
     @Test
+    fun theChartsStayUntilTheNewRangeArrives() = runTest(timeout = 30.seconds) {
+        TestServer().use { server ->
+            serveRanges(server)
+            val vm = models.track(AnalyticsViewModel(repository(server), initialDays = 30))
+
+            vm.state.test(timeout = 10.seconds) {
+                var state = awaitItem()
+                while (state.analytics == null || state.refreshing) state = awaitItem()
+
+                vm.selectRange(7)
+                while (state.days != 7) state = awaitItem()
+                assertEquals(30, state.analytics?.days)
+                while (state.analytics?.days != 7) state = awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    @Test
     fun selectingTheCurrentRangeDoesNotRefetch() = runTest(timeout = 30.seconds) {
         TestServer().use { server ->
             serveRanges(server)

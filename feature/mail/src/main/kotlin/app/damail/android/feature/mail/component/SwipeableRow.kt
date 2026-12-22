@@ -202,7 +202,7 @@ internal class RowSwipe(
             return
         }
         if (armed) {
-            run(commit ?: return close())
+            run(commit ?: return close(), velocity)
             return
         }
         val fling = with(density) { FlingVelocity.toPx() }
@@ -211,8 +211,8 @@ internal class RowSwipe(
         if (open) animateTo(openWidth(side) * side, velocity) else close(velocity)
     }
 
-    /** Does what a tapped button or a full swipe stands for; a row that is about to go slides out first. */
-    fun run(button: SwipeButton) {
+    /** Does what a tapped button or a full swipe (let go at [velocity]) stands for; a row that is about to go slides out first. */
+    fun run(button: SwipeButton, velocity: Float = 0f) {
         group.release(this)
         if (!button.removes) {
             button.onClick()
@@ -223,7 +223,9 @@ internal class RowSwipe(
         job?.cancel()
         job =
             scope.launch {
-                slide(width * side, 0f)
+                // On with the speed of the finger, and done once nothing of the row is left to see: a spring creeps through
+                // its last pixels for longer than it took to get there, and only then would the gap close.
+                slide(width * side, (velocity * side).coerceAtLeast(0f) * side, threshold = width * GONE_FRACTION)
                 button.onClick()
                 // Normally the row is gone by now. If the list kept it, bring it back.
                 delay(COME_BACK_MILLIS)
@@ -243,10 +245,10 @@ internal class RowSwipe(
         job = scope.launch { slide(target, velocity) }
     }
 
-    private suspend fun slide(target: Float, velocity: Float) {
-        animate(offset, target, velocity, spring(dampingRatio = 0.9f, stiffness = 420f, visibilityThreshold = 0.5f)) { value, _ ->
+    private suspend fun slide(target: Float, velocity: Float, threshold: Float = 0.5f) {
+        animate(offset, target, velocity, spring(dampingRatio = 0.9f, stiffness = 420f, visibilityThreshold = threshold)) { value, _ ->
             // A spring may overshoot; the buttons of the other side must not flash up when a row closes.
-            move(if (target == 0f && value * side < 0) 0f else value)
+            move(if (target == 0f && value * side < 0) 0f else value.coerceIn(-width, width))
         }
     }
 
@@ -261,6 +263,9 @@ internal class RowSwipe(
 
     private companion object {
         const val COME_BACK_MILLIS = 600L
+
+        /** Part of the width from the edge at which a row that slides out counts as gone. */
+        const val GONE_FRACTION = 0.01f
     }
 }
 

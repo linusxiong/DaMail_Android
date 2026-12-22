@@ -36,6 +36,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import top.yukonga.miuix.kmp.nav.core.NavBackStack
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * The whole screen on the real network and cache stack against MockWebServer: it must load, show the
@@ -52,6 +54,9 @@ class ThreadScreenSmokeTest {
     private val server = MockWebServer()
     private val requests = mutableListOf<String>()
 
+    /** Threads are answered once this is open. */
+    private val answer = CountDownLatch(1)
+
     @Before fun setUp() {
         val body = DamailJson.encodeToString(
             MailThread.serializer(),
@@ -61,6 +66,7 @@ class ThreadScreenSmokeTest {
             object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
                     synchronized(requests) { requests += "${request.method} ${request.url.encodedPath}" }
+                    if (request.url.encodedPath.startsWith("/api/v1/threads/")) answer.await(TIMEOUT, TimeUnit.MILLISECONDS)
                     val json = if (request.url.encodedPath.startsWith("/api/v1/threads/")) body else """{"updated":1}"""
                     return MockResponse.Builder().addHeader("Content-Type", "application/json").body(json).build()
                 }
@@ -71,6 +77,13 @@ class ThreadScreenSmokeTest {
     @After fun tearDown() = server.close()
 
     private fun show(order: List<String> = emptyList()): Navigator {
+        answer.countDown()
+        val navigator = open(order)
+        compose.waitUntil(timeoutMillis = TIMEOUT) { compose.onAllNodesWithText("Subject").fetchSemanticsNodes().isNotEmpty() }
+        return navigator
+    }
+
+    private fun open(order: List<String> = emptyList()): Navigator {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val graph = AppGraph(context, isDebug = false, versionName = "test")
         runBlocking { graph.sessionStore.save(Session(server.url("/").toString(), 1, "tester")) }
@@ -82,7 +95,6 @@ class ThreadScreenSmokeTest {
                 DamailTheme { ThreadScreen(Route.Thread("t1")) }
             }
         }
-        compose.waitUntil(timeoutMillis = TIMEOUT) { compose.onAllNodesWithText("Subject").fetchSemanticsNodes().isNotEmpty() }
         return navigator
     }
 
@@ -101,7 +113,7 @@ class ThreadScreenSmokeTest {
         }
     }
 
-    @Test fun `a conversation shows its subject once, the count above it, and reads the unread message`() {
+    @Test fun `a conversation shows its subject once, the count in the bar, and reads the unread message`() {
         show()
         compose.onAllNodesWithText("Subject").assertCountEquals(1)
         compose.onNodeWithText("2 messages").assertExists()
@@ -143,6 +155,26 @@ class ThreadScreenSmokeTest {
         // Replaced, not pushed: back still leads to the list.
         assertEquals(2, navigator.backStack.size)
         assertEquals(listOf("t0", "t1"), navigator.threadOrder)
+    }
+
+    @Test fun `the toolbar is there while the conversation loads, and waits for it`() {
+        val navigator = open()
+        compose.onNodeWithContentDescription("Delete").performClick()
+        compose.onNodeWithContentDescription("Reply").performClick()
+        compose.onNodeWithContentDescription("Move to mailbox…").performClick()
+        compose.waitForIdle()
+        assertEquals(Route.Thread("t1"), navigator.current())
+        compose.onAllNodesWithText("Forward").assertCountEquals(0)
+        answer.countDown()
+        waitForText("Subject")
+        compose.onNodeWithContentDescription("Reply").performClick()
+        waitForText("Forward")
+    }
+
+    @Test fun `the next conversation of the list is fetched ahead`() {
+        show(order = listOf("t0", "t1", "t2"))
+        await("the next conversation") { requested("GET /api/v1/threads/t2") }
+        assertTrue(!requested("GET /api/v1/threads/t0"))
     }
 
     @Test fun `without a list there are no arrows`() {

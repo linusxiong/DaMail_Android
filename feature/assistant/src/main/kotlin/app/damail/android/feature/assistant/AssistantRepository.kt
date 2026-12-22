@@ -61,6 +61,9 @@ interface AssistantGateway {
     suspend fun threadSubject(threadId: String): String
 
     suspend fun cited(messageId: Long): AssistantMessageRef
+
+    /** The answer of an earlier [cited], for the first frame of a row; null when it was not asked yet. */
+    fun knownCited(messageId: Long): AssistantMessageRef?
 }
 
 /**
@@ -200,6 +203,8 @@ class AssistantRepository(
         citations[messageId]?.let { return it }
         return apiCall { api.message(messageId) }.also { citations[messageId] = it }
     }
+
+    override fun knownCited(messageId: Long): AssistantMessageRef? = citations[messageId]
 
     // ---- internals ----
 

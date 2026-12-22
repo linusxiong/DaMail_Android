@@ -44,8 +44,16 @@ keytool -genkeypair -v -keystore release.jks -alias damail -keyalg RSA -keysize 
   **待办**：发布工作流把它作为附件上传；GlitchTip 上的符号化也未做）。
 - 发布前检查：release 包里没有 `Crash now (debug)`、`Synthetic test crash`（`unzip -p app-release-unsigned.apk 'classes*.dex' | grep -c …` 应为 0）。
 
-## Baseline Profile（待办）
-新增 `:baselineprofile` 模块（需要模拟器），覆盖冷启动、收件箱滚动、打开会话。生成的 `baseline-prof.txt` 提交到仓库。
+## Baseline Profile 与 Startup Profile
+- 两个文本文件，提交到仓库：`app/src/main/baselineProfiles/baseline-prof.txt`（系统提前编译的方法）和 `startup-prof.txt`（冷启动用到的代码，R8 把它们排进第一个 dex）。
+  AGP 在每次构建里自己合并、按 R8 的混淆结果改名、打进 `assets/dexopt/`；不需要插件、测试模块或新依赖，也不影响 F-Droid 构建：同一份输入重复构建，
+  APK 逐字节相同（2026-12-21 用占位规则验证）。库自带的规则本来就在里面，这两个文件补上应用自己的代码和实际走到的库代码。
+- 生成（Android 13+ 的设备，不用 root，本地测试实例）：`tools/perf/baseline-profile.py`。它构建不混淆的 `perf` 包（`-Pdamail.unminified=true`）覆盖安装，
+  录冷启动，再录一遍操作：命令行给步骤（语法同 `frames.py`），或者不给步骤、手动操作完按回车。至少走到：收件箱滚动、分类切换、打开和关闭会话、上一封和下一封、
+  四个标签页及其滚动、写信页、助手对话、搜索、底部弹层。录完重新装回普通 `perf` 包。
+- 什么时候重录：每个次版本发布前，或界面有大改动之后。规则过时不会出错，只是失效的那几行不起作用。
+- 什么时候生效：从 F-Droid 源、GitHub 或应用内更新安装时，系统不会当场编译；`profileinstaller` 在首次启动后写入配置文件，等系统下一次空闲优化（通常是当晚充电时）才编译。
+  Startup Profile 的 dex 排列从第一次启动就有效。
 
 ## 应用内更新（ADR 0027）
 - 正式版读自建 F-Droid 源的 `index-v2.json`，所以**新版本在 GitHub Pages 部署完成后才会出现在应用里**；Pages 部署失败要重跑 `fdroid-repo`/`pages` 两个任务。

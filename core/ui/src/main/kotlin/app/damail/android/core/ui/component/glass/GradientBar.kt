@@ -64,21 +64,23 @@ private fun List<Pair<Float, Float>>.vertical(color: Color): Brush =
  */
 @Composable
 fun GradientBar(backdrop: Backdrop?, surface: Color, modifier: Modifier = Modifier, bar: @Composable () -> Unit) {
+    val source = if (backdrop != null) rememberGlassSource(backdrop) else null
     val bandModifier =
-        remember(backdrop, surface) {
-            if (backdrop != null) {
+        remember(source, surface) {
+            if (source != null) {
                 val mask = GradientBarStops.BlurMask.vertical(Color.Black)
                 val scrim = GradientBarStops.BlurScrim.vertical(surface)
-                Modifier.drawPlainBackdrop(
-                    backdrop = backdrop,
-                    shape = RectShape,
-                    effects = BarEffects,
-                    onDrawSurface = {
-                        // The bar's layer is offscreen: DstIn fades what is drawn so far (the blurred copy).
-                        drawRect(mask, blendMode = BlendMode.DstIn)
-                        drawRect(scrim)
-                    },
-                )
+                Modifier
+                    .drawPlainBackdrop(
+                        backdrop = source,
+                        shape = RectShape,
+                        effects = BarEffects,
+                        onDrawSurface = {
+                            // The bar's layer is offscreen: DstIn fades what is drawn so far (the blurred copy).
+                            drawRect(mask, blendMode = BlendMode.DstIn)
+                            drawRect(scrim)
+                        },
+                    ).then(source.tracker)
             } else {
                 Modifier.background(GradientBarStops.Flat.vertical(surface))
             }

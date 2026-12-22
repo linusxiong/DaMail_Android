@@ -1,5 +1,6 @@
 package app.damail.android.feature.compose
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -7,15 +8,18 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import app.damail.android.core.model.Address
@@ -65,13 +69,14 @@ class ComposeFormSmokeTest {
 
     private var left = 0
 
-    private fun show(vm: ComposeViewModel) {
-        rule.setContent {
-            DamailTheme(dynamicColor = false) {
-                // The root scaffold hosts dialogs and sheets, as in the app.
-                Scaffold { _ ->
-                    ComposePage(vm.state.collectAsState().value, vm, onLeave = { left++ }, onAttach = {}, onOpenThread = {})
-                }
+    private fun show(vm: ComposeViewModel) = rule.setContent { Page(vm) }
+
+    @Composable
+    private fun Page(vm: ComposeViewModel) {
+        DamailTheme(dynamicColor = false) {
+            // The root scaffold hosts dialogs and sheets, as in the app.
+            Scaffold { _ ->
+                ComposePage(vm.state.collectAsState().value, vm, onLeave = { left++ }, onAttach = {}, onOpenThread = {})
             }
         }
     }
@@ -103,6 +108,33 @@ class ComposeFormSmokeTest {
         rule.onNodeWithText("quoted").assertIsDisplayed()
         field("Subject:").performTextClearance()
         rule.onNodeWithText("New message").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the page opens over a few frames, header first`() {
+        val (vm, _) = viewModel(draft { copy(subject = "Hello there") })
+        rule.mainClock.autoAdvance = false
+        show(vm)
+        field("Subject:").assertIsDisplayed()
+        field("Message").assertDoesNotExist()
+        repeat(3) { rule.mainClock.advanceTimeByFrame() }
+        field("Message").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Attach").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a page that comes back is where it was`() {
+        val (vm, _) = viewModel(
+            draft {
+                copy(subject = "Hello", bodyHtml = List(60) { "<p>Line $it</p>" }.joinToString(""), quoteText = "The end")
+            },
+        )
+        val restoring = StateRestorationTester(rule)
+        restoring.setContent { Page(vm) }
+        rule.onNodeWithText("The end").performScrollTo()
+        val before = rule.onNodeWithText("The end").getBoundsInRoot().top
+        restoring.emulateSavedInstanceStateRestore()
+        assertEquals(before, rule.onNodeWithText("The end").getBoundsInRoot().top)
     }
 
     @Test
