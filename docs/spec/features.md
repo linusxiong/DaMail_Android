@@ -59,8 +59,8 @@
 | 发件邮箱与别名选择 | `GET /api/v1/accounts` | ✅ |
 | 收件人/抄送/密送：粘贴「姓名 <地址>, …」自动拆成胶囊，联系人补全，从联系人里挑选 | `GET /api/v1/contacts`、`GET /api/admin/contacts` | ✅ 挑选面板取前 100 个，其余靠搜索 |
 | 富文本编辑（ADR 0010）与 HTML 源码模式；签名、引用开关（签名内容在网页中编辑） | `GET /api/admin/accounts`（只读签名） | ✅ |
-| 附件上传（键盘上方的曲别针，系统选择器、流式上传、进度）/删除 | `POST/DELETE /api/v1/drafts/:id/attachments` | ✅ |
-| 发送（写信页内倒计时撤销条；离开页面后到发件箱撤销）、「⋯」里稍后发送（预设 + 滚轮选择）、跟进天数 | `POST /api/v1/drafts/:id/send`、`/cancel` | ✅ |
+| 附件上传（键盘上方的曲别针，系统选择器、流式上传、进度）/删除 | `POST/DELETE /api/v1/drafts/:id/attachments` | ✅ 去掉已上传的先确认 |
+| 发送（写信页内倒计时撤销条；离开页面后到发件箱撤销）、「⋯」里稍后发送（预设 + 滚轮选择）、跟进天数 | `POST /api/v1/drafts/:id/send`、`/cancel` | ✅ 没有主题、正文说有附件却没有时先问 |
 | mailto: 打开写信（RFC 6068：收件人、`cc`、`bcc`、`subject`、`body`；Intent 附加项作补充） | `Route.Compose`、`POST /api/v1/drafts` | ✅ 见 [0021](../adr/0021-mailto-links.md)；浏览器的 `ACTION_VIEW` 需要清单再加一个过滤器 |
 
 ## 发件箱（feature:outbox）

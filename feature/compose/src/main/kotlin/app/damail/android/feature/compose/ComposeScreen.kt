@@ -117,7 +117,7 @@ internal fun ComposeScreen(route: Route.Compose) {
 }
 
 /** Which sheet or dialog is over the page. */
-private enum class Overlay { Options, Schedule, Close, From, Delete, Reject, ToRich }
+private enum class Overlay { Options, Schedule, Close, From, Send, Delete, Reject, ToRich }
 
 @Composable
 internal fun ComposePage(
@@ -144,6 +144,8 @@ internal fun ComposePage(
         sheetClosed = true
     }
     var overlay by rememberSaveable { mutableStateOf<Overlay?>(null) }
+    // Kept while its dialog closes: by then the mail is on its way and there is nothing left to ask.
+    var question by rememberSaveable { mutableStateOf(SendQuestion.NoSubject) }
     var picking by rememberSaveable { mutableStateOf<RecipientField?>(null) }
     val focus = LocalFocusManager.current
     // The form usually arrives while the page is still sliding in, and all of it is too much for one frame: the header
@@ -159,15 +161,17 @@ internal fun ComposePage(
         }
     }
 
-    fun send(at: Instant? = null) {
-        form?.commit()
-        focus.clearFocus()
-        vm.send(at)
-    }
-
     fun show(next: Overlay) {
         focus.clearFocus()
         overlay = next
+    }
+
+    fun send() {
+        form?.commit()
+        focus.clearFocus()
+        val asked = vm.questionBeforeSending() ?: return vm.send()
+        question = asked
+        show(Overlay.Send)
     }
 
     PageScaffold(
@@ -220,7 +224,7 @@ internal fun ComposePage(
         }
         // Overlays live inside the scaffold: that is where miuix hosts popups, sheets and dialogs.
         if (ready != null && form != null && stage >= STAGE_ALL) {
-            Overlays(ready, vm, form, overlay, onOverlay = { overlay = it }, onSend = { send(it) }, onLeave = onLeave)
+            Overlays(ready, vm, form, overlay, question, onOverlay = { overlay = it }, onLeave = onLeave)
             val field = picking
             // Kept while the sheet slides out, when nothing is being picked any more.
             var shown by remember { mutableStateOf(RecipientField.To) }
@@ -299,8 +303,8 @@ private fun Overlays(
     vm: ComposeViewModel,
     form: ComposeFormState,
     overlay: Overlay?,
+    question: SendQuestion,
     onOverlay: (Overlay?) -> Unit,
-    onSend: (Instant) -> Unit,
     onLeave: () -> Unit,
 ) {
     val dismiss = { onOverlay(null) }
@@ -326,7 +330,17 @@ private fun Overlays(
         onDismiss = dismiss,
         onPick = { at ->
             dismiss()
-            onSend(at)
+            form.commit()
+            vm.send(at)
+        },
+    )
+    SendDialog(
+        show = overlay == Overlay.Send && ready.editable,
+        question = question,
+        onDismiss = dismiss,
+        onConfirm = {
+            dismiss()
+            vm.send()
         },
     )
     CloseSheet(
@@ -393,10 +407,30 @@ internal fun isScheduled(sendAt: String?): Boolean {
 }
 
 @Composable
+private fun SendDialog(show: Boolean, question: SendQuestion, onDismiss: () -> Unit, onConfirm: () -> Unit) = AppAlert(
+    show = show,
+    title = stringResource(
+        when (question) {
+            SendQuestion.NoSubject -> R.string.compose_ask_no_subject
+            SendQuestion.NoAttachment -> R.string.compose_ask_no_attachment
+            SendQuestion.NoSubjectNorAttachment -> R.string.compose_ask_no_subject_attachment
+            SendQuestion.Approve -> R.string.compose_ask_approve
+        },
+    ),
+    message = when (question) {
+        SendQuestion.NoAttachment, SendQuestion.NoSubjectNorAttachment -> stringResource(R.string.compose_ask_attachment_mentioned)
+        SendQuestion.NoSubject, SendQuestion.Approve -> null
+    },
+    confirmText = stringResource(R.string.compose_send),
+    onConfirm = onConfirm,
+    onDismissRequest = onDismiss,
+)
+
+@Composable
 private fun DeleteDialog(show: Boolean, sent: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) = AppAlert(
     show = show,
     title = stringResource(if (sent) R.string.compose_delete_sent_title else R.string.compose_delete_title),
-    message = if (sent) stringResource(R.string.compose_delete_sent_message) else null,
+    message = stringResource(if (sent) R.string.compose_delete_sent_message else R.string.compose_delete_message),
     confirmText = stringResource(CoreR.string.common_delete),
     onConfirm = onConfirm,
     onDismissRequest = onDismiss,
@@ -414,7 +448,8 @@ private fun RejectDialog(show: Boolean, onDismiss: () -> Unit, onConfirm: (Strin
         onDismissRequest = onDismiss,
         destructive = true,
     ) {
-        AlertTextField(note, { note = it }, stringResource(R.string.compose_reject_note), singleLine = false)
+        // No keyboard by itself: this opens from a sheet that is still closing and would put it away again.
+        AlertTextField(note, { note = it }, stringResource(R.string.compose_reject_note), singleLine = false, autoFocus = false)
     }
 }
 
@@ -423,7 +458,7 @@ private fun SwitchToRichDialog(show: Boolean, onDismiss: () -> Unit, onConfirm: 
     show = show,
     title = stringResource(R.string.compose_switch_rich_title),
     message = stringResource(R.string.compose_switch_rich_message),
-    confirmText = stringResource(CoreR.string.common_confirm),
+    confirmText = stringResource(R.string.compose_switch),
     onConfirm = onConfirm,
     onDismissRequest = onDismiss,
 )

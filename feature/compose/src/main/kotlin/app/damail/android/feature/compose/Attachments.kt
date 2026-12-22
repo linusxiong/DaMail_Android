@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,12 +22,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.damail.android.core.model.DraftAttachment
+import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.core.ui.component.PageMargin
+import app.damail.android.core.ui.component.rememberLast
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.userMessage
 import top.yukonga.miuix.kmp.basic.Icon
@@ -31,10 +38,15 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import app.damail.android.core.ui.R as CoreR
 
 /** The mail's files as small cards under the body, uploads that are still running last. */
 @Composable
 internal fun Attachments(ready: ComposeUiState.Ready, vm: ComposeViewModel) {
+    val focus = LocalFocusManager.current
+    // The path of the file the user wants to take off the mail, until they said yes or no.
+    var removing by rememberSaveable { mutableStateOf<String?>(null) }
+    RemoveFileDialog(ready, removing, onDismiss = { removing = null }, onConfirm = vm::removeAttachment)
     if (ready.attachments.isEmpty() && ready.uploads.isEmpty()) return
     val context = LocalContext.current
     Column(
@@ -46,7 +58,14 @@ internal fun Attachments(ready: ComposeUiState.Ready, vm: ComposeViewModel) {
                 name = file.filename,
                 detail = Formatter.formatShortFileSize(context, file.size),
                 icon = iconOf(file),
-                onRemove = if (ready.editable) ({ vm.removeAttachment(file.path) }) else null,
+                onRemove = if (!ready.editable) {
+                    null
+                } else {
+                    {
+                        focus.clearFocus()
+                        removing = file.path
+                    }
+                },
             )
         }
         ready.uploads.forEach { item ->
@@ -62,6 +81,25 @@ internal fun Attachments(ready: ComposeUiState.Ready, vm: ComposeViewModel) {
             )
         }
     }
+}
+
+/** The server deletes the file with it, and a forwarded one cannot be picked from the phone again. */
+@Composable
+private fun RemoveFileDialog(ready: ComposeUiState.Ready, path: String?, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    val current = ready.attachments.firstOrNull { it.path == path }.takeIf { ready.editable }
+    val file = rememberLast(current)
+    AppAlert(
+        show = current != null,
+        title = stringResource(R.string.compose_remove_title),
+        message = file?.filename,
+        confirmText = stringResource(CoreR.string.common_delete),
+        onConfirm = {
+            onDismiss()
+            file?.let { onConfirm(it.path) }
+        },
+        onDismissRequest = onDismiss,
+        destructive = true,
+    )
 }
 
 @Composable
