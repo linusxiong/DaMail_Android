@@ -16,6 +16,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -177,6 +180,35 @@ class ContactsViewModelTest {
                 val state = until { it.contacts?.first()?.ignored == true && !it.busy }
                 assertEquals(setOf("ann@example.com"), state.ignorePatterns)
                 assertTrue(state.contacts!![1].ignored.not())
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    @Test
+    fun anIgnoreListRequestedBeforeAChangeDoesNotUndoIt() = runTest(timeout = 30.seconds) {
+        TestServer().use { server ->
+            basicServer(server)
+            val changed = CountDownLatch(1)
+            val requests = AtomicInteger()
+            server.respondWith("GET", "/api/admin/ignored-senders") {
+                val old = """{"pattern":"old@example.com","createdAt":"2026-12-01T00:00:00.000Z"}"""
+                if (requests.getAndIncrement() == 0) {
+                    // Answered from the state before the change, delivered after it.
+                    changed.await(10, TimeUnit.SECONDS)
+                    "[$old]"
+                } else {
+                    """[$old,{"pattern":"ann@example.com","createdAt":"2026-12-02T00:00:00.000Z"}]"""
+                }
+            }
+            server.respond("POST", "/api/admin/ignored-senders", """{"pattern":"ann@example.com","removedInsights":0}""")
+            val vm = viewModel(server)
+            vm.state.test(timeout = 10.seconds) {
+                until { it.contacts != null && !it.refreshing }
+                vm.setIgnored("ann@example.com", true)
+                until { it.ignorePatterns == setOf("ann@example.com") }
+                changed.countDown()
+                until { it.ignorePatterns == setOf("old@example.com", "ann@example.com") }
                 cancelAndIgnoreRemainingEvents()
             }
         }

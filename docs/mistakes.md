@@ -305,10 +305,13 @@
 
 ## 测试
 
+- **偶发失败先当成真问题查，不要直接重跑。** `ContactsViewModelTest` 高负载时偶发「忽略名单为空」，原因不在测试：打开页面时请求的旧名单晚于用户的修改返回，把修改盖掉了。
+  规则：本地修改过的数据，修改之前发出的读取回来后要作废重取；用「先拦住第一个响应、改完再放行」的测试固定下来。
 - **ViewModel 测试在机器有负载时偶发 `CoroutinesInternalError … UnconfinedTestDispatcher … SubscriptionsRepository.load`**（`SubscriptionsViewModelTest` 的
   `filterChangeRequestsThatFilterAndKeepsCountsMeanwhile`、`alreadyUnsubscribedRowsCannotBeConfirmedAgain`，单独跑能过）。后一次的堆栈最里层是
   「Dispatchers.Main is accessed after resetMain」：上一个测试的 ViewModel 没人停，它没等完的请求在 `resetMain()` 之后才回到 Main，失败算在下一个测试头上。
   现在 `feature:people` 的 ViewModel 测试用 `ViewModelRule`：先取消并等待每个 ViewModel，再 `resetMain()`。旧写法重复 8 遍的对照没有复现，所以只堵住了这条路径，不能算证实修好。
+  2026-12-21 又在 `feature:home` 出现（失败算到了 `ReportsRepositoryTest` 头上），那里的三个 ViewModel 测试也改用 `ViewModelRule`；其余模块仍是旧写法。
   试过把 io 换成 `Dispatchers.IO`：`flowOn(io)` 的缓存流在 IO 线程上结束、回到 unconfined 的 Main，同类异常**每次**出现，已撤回。
   规则：走真 HTTP 的 ViewModel 测试在 `resetMain()` 之前停掉 ViewModel；看这类失败先翻到堆栈最里层的 `Caused by`，出错的往往是前一个测试。
 

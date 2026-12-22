@@ -71,6 +71,9 @@ class ContactsViewModel(
     private val eventChannel = Channel<ContactsEvent>(Channel.BUFFERED)
     private var loadJob: Job? = null
 
+    /** Counts changes to the ignore list made here; main thread only. */
+    private var patternChanges = 0
+
     val events: Flow<ContactsEvent> = eventChannel.receiveAsFlow()
 
     val state: StateFlow<ContactsUiState> =
@@ -153,12 +156,14 @@ class ContactsViewModel(
     fun setIgnored(address: String, ignored: Boolean) = change {
         if (ignored) {
             val result = repository.ignore(address)
+            patternChanges++
             core.update { it.copy(patterns = it.patterns + result.pattern) }
             patch(address) { it.copy(ignored = true) }
             eventChannel.trySend(ContactsEvent.Ignored(result.pattern, result.removedInsights))
         } else {
             val pattern = matchedIgnorePattern(address, core.value.patterns) ?: address.lowercase()
             repository.unignore(pattern)
+            patternChanges++
             core.update { it.copy(patterns = it.patterns - pattern) }
             if (pattern == address.lowercase()) {
                 patch(address) { it.copy(ignored = false) }
@@ -222,8 +227,12 @@ class ContactsViewModel(
 
     private suspend fun refreshPatterns() {
         try {
-            val patterns = repository.ignoredSenders().map { it.pattern.lowercase() }.toSet()
-            core.update { it.copy(patterns = patterns) }
+            // A list requested before a change was made does not contain it and would undo it here: ask again.
+            do {
+                val asked = patternChanges
+                val patterns = repository.ignoredSenders().map { it.pattern.lowercase() }.toSet()
+                if (asked == patternChanges) core.update { it.copy(patterns = patterns) }
+            } while (asked != patternChanges)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
