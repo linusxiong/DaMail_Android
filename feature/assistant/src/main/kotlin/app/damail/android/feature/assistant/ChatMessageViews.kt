@@ -69,6 +69,8 @@ internal class ChatActions(
     val markdown: MarkdownStyle,
     val onOpenThread: (String) -> Unit,
     val onCitation: (Long) -> Unit,
+    /** The email behind a citation if it was looked up before, for the first frame of its row. */
+    val known: (Long) -> AssistantMessageRef?,
     /** The email behind a citation for the sources list; null when it is gone or the lookup failed. */
     val lookup: suspend (Long) -> AssistantMessageRef?,
     val onCopy: (String) -> Unit,
@@ -174,7 +176,7 @@ private fun AssistantAnswer(message: ChatMessage, isLast: Boolean, actions: Chat
         }
         if (m.content.isNotEmpty()) {
             val cited = remember(m.content) { citedMessageIds(m.content) }
-            AnswerSources(cited, actions.lookup, actions.onCitation)
+            AnswerSources(cited, actions.known, actions.lookup, actions.onCitation)
             AnswerActions(m.content, canRegenerate = isLast && failure == null, actions)
         }
     }

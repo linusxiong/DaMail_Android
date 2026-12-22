@@ -253,6 +253,9 @@ class ChatViewModel(
         null
     }
 
+    /** What [citedMessage] already found for an email, without asking. */
+    fun knownCitedMessage(messageId: Long): AssistantMessageRef? = gateway.knownCited(messageId)
+
     /** Finds the thread of an email an answer cites; null when it is gone or the lookup failed. */
     suspend fun threadOfCitedMessage(messageId: Long): String? = citedMessage(messageId)?.threadId
 

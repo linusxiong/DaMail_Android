@@ -103,6 +103,8 @@ class FakeGateway : AssistantGateway {
         return subject
     }
 
+    override fun knownCited(messageId: Long): AssistantMessageRef? = null
+
     override suspend fun cited(messageId: Long): AssistantMessageRef = citations[messageId] ?: throw DamailException.Http(404, "not found")
 }
 

@@ -44,11 +44,13 @@ internal const val COLLAPSED_SOURCES = 3
  * The emails an answer cites, under the answer: a small label, then one row per email in the order the answer
  * numbered them. A row shows the number, the subject and "sender · date"; a tap opens the thread through
  * [onOpen]. Each row looks its email up on its own ([lookup], remembered by the repository), so only the rows
- * on screen cost a request: the first [COLLAPSED_SOURCES], the rest after "Show all".
+ * on screen cost a request: the first [COLLAPSED_SOURCES], the rest after "Show all". An email already looked up
+ * ([known]) is there on the first frame, so scrolling back to an answer does not flash placeholders.
  */
 @Composable
 internal fun AnswerSources(
     ids: List<Long>,
+    known: (Long) -> AssistantMessageRef?,
     lookup: suspend (Long) -> AssistantMessageRef?,
     onOpen: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -65,7 +67,7 @@ internal fun AnswerSources(
             fontWeight = FontWeight.Medium,
         )
         for (index in 0 until visible) {
-            key(ids[index]) { SourceRow(number = index + 1, id = ids[index], lookup = lookup, onOpen = onOpen) }
+            key(ids[index]) { SourceRow(number = index + 1, id = ids[index], known, lookup, onOpen) }
         }
         if (visible < ids.size) ShowAllRow(ids.size) { showAll = true }
     }
@@ -80,8 +82,14 @@ private sealed interface SourceState {
 }
 
 @Composable
-private fun SourceRow(number: Int, id: Long, lookup: suspend (Long) -> AssistantMessageRef?, onOpen: (Long) -> Unit) {
-    val state by produceState<SourceState>(SourceState.Loading, id, lookup) {
+private fun SourceRow(
+    number: Int,
+    id: Long,
+    known: (Long) -> AssistantMessageRef?,
+    lookup: suspend (Long) -> AssistantMessageRef?,
+    onOpen: (Long) -> Unit,
+) {
+    val state by produceState<SourceState>(known(id)?.let(SourceState::Ready) ?: SourceState.Loading, id, lookup) {
         value = lookup(id)?.let { SourceState.Ready(it) } ?: SourceState.Unavailable
     }
     val colors = MiuixTheme.colorScheme

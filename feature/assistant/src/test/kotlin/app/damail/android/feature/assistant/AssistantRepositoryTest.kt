@@ -364,8 +364,10 @@ class AssistantRepositoryTest {
     @Test
     fun `a cited email is looked up once`() = runBlocking {
         server.enqueue(json("""{"id":77,"threadId":"th-77","subject":"S"}"""))
+        assertNull(repo.knownCited(77))
         assertEquals("th-77", repo.cited(77).threadId)
         assertEquals("th-77", repo.cited(77).threadId)
+        assertEquals("th-77", repo.knownCited(77)?.threadId)
         assertEquals(1, server.requestCount)
     }
 

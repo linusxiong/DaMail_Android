@@ -61,6 +61,7 @@ class ChatMessageViewsTest {
                                     markdown = markdown,
                                     onOpenThread = { threads += it },
                                     onCitation = {},
+                                    known = { null },
                                     lookup = { id -> AssistantMessageRef(id, "thread-$id", "Subject $id", Sender("Sender $id", null), "") },
                                     onCopy = { copied += it },
                                     onShare = { shared += it },

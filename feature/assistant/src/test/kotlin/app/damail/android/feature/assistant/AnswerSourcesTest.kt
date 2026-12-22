@@ -10,6 +10,7 @@ import app.damail.android.core.model.AssistantMessageRef
 import app.damail.android.core.model.Sender
 import app.damail.android.core.ui.theme.DamailTheme
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -34,6 +35,8 @@ class AnswerSourcesTest {
     private val emails =
         (1L..5L).associateWith { email(it, "Subject $it", "Sender $it") }
 
+    private var known: (Long) -> AssistantMessageRef? = { null }
+
     private fun show(ids: List<Long>, lookup: suspend (Long) -> AssistantMessageRef? = { emails[it] }) {
         val recording: suspend (Long) -> AssistantMessageRef? = {
             looked += it
@@ -41,7 +44,7 @@ class AnswerSourcesTest {
         }
         compose.setContent {
             DamailTheme(dynamicColor = false) {
-                Scaffold { AnswerSources(ids, recording, onOpen = { opened += it }) }
+                Scaffold { AnswerSources(ids, known, recording, onOpen = { opened += it }) }
             }
         }
     }
@@ -81,6 +84,13 @@ class AnswerSourcesTest {
         compose.onNodeWithText("Subject 3").assertDoesNotExist()
         gate.complete(emails.getValue(3))
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Subject 3")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun `an email looked up before is there at once`() {
+        known = { emails[it] }
+        show(listOf(3)) { awaitCancellation() }
+        compose.onNodeWithText("Subject 3").assertIsDisplayed()
     }
 
     @Test

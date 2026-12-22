@@ -91,6 +91,7 @@ fun ChatScreen(route: Route.AssistantChat) {
                 markdown = markdown,
                 onOpenThread = { navigator.push(Route.Thread(it)) },
                 onCitation = openCitation,
+                known = vm::knownCitedMessage,
                 lookup = vm::citedMessage,
                 onCopy = { text ->
                     scope.launch {
