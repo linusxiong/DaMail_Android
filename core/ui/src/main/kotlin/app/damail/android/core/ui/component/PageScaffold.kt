@@ -75,6 +75,7 @@ object PageToolbarDefaults {
  *    they are, for pages that pass their own glass controls.
  *  - [bottomToolbar]: glass controls in a row over the bottom edge (`GlassIconButton`, `GlassGroup`,
  *    `GlassSearchButton`). The padding given to [content] already keeps the last row clear of it.
+ *  - [bottomBar]: a bar of its own height over the content (the chat's input); glass in it samples the page as well.
  *  - [barContent]: pinned under the title (the category tabs of the inbox).
  *  - [bottomInset]: tab roots pass the space the tab bar occupies.
  *
@@ -140,7 +141,9 @@ fun PageScaffold(
                 }
             }
         },
-        bottomBar = bottomBar,
+        bottomBar = {
+            CompositionLocalProvider(LocalPageBackdrop provides backdrop, LocalPageColor provides pageColor, content = bottomBar)
+        },
         floatingActionButton = floatingActionButton,
     ) { inner ->
         val direction = LocalLayoutDirection.current

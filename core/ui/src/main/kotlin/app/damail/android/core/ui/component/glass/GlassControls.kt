@@ -74,10 +74,15 @@ private const val DISABLED_ALPHA = 0.35f
 /**
  * Liquid glass behind a control: blurred, slightly refracted page content under a tint of the card color, a specular rim
  * and a soft shadow. Without a [backdrop] it is the tint, rim and shadow alone (nearly opaque). [tint] colors the
- * glass solid, for the one prominent action of a bar (send, an active filter).
+ * glass solid, for the one prominent action of a bar (send, an active filter). [shape] is for glass that can grow taller
+ * than a capsule should be (a text field); pass a remembered or top-level lambda, a new one rebuilds the effects.
  */
 @Composable
-fun Modifier.glass(backdrop: Backdrop? = LocalPageBackdrop.current, tint: Color = Color.Unspecified): Modifier {
+fun Modifier.glass(
+    backdrop: Backdrop? = LocalPageBackdrop.current,
+    tint: Color = Color.Unspecified,
+    shape: () -> Shape = CapsuleShape,
+): Modifier {
     val blur = LocalBlurEnabled.current
     val dark = LocalDarkTheme.current
     val sampled = blur && backdrop != null
@@ -88,7 +93,7 @@ fun Modifier.glass(backdrop: Backdrop? = LocalPageBackdrop.current, tint: Color 
     val rim = blur && isRuntimeShaderSupported()
     return this.drawBackdrop(
         backdrop = backdrop ?: emptyBackdrop(),
-        shape = CapsuleShape,
+        shape = shape,
         effects = {
             if (sampled) {
                 vibrancy()
