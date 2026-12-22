@@ -37,7 +37,8 @@ class ResourcePolicy(
                     segments[4] == "attachments"
             return if (matches && index != null && index in inlineIndexes) ResourceDecision.ServeInline(index) else ResourceDecision.Block
         }
-        return if (allowRemote) ResourceDecision.Allow else ResourceDecision.Block
+        // Never in clear text. A document without an address has no mixed content check that would see to it.
+        return if (allowRemote && parsed.isHttps) ResourceDecision.Allow else ResourceDecision.Block
     }
 
     private companion object {

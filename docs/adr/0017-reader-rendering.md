@@ -19,7 +19,9 @@
   `useWideViewPort` + `loadWithOverviewMode` 缩到屏宽，保留捏合缩放。高度怎样跟随文档（图片加载、缩放）、为什么不改写 Chromium 量出的高度、
   宽邮件怎样折叠到屏宽，见 [0019](0019-reader-scroll-and-height.md)。
 - 文档由 `HtmlPreparer`（纯字符串，后台线程）生成：CSP `<meta>` 放在最前面；去掉 `meta refresh`、`<base>`、`<link>`（预连接会泄露「已打开」）、
-  发件人的 doctype；默认样式放在发件人样式之前；所有正则的量词都有上限，恶意邮件不能把预处理拖成平方级。`default-src 'none'`，图片只允许 `data:`、占位主机和（用户同意后）http(s)。
+  发件人的 doctype；默认样式放在发件人样式之前；所有正则的量词都有上限，恶意邮件不能把预处理拖成平方级。`default-src 'none'`，图片只允许 `data:`、占位主机和（用户同意后）https。
+- 文档用 `about:blank` 加载，不给它 http(s) 地址（2026-12-21 起；之前是占位主机的地址，正文因此总要空白半秒，见 [mistakes.md](../mistakes.md)）。
+  占位主机改由自己的 `<base>` 给出，相对地址和不带协议的地址（`//cdn…`）与以前解析得一样；以前由混合内容检查拦下的明文 http 图片改由 CSP 和 `ResourcePolicy` 拦。
 - 第二道防线 `ResourcePolicy`（`shouldInterceptRequest`）：占位主机上只放行**本邮件**、**HTML 里引用过**的附件序号；其他域名
   在用户同意前一律返回 403；其他 scheme 一律拒绝。`shouldOverrideUrlLoading` 取消所有导航，只把地址交给 `Route`/Custom Tab。
 - **`cid:` 改写成 `https://damail.invalid/api/v1/messages/<id>/attachments/<n>?inline=1`**，而不是保留 `cid:`：http(s) 子资源一定会

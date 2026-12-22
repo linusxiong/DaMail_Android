@@ -33,9 +33,6 @@ import java.io.IOException
 import kotlin.math.roundToInt
 import android.graphics.Color as AndroidColor
 
-/** The document's own address: the placeholder host, so relative URLs in the mail can never reach anywhere real. */
-private const val DOCUMENT_URL = "https://${HtmlPreparer.INLINE_HOST}/"
-
 /**
  * Renders one message's prepared HTML (docs/spec/security.md). JavaScript, file and content access
  * are off; the client below decides every navigation and every sub-resource. The view is exactly as
@@ -71,7 +68,10 @@ internal fun MailWebView(
                 view.settings.textZoom = (fontScale * PERCENT).roundToInt()
                 if (view.tag !== document) {
                     view.tag = document
-                    view.loadDataWithBaseURL(DOCUMENT_URL, document, "text/html", "utf-8", null)
+                    // No address (about:blank), never an http(s) one: Chromium holds the first frame of such a page back until
+                    // something is painted, 500 ms at most, and a view without a height paints nothing. The height only comes
+                    // with that frame, so every mail would stand empty for half a second (docs/mistakes.md).
+                    view.loadDataWithBaseURL(null, document, "text/html", "utf-8", null)
                 }
             },
             onRelease = { view ->

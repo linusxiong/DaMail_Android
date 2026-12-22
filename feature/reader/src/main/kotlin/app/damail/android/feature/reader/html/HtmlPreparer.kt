@@ -33,9 +33,9 @@ object HtmlPreparer {
     fun inlinePath(messageId: Long, index: Int): String = "/api/v1/messages/$messageId/attachments/$index"
 
     fun contentSecurityPolicy(allowRemoteImages: Boolean): String {
-        val remote = if (allowRemoteImages) " https: http:" else ""
+        val remote = if (allowRemoteImages) " https:" else ""
         return "default-src 'none'; img-src data: cid: https://$INLINE_HOST$remote; style-src 'unsafe-inline'; " +
-            "font-src data:; form-action 'none'; base-uri 'none'"
+            "font-src data:; form-action 'none'; base-uri https://$INLINE_HOST"
     }
 
     /** True when [html] loads something over http(s): `src`, `background`, `srcset` or CSS `url()`. */
@@ -56,6 +56,9 @@ object HtmlPreparer {
                 append("<meta http-equiv=\"Content-Security-Policy\" content=\"")
                 append(contentSecurityPolicy(allowRemoteImages))
                 append("\">")
+                // The document itself has no address (see MailWebView). Relative ones lead to the placeholder host, never
+                // anywhere real, and those without a scheme get https. The first base counts; the mail's own are removed.
+                append("<base href=\"https://").append(INLINE_HOST).append("/\">")
                 append("<meta name=\"viewport\" content=\"width=").append(layout.viewportWidth ?: "device-width").append("\">")
                 append("<style>").append(BASE_CSS)
                 if (!layout.designed) append(TEXT_CSS)
