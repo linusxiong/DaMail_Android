@@ -46,6 +46,7 @@ import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.navigation.rememberPop
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.feature.mail.R
+import app.damail.android.feature.mail.component.ConfirmChange
 import app.damail.android.feature.mail.component.ConfirmDialog
 import app.damail.android.feature.mail.component.EventToasts
 import app.damail.android.feature.mail.component.MoveSheet
@@ -57,7 +58,6 @@ import app.damail.android.feature.mail.component.filterTitle
 import app.damail.android.feature.mail.component.rememberRowTexts
 import app.damail.android.feature.mail.component.rememberSearchLang
 import app.damail.android.feature.mail.data.mailRepository
-import app.damail.android.feature.mail.list.RowAction
 import top.yukonga.miuix.kmp.basic.Text
 import app.damail.android.core.ui.R as UiR
 
@@ -85,7 +85,7 @@ internal fun SearchScreen(scope: MailFilter) {
         mutableStateOf(localizeQuery(ui.submitted, lang).let { TextFieldValue(it, TextRange(it.length)) })
     }
     var focused by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
     // What the folder list is about: it still shows while the sheet closes and the selection is gone.
     var toMove by remember { mutableStateOf(emptyList<ThreadSummary>()) }
@@ -185,7 +185,7 @@ internal fun SearchScreen(scope: MailFilter) {
                     facts = facts,
                     context = ui.context,
                     bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-                    onAction = { action -> if (action == RowAction.Delete) confirmDelete = true else vm.act(action) },
+                    onAction = { vm.act(it) },
                     onSelectAll = vm::selectAll,
                     onMove = {
                         toMove = list.items.filter { it.threadId in list.selected }
@@ -229,7 +229,10 @@ internal fun SearchScreen(scope: MailFilter) {
                         contentPadding = padding,
                         onPick = ::pick,
                         onRemoveHistory = vm::removeHistory,
-                        onClearHistory = vm::clearHistory,
+                        onClearHistory = {
+                            keyboard?.hide()
+                            confirmClear = true
+                        },
                         onDrag = { keyboard?.hide() },
                     )
 
@@ -250,14 +253,6 @@ internal fun SearchScreen(scope: MailFilter) {
         }
     }
 
-    ConfirmDialog(
-        show = confirmDelete,
-        title = pluralStringResource(R.plurals.mail_delete_forever_title, list.selected.size, list.selected.size),
-        confirmText = stringResource(R.string.mail_action_delete_forever),
-        destructive = true,
-        onConfirm = { vm.act(RowAction.Delete) },
-        onDismiss = { confirmDelete = false },
-    )
     MoveSheet(
         show = moving,
         threads = toMove,
@@ -267,6 +262,15 @@ internal fun SearchScreen(scope: MailFilter) {
         onMove = { vm.move(it, toMove.mapTo(HashSet()) { t -> t.threadId }) },
         onAction = { vm.act(it, toMove.mapTo(HashSet()) { t -> t.threadId }) },
         onDismiss = { moving = false },
+    )
+    ConfirmChange(vm.changes)
+    ConfirmDialog(
+        show = confirmClear,
+        title = stringResource(R.string.mail_search_clear_title),
+        confirmText = stringResource(R.string.mail_search_clear),
+        destructive = true,
+        onConfirm = vm::clearHistory,
+        onDismiss = { confirmClear = false },
     )
 }
 

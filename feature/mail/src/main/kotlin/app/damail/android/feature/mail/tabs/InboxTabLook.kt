@@ -14,6 +14,9 @@ import app.damail.android.core.ui.theme.AppleColors
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.feature.mail.R
 
+/** The system yellow is too light for the white icon and name on it. */
+private val TabYellow = Color(0xFFC79400)
+
 /** How a tab over the inbox looks, in the row of tabs and on the pages that change it (ADR 0029). */
 internal val InboxTabColor.color: Color
     get() =
@@ -23,7 +26,7 @@ internal val InboxTabColor.color: Color
             InboxTabColor.Pink -> AppleColors.Pink
             InboxTabColor.Orange -> AppleColors.Orange
             InboxTabColor.Red -> AppleColors.Red
-            InboxTabColor.Yellow -> AppleColors.Yellow
+            InboxTabColor.Yellow -> TabYellow
             InboxTabColor.Purple -> AppleColors.Purple
             InboxTabColor.Teal -> AppleColors.Teal
             InboxTabColor.Blue -> AppleColors.Blue

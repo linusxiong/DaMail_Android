@@ -74,6 +74,9 @@ class MailListViewModel(
 
     val events: Flow<ListEvent> = controller.events
 
+    /** Everything that is done to rows goes through here; some of it is asked first. */
+    val changes = RowChanges(controller) { repo.nav.value }
+
     private var liveFlush: Job? = null
     private var listDirty = false
 
@@ -203,11 +206,10 @@ class MailListViewModel(
 
     fun clearSelection() = controller.clearSelection()
 
-    fun act(action: RowAction, ids: Set<String>? = null) = controller.act(action, ids)
+    fun act(action: RowAction, ids: Set<String>? = null) = changes.act(action, ids)
 
     /** Moves threads ([ids], default: the selection) to a folder of their mailbox. */
-    fun move(folderId: Long, ids: Set<String>? = null) =
-        controller.move(ids ?: controller.state.value.selected, folderId, listContext(filter, repo.nav.value).movesOutOf)
+    fun move(folderId: Long, ids: Set<String>? = null) = changes.move(folderId, ids)
 
     fun markAllRead() = controller.markAllRead()
 

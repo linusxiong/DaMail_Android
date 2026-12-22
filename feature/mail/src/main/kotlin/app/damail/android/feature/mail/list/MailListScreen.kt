@@ -14,6 +14,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
@@ -51,6 +52,7 @@ import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.Dates
 import app.damail.android.feature.mail.R
+import app.damail.android.feature.mail.component.ConfirmChange
 import app.damail.android.feature.mail.component.ConfirmDialog
 import app.damail.android.feature.mail.component.EventToasts
 import app.damail.android.feature.mail.component.MoveSheet
@@ -126,8 +128,7 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
     val haptics = LocalHapticFeedback.current
     val selecting = ui.selecting
 
-    var confirmMarkRead by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmMarkRead by rememberSaveable { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
     // What the folder list is about: it still shows while the sheet closes and the selection is gone.
     var toMove by remember { mutableStateOf(emptyList<ThreadSummary>()) }
@@ -196,7 +197,7 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
                 SelectionBar(
                     facts = facts,
                     context = ui.context,
-                    onAction = { action -> if (action == RowAction.Delete) confirmDelete = true else vm.act(action) },
+                    onAction = { vm.act(it) },
                     onMove = {
                         toMove = list.items.filter { it.threadId in list.selected }
                         moving = true
@@ -253,14 +254,7 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
         onConfirm = vm::markAllRead,
         onDismiss = { confirmMarkRead = false },
     )
-    ConfirmDialog(
-        show = confirmDelete,
-        title = pluralStringResource(R.plurals.mail_delete_forever_title, ui.selected, ui.selected),
-        confirmText = stringResource(R.string.mail_action_delete_forever),
-        destructive = true,
-        onConfirm = { vm.act(RowAction.Delete) },
-        onDismiss = { confirmDelete = false },
-    )
+    ConfirmChange(vm.changes)
 }
 
 /** "Work · Updated just now · 12 unread". */

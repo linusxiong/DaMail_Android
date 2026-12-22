@@ -11,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.damail.android.core.model.ComposeMode
@@ -36,7 +35,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * "More" on a row: answer, forward or delete the newest message, and the list's actions on the conversation. [thread]
- * null closes the sheet; it also hosts the folder list and the question before mail is deleted for good.
+ * null closes the sheet; it also hosts the folder list. What has to be asked first is asked by the page ([ConfirmChange]).
  */
 @Composable
 internal fun ThreadActionSheet(
@@ -53,7 +52,6 @@ internal fun ThreadActionSheet(
     if (thread != null && thread !== last) last = thread
     val current = last ?: return
     var moving by remember { mutableStateOf(false) }
-    var confirming by remember { mutableStateOf(false) }
     val navigator = LocalNavigator.current
     val id = current.threadId
 
@@ -71,7 +69,7 @@ internal fun ThreadActionSheet(
             ActionTile(DamailIcons.ReplyAll, stringResource(R.string.mail_reply_all)) { compose(ComposeMode.ReplyAll) },
             ActionTile(DamailIcons.Forward, stringResource(R.string.mail_forward)) { compose(ComposeMode.Forward) },
             ActionTile(DamailIcons.Delete, stringResource(R.string.mail_action_trash), danger = true) {
-                if (context.inTrash) confirming = true else callbacks.onSwipe(RowAction.Trash, id)
+                callbacks.onSwipe(if (context.inTrash) RowAction.Delete else RowAction.Trash, id)
             },
         ),
     ) {
@@ -129,14 +127,6 @@ internal fun ThreadActionSheet(
         onMove = { folder -> callbacks.onMove?.invoke(id, folder) },
         onAction = { callbacks.onSwipe(it, id) },
         onDismiss = { moving = false },
-    )
-    ConfirmDialog(
-        show = confirming,
-        title = pluralStringResource(R.plurals.mail_delete_forever_title, 1, 1),
-        confirmText = stringResource(R.string.mail_action_delete_forever),
-        destructive = true,
-        onConfirm = { callbacks.onSwipe(RowAction.Delete, id) },
-        onDismiss = { confirming = false },
     )
 }
 
