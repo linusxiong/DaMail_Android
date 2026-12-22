@@ -14,9 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import app.damail.android.core.ui.theme.DamailTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -101,5 +103,33 @@ class PageScaffoldTest {
         swipeUp()
         compose.waitForIdle()
         assertTrue("content did not scroll: ${state.value}", state.value > 0)
+    }
+
+    @Test
+    fun `dragging down at the top of a pull-to-refresh list opens the collapsed title again`() {
+        lateinit var state: LazyListState
+        var top = 0.dp
+        show(blur = false) {
+            state = rememberLazyListState()
+            PageScaffold(title = "Mail", onBack = null) { padding ->
+                top = padding.calculateTopPadding()
+                PullRefresh(onRefresh = {}, contentPadding = padding) {
+                    LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = padding) {
+                        items(60) { Text("Row $it", Modifier.height(48.dp)) }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val expanded = top
+        compose.onRoot().performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f, durationMillis = 600) }
+        compose.waitForIdle()
+        assertTrue("title did not collapse: $top of $expanded", top < expanded)
+        repeat(2) {
+            compose.onRoot().performTouchInput { swipeDown(startY = centerY, endY = centerY + 500f, durationMillis = 600) }
+            compose.waitForIdle()
+        }
+        assertEquals(0, state.firstVisibleItemIndex)
+        assertEquals(expanded, top)
     }
 }

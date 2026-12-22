@@ -3,21 +3,18 @@ package app.damail.android.feature.assistant
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -33,27 +30,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.damail.android.core.ui.component.glass.GlassIconButton
 import app.damail.android.core.ui.theme.DamailIcons
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val ITEM_SPACING = 12.dp
-private val JUMP_BUTTON = 40.dp
-private val JUMP_TOUCH = 48.dp
-private val JUMP_GAP = 12.dp
+private val JUMP_SHADOW = 24.dp
+
+/** Between the button and the input; the shadow's room overlaps both. */
+private val JUMP_GAP = 8.dp
 
 private const val CONTENT_USER = 0
 private const val CONTENT_ASSISTANT = 1
@@ -183,7 +177,7 @@ internal fun ChatList(
         JumpToBottom(
             visible = showJump,
             onClick = { scope.launch { listState.animateScrollToEnd() } },
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding() + JUMP_GAP),
+            modifier = Modifier.align(Alignment.BottomCenter).offset(y = JUMP_SHADOW - JUMP_GAP - padding.calculateBottomPadding()),
         )
     }
 }
@@ -281,22 +275,10 @@ internal suspend fun LazyListState.animateScrollToEnd() {
 
 @Composable
 private fun JumpToBottom(visible: State<Boolean>, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val label = stringResource(R.string.assistant_scroll_to_bottom)
     AnimatedVisibility(visible.value, modifier, enter = fadeIn(), exit = fadeOut()) {
-        Box(
-            Modifier.size(JUMP_TOUCH).clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                Modifier
-                    .size(JUMP_BUTTON)
-                    .shadow(2.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(MiuixTheme.colorScheme.surfaceContainerHigh),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(DamailIcons.ExpandMore, contentDescription = label, tint = MiuixTheme.colorScheme.onSurface)
-            }
+        // The fade draws into a layer as large as the content: the room around the button is for its shadow.
+        Box(Modifier.padding(JUMP_SHADOW)) {
+            GlassIconButton(DamailIcons.ChevronDown, stringResource(R.string.assistant_scroll_to_bottom), onClick = onClick)
         }
     }
 }

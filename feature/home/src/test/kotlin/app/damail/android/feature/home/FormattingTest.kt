@@ -6,6 +6,8 @@ import app.damail.android.feature.home.common.Delta
 import app.damail.android.feature.home.common.dateLine
 import app.damail.android.feature.home.common.dayPartOf
 import app.damail.android.feature.home.common.deltaOf
+import app.damail.android.feature.home.common.isPast
+import app.damail.android.feature.home.common.isSoon
 import app.damail.android.feature.home.common.shortDay
 import app.damail.android.feature.home.common.summaryDisplay
 import org.junit.Assert.assertEquals
@@ -66,5 +68,13 @@ class FormattingTest {
         assertEquals("↑ 12 (30%)", deltaText(Delta.Up(12, 30), plain, "flat"))
         assertEquals("↓ 3", deltaText(Delta.Down(3, null), plain, "flat"))
         assertEquals("flat", deltaText(Delta.Flat, plain, "flat"))
+    }
+
+    @Test
+    fun `a bill is soon within two days or overdue, and unknown dates are neither past nor soon`() {
+        val today = LocalDate.of(2026, 12, 14)
+        assertEquals(listOf(true, false, false), listOf("2026-12-13", "2026-12-14", "2026-12-20").map { isPast(it, today) })
+        assertEquals(listOf(true, true, false), listOf("2026-12-13", "2026-12-16", "2026-12-17").map { isSoon(it, today) })
+        assertEquals(listOf(false, false), listOf(isPast(null, today), isSoon("soon", today)))
     }
 }

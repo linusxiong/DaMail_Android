@@ -1,7 +1,5 @@
 package app.damail.android.feature.home.reports
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +16,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -27,12 +29,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.model.AnalyticsPoint
 import app.damail.android.core.model.MailView
 import app.damail.android.core.model.Report
-import app.damail.android.core.model.ReportItem
 import app.damail.android.core.model.ReportKind
+import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
+import app.damail.android.core.ui.component.PageMargin
 import app.damail.android.core.ui.component.PageScaffold
+import app.damail.android.core.ui.component.PageStyle
 import app.damail.android.core.ui.component.PullRefresh
+import app.damail.android.core.ui.component.rowDivider
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.MailFilter
 import app.damail.android.core.ui.navigation.Route
@@ -41,29 +46,26 @@ import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.Dates
 import app.damail.android.core.ui.util.userMessage
 import app.damail.android.feature.home.R
-import app.damail.android.feature.home.analytics.SentColor
+import app.damail.android.feature.home.analytics.ChartLabelPadding
 import app.damail.android.feature.home.analytics.TrendChart
+import app.damail.android.feature.home.analytics.TrendLegend
 import app.damail.android.feature.home.analytics.deltaText
 import app.damail.android.feature.home.common.BarEntry
 import app.damail.android.feature.home.common.BarList
-import app.damail.android.feature.home.common.LegendDot
-import app.damail.android.feature.home.common.Section
+import app.damail.android.feature.home.common.BillRows
+import app.damail.android.feature.home.common.ReportItemRows
 import app.damail.android.feature.home.common.SummaryText
-import app.damail.android.feature.home.common.Tile
-import app.damail.android.feature.home.common.TileGrid
 import app.damail.android.feature.home.common.WithSnackbar
 import app.damail.android.feature.home.common.deltaOf
 import app.damail.android.feature.home.common.rememberListPadding
 import app.damail.android.feature.home.common.rememberNumberFormat
 import app.damail.android.feature.home.common.rememberOpen
 import app.damail.android.feature.home.common.rememberSnackbarState
-import app.damail.android.feature.home.overview.BillRows
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.LocalDate
 import app.damail.android.core.ui.R as UiR
@@ -104,12 +106,21 @@ internal fun ReportDetailContent(
     }
     val report = state.report
     PageScaffold(
-        title = report?.title ?: stringResource(R.string.home_report_title),
-        subtitle = report?.let { generatedLine(it) }.orEmpty(),
+        // Reads like a mail: the title is part of the page, the bar only names the kind.
+        title =
+        stringResource(
+            when (report?.kind) {
+                ReportKind.Daily -> R.string.home_daily
+                ReportKind.Weekly -> R.string.home_weekly
+                null -> R.string.home_report_title
+            },
+        ),
         onBack = pop,
+        largeTitle = false,
+        style = PageStyle.Plain,
         actions = {
             if (report != null) {
-                IconButton(onClick = { confirmDelete = true }, modifier = Modifier.padding(end = 12.dp)) {
+                IconButton(onClick = { confirmDelete = true }) {
                     Icon(DamailIcons.Delete, contentDescription = stringResource(R.string.home_delete_report))
                 }
             }
@@ -123,29 +134,25 @@ internal fun ReportDetailContent(
 
                 else ->
                     PullRefresh(onRefresh = onRefresh, contentPadding = padding) {
-                        LazyColumn(contentPadding = rememberListPadding(padding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        LazyColumn(contentPadding = rememberListPadding(padding)) {
                             reportSections(report, onOpen)
                         }
                     }
             }
         }
     }
-    OverlayDialog(show = confirmDelete, title = stringResource(R.string.home_delete_title), onDismissRequest = { confirmDelete = false }) {
-        Row {
-            TextButton(stringResource(UiR.string.common_cancel), { confirmDelete = false }, Modifier.weight(1f))
-            Spacer(Modifier.width(20.dp))
-            TextButton(
-                text = stringResource(UiR.string.common_delete),
-                onClick = {
-                    confirmDelete = false
-                    onDelete()
-                },
-                modifier = Modifier.weight(1f),
-                enabled = !state.deleting,
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
-    }
+    AppAlert(
+        show = confirmDelete,
+        title = stringResource(R.string.home_delete_title),
+        confirmText = stringResource(UiR.string.common_delete),
+        confirmEnabled = !state.deleting,
+        onConfirm = {
+            confirmDelete = false
+            onDelete()
+        },
+        onDismissRequest = { confirmDelete = false },
+        destructive = true,
+    )
 }
 
 @Composable
@@ -162,171 +169,171 @@ private fun generatedLine(report: Report): String {
 
 private fun LazyListScope.reportSections(report: Report, onOpen: (Route) -> Unit) {
     val d = report.data
-    if (report.summary != null || report.summaryError != null) {
-        item(key = "brief", contentType = "section") {
-            Section(stringResource(R.string.home_ai_brief)) {
-                if (report.summary != null) {
-                    SummaryText(report.summary.orEmpty(), Modifier.padding(16.dp))
-                } else {
-                    Text(
-                        stringResource(R.string.home_ai_brief_failed, report.summaryError.orEmpty()),
-                        Modifier.padding(16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-            }
+    item(key = "head", contentType = "head") {
+        Column(Modifier.fillMaxWidth().padding(horizontal = PageMargin).padding(top = 2.dp, bottom = 14.dp)) {
+            Text(
+                report.title,
+                Modifier.semantics { heading() },
+                fontSize = 24.sp,
+                lineHeight = 31.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                generatedLine(report),
+                Modifier.padding(top = 4.dp),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
         }
     }
-    item(key = "tiles", contentType = "tiles") {
+    if (report.summary != null || report.summaryError != null) {
+        item(key = "brief", contentType = "brief") {
+            val failed = report.summary == null
+            SummaryText(
+                report.summary ?: stringResource(R.string.home_ai_brief_failed, report.summaryError.orEmpty()),
+                Modifier.fillMaxWidth().padding(horizontal = PageMargin).padding(bottom = 18.dp),
+                color = if (failed) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.onSurface,
+            )
+        }
+    }
+    item(key = "facts", contentType = "facts") {
         val numbers = rememberNumberFormat()
         val flat = stringResource(R.string.home_flat)
-        val neutral = MiuixTheme.colorScheme.onSurfaceVariantSummary
         val previous = stringResource(if (report.kind == ReportKind.Weekly) R.string.home_vs_last_week else R.string.home_vs_yesterday)
-        TileGrid(
-            listOf(
-                Tile(
-                    "received",
-                    stringResource(R.string.home_received),
-                    numbers.format(d.received),
-                    footnote = "$previous ${deltaText(deltaOf(d.received, d.receivedPrev), numbers::format, flat)}",
-                    footnoteColor = neutral,
-                ),
-                Tile("sent", stringResource(R.string.home_sent), numbers.format(d.sent)),
-                Tile("important", stringResource(R.string.home_important), numbers.format(d.important.size)),
-                Tile("needs-reply", stringResource(R.string.home_to_reply), numbers.format(d.needsReply.size)),
-                Tile("unread", stringResource(R.string.home_inbox_unread), numbers.format(d.unreadNow)),
-            ),
-            Modifier.padding(vertical = 8.dp),
-        )
+        Column(Modifier.topLine()) {
+            Fact(
+                stringResource(R.string.home_received),
+                numbers.format(d.received),
+                note = "$previous ${deltaText(deltaOf(d.received, d.receivedPrev), numbers::format, flat)}",
+            )
+            Fact(stringResource(R.string.home_sent), numbers.format(d.sent))
+            Fact(stringResource(R.string.home_important), numbers.format(d.important.size))
+            Fact(stringResource(R.string.home_to_reply), numbers.format(d.needsReply.size))
+            Fact(stringResource(R.string.home_inbox_unread), numbers.format(d.unreadNow))
+        }
     }
     if (report.kind == ReportKind.Weekly && d.byDay.size > 1) {
-        item(key = "by-day", contentType = "section") {
+        item(key = "by-day", contentType = "chart") {
             val points = remember(d.byDay) { d.byDay.map { AnalyticsPoint(it.date, it.received, it.sent) } }
-            Section(stringResource(R.string.home_daily_volume)) {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    LegendDot(MiuixTheme.colorScheme.primary, stringResource(R.string.home_received))
-                    LegendDot(SentColor, stringResource(R.string.home_sent))
-                }
-                TrendChart(points, "day", Modifier.padding(8.dp))
-            }
+            SectionTitle(stringResource(R.string.home_daily_volume))
+            TrendLegend(Modifier.padding(horizontal = PageMargin))
+            TrendChart(points, "day", Modifier.padding(start = PageMargin - ChartLabelPadding, end = PageMargin, top = 10.dp))
         }
     }
-    item(key = "needs-reply", contentType = "section") {
-        Section(titleWithCount(R.string.home_needs_reply, d.needsReply.size)) {
-            ItemRows(d.needsReply, stringResource(R.string.home_needs_reply_empty), onOpen)
-        }
+    item(key = "needs-reply", contentType = "mail") {
+        SectionTitle(stringResource(R.string.home_needs_reply), d.needsReply.size)
+        ReportItemRows(d.needsReply, stringResource(R.string.home_needs_reply_empty), PageMargin, onOpen)
     }
-    item(key = "important", contentType = "section") {
-        Section(titleWithCount(R.string.home_important_card, d.important.size)) {
-            ItemRows(d.important, stringResource(R.string.home_report_important_empty), onOpen)
-        }
+    item(key = "important", contentType = "mail") {
+        SectionTitle(stringResource(R.string.home_important_card), d.important.size)
+        ReportItemRows(d.important, stringResource(R.string.home_report_important_empty), PageMargin, onOpen)
     }
     if (d.bills.isNotEmpty()) {
-        item(key = "bills", contentType = "section") {
-            Section(stringResource(R.string.home_bills_title)) { BillRows(d.bills, remember { LocalDate.now() }, onOpen) }
+        item(key = "bills", contentType = "bills") {
+            SectionTitle(stringResource(R.string.home_bills_title))
+            BillRows(d.bills, remember { LocalDate.now() }, onOpen, inset = PageMargin)
         }
     }
     if (d.byCategory.isNotEmpty()) {
-        item(key = "categories", contentType = "section") {
+        item(key = "categories", contentType = "ranking") {
             val unanalyzed = stringResource(R.string.home_unanalyzed)
-            Section(stringResource(R.string.home_categories)) {
-                BarList(
-                    d.byCategory.map {
-                        BarEntry(
-                            it.category,
-                            if (it.category ==
-                                "unanalyzed"
-                            ) {
-                                unanalyzed
-                            } else {
-                                it.label.ifBlank { it.category }
-                            },
-                            it.count,
-                        )
-                    },
-                    total = d.analyzed.takeIf { it > 0 },
-                )
-            }
+            SectionTitle(stringResource(R.string.home_categories))
+            BarList(
+                d.byCategory.map {
+                    BarEntry(it.category, if (it.category == "unanalyzed") unanalyzed else it.label.ifBlank { it.category }, it.count)
+                },
+                total = d.analyzed.takeIf { it > 0 },
+                inset = PageMargin,
+            )
         }
     }
     if (d.topSenders.isNotEmpty()) {
-        item(key = "senders", contentType = "section") {
-            Section(stringResource(R.string.home_top_senders)) {
-                BarList(
-                    d.topSenders.map { s ->
-                        BarEntry(
-                            s.address,
-                            s.name.ifBlank { s.address },
-                            s.count,
-                            detail = s.address,
-                            onClick = { onOpen(Route.Search(MailFilter(MailView.All, query = "from:${s.address}"))) },
-                        )
-                    },
-                )
-            }
+        item(key = "senders", contentType = "ranking") {
+            SectionTitle(stringResource(R.string.home_top_senders))
+            BarList(
+                d.topSenders.map { s ->
+                    BarEntry(
+                        s.address,
+                        s.name.ifBlank { s.address },
+                        s.count,
+                        detail = s.address,
+                        onClick = { onOpen(Route.Search(MailFilter(MailView.All, query = "from:${s.address}"))) },
+                    )
+                },
+                inset = PageMargin,
+            )
         }
     }
     if (d.byAccount.isNotEmpty()) {
-        item(key = "accounts", contentType = "section") {
-            Section(stringResource(R.string.home_received_per_account)) {
-                BarList(d.byAccount.map { BarEntry(it.accountId.toString(), it.name.ifBlank { it.email }, it.received, detail = it.email) })
-            }
+        item(key = "accounts", contentType = "ranking") {
+            SectionTitle(stringResource(R.string.home_received_per_account))
+            BarList(
+                d.byAccount.map { BarEntry(it.accountId.toString(), it.name.ifBlank { it.email }, it.received, detail = it.email) },
+                inset = PageMargin,
+            )
         }
     }
     item(key = "footnote", contentType = "footnote") {
         Text(
             stringResource(R.string.home_report_footnote, d.verificationCount, d.drafts.sent, d.drafts.failed, d.drafts.pending),
-            Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
-            fontSize = 12.sp,
+            Modifier.padding(horizontal = PageMargin, vertical = 16.dp),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }
 }
 
+/** Title of one part of the report, with the number of mails in it. */
 @Composable
-private fun titleWithCount(titleRes: Int, count: Int): String {
-    val title = stringResource(titleRes)
-    return if (count > 0) "$title · $count" else title
+private fun SectionTitle(text: String, count: Int = 0) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = PageMargin, end = PageMargin, top = 28.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text,
+            Modifier.weight(1f).semantics { heading() },
+            fontSize = 20.sp,
+            lineHeight = 26.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (count > 0) Text(count.toString(), fontSize = 17.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+    }
 }
 
+/** One number of the report: label, change against the previous period, value; a hairline below. */
 @Composable
-private fun ItemRows(items: List<ReportItem>, empty: String, onOpen: (Route) -> Unit) {
-    if (items.isEmpty()) {
-        Text(empty, Modifier.padding(16.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-        return
-    }
-    val noSubject = stringResource(R.string.home_no_subject)
-    Column {
-        items.forEach { item ->
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpen(Route.Thread(item.threadId)) }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        item.subject.ifBlank { noSubject },
-                        Modifier.weight(1f),
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        Dates.short(item.date),
-                        Modifier.padding(start = 8.dp),
-                        fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-                Text(
-                    if (item.summary.isNullOrBlank()) item.from else "${item.from} · ${item.summary}",
-                    fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+private fun Fact(label: String, value: String, note: String? = null) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .rowDivider(start = PageMargin, end = PageMargin)
+            .padding(horizontal = PageMargin, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f), fontSize = 17.sp, lineHeight = 22.sp)
+        if (note != null) {
+            Text(
+                note,
+                Modifier.padding(end = 12.dp),
+                fontSize = 14.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+            )
         }
+        Text(value, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+/** Hairline above the first fact, between the margins. */
+@Composable
+private fun Modifier.topLine(): Modifier {
+    val color = MiuixTheme.colorScheme.dividerLine
+    return drawBehind {
+        drawLine(color, Offset(PageMargin.toPx(), 0f), Offset(size.width - PageMargin.toPx(), 0f), strokeWidth = 0.5.dp.toPx())
     }
 }

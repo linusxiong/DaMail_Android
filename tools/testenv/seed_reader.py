@@ -5,6 +5,7 @@ images, remote images, risky links, unsubscribe headers, a multi-message thread.
 All content is synthetic (example.com / local.test). Run after seed.py:
     python3 tools/testenv/seed_reader.py          # the whole set
     python3 tools/testenv/seed_reader.py --long   # only the long mails
+    python3 tools/testenv/seed_reader.py --layouts   # only the page-layout samples (full-bleed designs, letters)
 """
 import smtplib
 import struct
@@ -169,16 +170,106 @@ def own_mail():
     return m
 
 
+def html_mail(subject, sender, html, text="Plain fallback."):
+    m = base(subject, sender)
+    m.set_content(text)
+    m.add_alternative(html, subtype="html")
+    return m
+
+
+STORY = (
+    "<tr><td style='padding:20px 24px;border-bottom:1px solid #e5e5ea'><img src='https://images.example.com/story-{0}.jpg' width='552' "
+    "height='200' alt='Story {0}' style='display:block'><h2 style='font-size:20px;margin:16px 0 6px'>Story number {0}</h2>"
+    "<p style='margin:0;font-size:15px;line-height:22px;color:#444'>" + LOREM + " <a href='https://example.com/story-{0}'>Read on</a></p></td></tr>"
+)
+
+
+def fixed_newsletter_mail():
+    """The classic 600 px table on a tinted page: the tint and the header bar must reach both screen edges."""
+    stories = "".join(STORY.format(i) for i in range(1, 4))
+    return html_mail(
+        "Layout: 600 px newsletter",
+        "Table Weekly <weekly@example.com>",
+        "<html><head><meta name='viewport' content='width=device-width, initial-scale=1'><title>Weekly</title></head>"
+        "<body style='margin:0;padding:0;background-color:#e8eefc'>"
+        "<div style='display:none;max-height:0;overflow:hidden'>Hidden preview text of the newsletter</div>"
+        "<table width='100%' cellpadding='0' cellspacing='0' border='0' bgcolor='#e8eefc'><tr><td align='center'>"
+        "<table width='600' cellpadding='0' cellspacing='0' border='0' align='center' bgcolor='#ffffff'>"
+        "<tr><td bgcolor='#1a56db' style='padding:28px 24px;color:#ffffff;font-size:26px;font-weight:bold'>Table Weekly</td></tr>"
+        + stories +
+        "<tr><td bgcolor='#111827' style='padding:20px 24px;color:#9ca3af;font-size:12px'>You get this because you signed up. "
+        "<a href='https://example.com/unsubscribe' style='color:#9ca3af'>Unsubscribe</a></td></tr>"
+        "</table></td></tr></table></body></html>",
+    )
+
+
+def fluid_newsletter_mail():
+    """A responsive template: it has its own small-screen rules, so it is laid out at the width of the phone."""
+    return html_mail(
+        "Layout: responsive newsletter",
+        "Fluid Times <fluid@example.com>",
+        "<html><head><style>.w{width:600px} @media only screen and (max-width:600px){.w{width:100%!important} h1{font-size:24px!important}}"
+        "</style></head><body style='margin:0;background:#fff4e5'><center><table class='w' align='center' cellpadding='0' cellspacing='0' "
+        "bgcolor='#ffffff'><tr><td bgcolor='#c2410c' style='padding:24px;color:#fff'><h1 style='margin:0'>Fluid Times</h1></td></tr>"
+        "<tr><td style='padding:24px'><p>" + LOREM + "</p><p><a href='https://example.com/more' style='background:#c2410c;color:#fff;"
+        "padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block'>Read more</a></p></td></tr></table></center></body></html>",
+    )
+
+
+def invoice_mail():
+    rows = "".join(
+        f"<tr><td style='padding:10px 0;border-bottom:1px solid #eee'>Service {i}</td>"
+        f"<td align='right' style='padding:10px 0;border-bottom:1px solid #eee'>{i * 8}.00 USD</td></tr>"
+        for i in range(1, 6)
+    )
+    return html_mail(
+        "Layout: invoice table",
+        "Example Cloud <billing@example.com>",
+        "<html><body><table width='100%' cellpadding='0' cellspacing='0'><tr><td bgcolor='#0f766e' style='padding:20px 24px;color:#fff'>"
+        "<b>Invoice 1042</b></td></tr><tr><td style='padding:16px 24px'><table width='100%' cellspacing='0'>" + rows + "</table></td></tr>"
+        "</table></body></html>",
+    )
+
+
+def picture_mail():
+    m = html_mail("Layout: picture only", "Poster <poster@example.com>", "<html><body><a href='https://example.com/poster'>"
+                  "<img src='cid:poster@example.com' width='640' alt=''></a></body></html>")
+    m.get_payload()[1].add_related(png(640, 900, (99, 60, 180)), "image", "png", cid="<poster@example.com>", disposition="inline", filename="poster.png")
+    return m
+
+
+def letter_mail():
+    """What a person writes: text at the page margin, a signature with a small logo and table."""
+    m = html_mail(
+        "Layout: letter with signature",
+        "Nora Lind <nora@example.com>",
+        "<div dir='ltr'>Hi Alice,<div><br></div><div>Thanks for the call this morning. I have put the figures into the shared document; "
+        "could you check the second page before Friday?</div><div><br></div><div>Best,<br>Nora</div><div><br></div>"
+        "<table cellpadding='0' cellspacing='0' border='0'><tr><td style='padding-right:12px'><img src='cid:sig@example.com' width='48' height='48'></td>"
+        "<td style='font-size:13px;color:#666'>Nora Lind<br>Example Studio &middot; <a href='https://example.com'>example.com</a></td></tr></table></div>",
+    )
+    m.get_payload()[1].add_related(png(96, 96, (13, 148, 136)), "image", "png", cid="<sig@example.com>", disposition="inline", filename="logo.png")
+    return m
+
+
+def short_mail():
+    m = base("Layout: short plain text", "Omar Reyes <omar@example.com>")
+    m.set_content("Running ten minutes late.\nStart without me, the slides are at https://example.com/slides\n\nOmar")
+    return m
+
+
 def main():
     long_mails = [long_newsletter_mail(), long_plain_mail(), *long_thread_mails(), own_mail()]
-    # --long: only the long mails (scroll and height checks), without repeating the base set.
-    mails = long_mails if "--long" in sys.argv else [
+    layouts = [fixed_newsletter_mail(), fluid_newsletter_mail(), invoice_mail(), picture_mail(), letter_mail(), short_mail()]
+    # --long, --layouts: only that group, without repeating the base set.
+    mails = long_mails if "--long" in sys.argv else layouts if "--layouts" in sys.argv else [
         inline_image_mail(),
         attachment_mail(),
         risky_link_mail(),
         unsubscribe_mail(),
         *thread_mails(),
         *long_mails,
+        *layouts,
     ]
     with smtplib.SMTP(*SMTP) as s:
         for m in mails:

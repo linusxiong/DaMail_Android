@@ -29,6 +29,7 @@ class ConversationListViewModel(private val gateway: AssistantGateway) : ViewMod
     private class Status(val error: Throwable? = null, val actionError: Throwable? = null)
 
     private val status = MutableStateFlow(Status())
+    private val excerpts = mutableMapOf<Long, String>()
 
     val state: StateFlow<ConversationListUiState> =
         combine(gateway.observeConversations(), status) { cached, st ->
@@ -72,6 +73,13 @@ class ConversationListViewModel(private val gateway: AssistantGateway) : ViewMod
     fun rename(id: Long, title: String) = launchAction { gateway.rename(id, title.trim()) }
 
     fun delete(id: Long) = launchAction { gateway.delete(id) }
+
+    /** What the list last showed for this conversation, so a row scrolled back into view has its text at once. */
+    fun knownExcerpt(conversation: AssistantConversationSummary): String? = excerpts[conversation.id]
+
+    /** The start of the conversation's last message; null when it cannot be loaded. */
+    suspend fun excerpt(conversation: AssistantConversationSummary): String? =
+        gateway.excerpt(conversation)?.also { excerpts[conversation.id] = it }
 
     fun dismissActionError() = status.update { Status(error = it.error) }
 

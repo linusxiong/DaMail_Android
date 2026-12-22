@@ -12,30 +12,23 @@ import app.damail.android.feature.people.subscriptions.SubscriptionsRepository
 import app.damail.android.feature.people.subscriptions.SubscriptionsUiState
 import app.damail.android.feature.people.subscriptions.SubscriptionsViewModel
 import app.damail.android.feature.people.subscriptions.hostOf
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SubscriptionsViewModelTest {
-    @Before
-    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    @get:Rule val models = ViewModelRule()
 
-    @After
-    fun tearDown() = Dispatchers.resetMain()
-
-    private fun viewModel(server: TestServer, pageSize: Int = 50) =
-        SubscriptionsViewModel(SubscriptionsRepository(server.api<PeopleApi>(), server.cache, UnconfinedTestDispatcher()), pageSize)
+    private fun viewModel(server: TestServer, pageSize: Int = 50) = models.track(
+        SubscriptionsViewModel(SubscriptionsRepository(server.api<PeopleApi>(), server.cache, UnconfinedTestDispatcher()), pageSize),
+    )
 
     private suspend fun ReceiveTurbine<SubscriptionsUiState>.until(predicate: (SubscriptionsUiState) -> Boolean): SubscriptionsUiState {
         var state = awaitItem()

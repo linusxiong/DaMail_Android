@@ -2,12 +2,16 @@ package app.damail.android.feature.reader.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
@@ -19,70 +23,63 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.feature.reader.R
 import app.damail.android.feature.reader.security.LinkRisk
 import app.damail.android.feature.reader.security.LinkWarning
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as UiR
 
 /** Cancel + confirm dialog; [danger] colors the confirm button as a destructive action. */
 @Composable
 internal fun ConfirmDialog(
+    show: Boolean,
     title: String,
     confirmText: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     danger: Boolean = false,
     summary: String? = null,
-    content: @Composable () -> Unit = {},
-) {
-    OverlayDialog(show = true, title = title, summary = summary, onDismissRequest = onDismiss) {
-        Column {
-            content()
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth()) {
-                TextButton(text = stringResource(UiR.string.common_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(20.dp))
-                TextButton(
-                    text = confirmText,
-                    onClick = onConfirm,
-                    modifier = Modifier.weight(1f),
-                    colors =
-                    if (danger) {
-                        ButtonDefaults.textButtonColorsPrimary(
-                            color = MiuixTheme.colorScheme.error,
-                            textColor = MiuixTheme.colorScheme.onError,
-                        )
-                    } else {
-                        ButtonDefaults.textButtonColorsPrimary()
-                    },
-                )
-            }
-        }
-    }
-}
+    content: (@Composable ColumnScope.() -> Unit)? = null,
+) = AppAlert(
+    show = show,
+    title = title,
+    message = summary,
+    confirmText = confirmText,
+    onConfirm = {
+        onDismiss()
+        onConfirm()
+    },
+    onDismissRequest = onDismiss,
+    destructive = danger,
+    content = content,
+)
 
 /** Shown before opening a link the server flagged, or any link in a dangerous mail: the real target comes first. */
 @Composable
-internal fun RiskyLinkDialog(warning: LinkWarning, onOpen: () -> Unit, onDismiss: () -> Unit) {
+internal fun RiskyLinkDialog(show: Boolean, warning: LinkWarning, onOpen: () -> Unit, onDismiss: () -> Unit) {
     val reasons = LocalResources.current.linkReasons(warning)
     ConfirmDialog(
+        show = show,
         title = stringResource(R.string.reader_link_title),
         confirmText = stringResource(R.string.reader_link_open),
         danger = true,
         onConfirm = onOpen,
         onDismiss = onDismiss,
     ) {
-        Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Such addresses can be endless; the buttons stay on the screen.
+        Column(
+            Modifier.padding(top = 12.dp).heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             UrlBlock(stringResource(R.string.reader_link_url), warning.href)
             warning.target?.let { UrlBlock(stringResource(R.string.reader_link_target), it) }
             if (reasons.isNotEmpty()) {
                 Text(stringResource(R.string.reader_link_reasons), fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                reasons.forEach { Text("• $it", fontSize = 13.sp) }
+                reasons.forEach { Reason(it, fontSize = 14.sp) }
             }
         }
     }
@@ -107,8 +104,9 @@ private fun UrlBlock(label: String, url: String) {
 }
 
 @Composable
-internal fun RemoteImagesDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun RemoteImagesDialog(show: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     ConfirmDialog(
+        show = show,
         title = stringResource(R.string.reader_images_title),
         summary = stringResource(R.string.reader_images_dangerous),
         confirmText = stringResource(R.string.reader_images_confirm),

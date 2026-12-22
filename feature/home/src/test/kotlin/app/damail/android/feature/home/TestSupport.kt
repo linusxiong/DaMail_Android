@@ -1,5 +1,7 @@
 package app.damail.android.feature.home
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import app.damail.android.core.data.cache.CacheDao
 import app.damail.android.core.data.cache.CacheEntry
 import app.damail.android.core.data.cache.JsonCache
@@ -8,17 +10,46 @@ import app.damail.android.core.network.DamailJson
 import app.damail.android.core.network.DamailNetwork
 import app.damail.android.core.network.ServerUrlSource
 import app.damail.android.core.network.SessionCookieJar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okhttp3.Cookie
+import org.junit.rules.ExternalResource
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * Main dispatcher for view model tests. Work still running when a test ends (a reload nobody waits for) would resume on Main
+ * after it was reset and fail whichever test runs next, so every tracked view model is stopped and waited for first.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ViewModelRule : ExternalResource() {
+    private val models = mutableListOf<ViewModel>()
+
+    fun <T : ViewModel> track(model: T): T = model.also { models += it }
+
+    override fun before() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    override fun after() {
+        runBlocking { withTimeout(10.seconds) { models.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } } }
+        Dispatchers.resetMain()
+    }
+}
 
 /** In-memory stand-in for the Room table behind [JsonCache]. */
 class FakeCacheDao : CacheDao {

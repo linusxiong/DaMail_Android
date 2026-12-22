@@ -22,13 +22,13 @@ class FormatTest {
         assertEquals("", snippetOf(null, null))
     }
 
-    @Test fun `amounts are formatted as currency, with the label first`() {
-        assertEquals("\$1,200.50", formatAmount(Amount(1200.5, "USD"), Locale.US))
-        assertEquals("Total \$9.99", formatAmount(Amount(9.99, "usd", "Total"), Locale.US))
+    @Test fun `amounts are formatted as currency`() {
+        assertEquals("\$1,200.50", money(Amount(1200.5, "USD"), Locale.US))
+        assertEquals("\$9.99", money(Amount(9.99, "usd", "Total"), Locale.US))
     }
 
     @Test fun `a currency code the model invented is shown as text`() {
-        assertEquals("XX9 12.5", formatAmount(Amount(12.5, "XX9"), Locale.US))
+        assertEquals("XX9 12.5", money(Amount(12.5, "XX9"), Locale.US))
     }
 
     @Test fun `label names follow the app language`() {

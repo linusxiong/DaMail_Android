@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="compose_title_new">Compose</string>
+    <string name="compose_title_new">New message</string>
     <string name="compose_title_reply">Reply</string>
     <string name="compose_title_reply_all">Reply all</string>
     <string name="compose_title_forward">Forward</string>
@@ -13,19 +13,24 @@
     <string name="compose_status_sending">Sending</string>
     <string name="compose_status_sent">Sent</string>
 
-    <string name="compose_from">From</string>
-    <string name="compose_to">To</string>
-    <string name="compose_cc">Cc</string>
-    <string name="compose_bcc">Bcc</string>
-    <string name="compose_subject">Subject</string>
+    <string name="compose_from">From:</string>
+    <string name="compose_to">To:</string>
+    <string name="compose_cc">Cc:</string>
+    <string name="compose_bcc">Bcc:</string>
+    <string name="compose_cc_bcc_from">Cc/Bcc, From:</string>
+    <string name="compose_subject">Subject:</string>
     <string name="compose_body">Message</string>
     <string name="compose_remove">Remove</string>
+    <string name="compose_close">Close</string>
+    <string name="compose_contacts">Contacts</string>
+    <string name="compose_add_contact">Add from contacts</string>
 
     <string name="compose_send">Send</string>
     <string name="compose_approve">Approve and send</string>
     <string name="compose_resend">Send again</string>
-    <string name="compose_schedule">Schedule send</string>
+    <string name="compose_schedule">Send later</string>
     <string name="compose_attach">Attach</string>
+    <string name="compose_format">Format</string>
 
     <string name="compose_saving">Saving…</string>
     <string name="compose_saved">Draft saved</string>
@@ -39,7 +44,7 @@
     <string name="compose_html_placeholder">Paste or write HTML here…</string>
     <string name="compose_html_source">HTML source</string>
     <string name="compose_follow_up">Remind if no reply</string>
-    <string name="compose_follow_up_none">No follow-up</string>
+    <string name="compose_follow_up_none">Off</string>
     <plurals name="compose_days">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
@@ -49,6 +54,7 @@
     <string name="compose_switch_rich_message">Styles the editor doesn\'t support will be removed</string>
 
     <string name="compose_delete_draft">Delete draft</string>
+    <string name="compose_save_draft">Save draft</string>
     <string name="compose_delete_record">Delete record</string>
     <string name="compose_delete_title">Delete this draft?</string>
     <string name="compose_delete_sent_title">Delete this sent record?</string>

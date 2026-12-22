@@ -5,28 +5,20 @@ import app.damail.android.core.network.DamailException
 import app.damail.android.core.network.api.InsightsApi
 import app.damail.android.feature.home.analytics.AnalyticsRepository
 import app.damail.android.feature.home.analytics.AnalyticsViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnalyticsViewModelTest {
-    @Before
-    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
-
-    @After
-    fun tearDown() = Dispatchers.resetMain()
+    @get:Rule val models = ViewModelRule()
 
     private fun repository(server: TestServer) = AnalyticsRepository(server.api<InsightsApi>(), server.cache, UnconfinedTestDispatcher())
 
@@ -41,7 +33,7 @@ class AnalyticsViewModelTest {
     fun loadsTheInitialRangeAndCachesItUnderItsOwnKey() = runTest(timeout = 30.seconds) {
         TestServer().use { server ->
             serveRanges(server)
-            val vm = AnalyticsViewModel(repository(server), initialDays = 30)
+            val vm = models.track(AnalyticsViewModel(repository(server), initialDays = 30))
 
             vm.state.test(timeout = 10.seconds) {
                 var state = awaitItem()
@@ -59,7 +51,7 @@ class AnalyticsViewModelTest {
     fun switchingRangesShowsThatRangesData() = runTest(timeout = 30.seconds) {
         TestServer().use { server ->
             serveRanges(server)
-            val vm = AnalyticsViewModel(repository(server), initialDays = 30)
+            val vm = models.track(AnalyticsViewModel(repository(server), initialDays = 30))
 
             vm.state.test(timeout = 10.seconds) {
                 var state = awaitItem()
@@ -84,7 +76,7 @@ class AnalyticsViewModelTest {
     fun selectingTheCurrentRangeDoesNotRefetch() = runTest(timeout = 30.seconds) {
         TestServer().use { server ->
             serveRanges(server)
-            val vm = AnalyticsViewModel(repository(server), initialDays = 90)
+            val vm = models.track(AnalyticsViewModel(repository(server), initialDays = 90))
             vm.state.test(timeout = 10.seconds) {
                 var state = awaitItem()
                 while (state.analytics == null || state.refreshing) state = awaitItem()
@@ -99,7 +91,7 @@ class AnalyticsViewModelTest {
     fun aRangeThatFailsWithoutCacheShowsTheError() = runTest(timeout = 30.seconds) {
         TestServer().use { server ->
             server.get("/api/v1/analytics", """{"error":"days must be 7 / 30 / 90 / 365"}""", code = 400)
-            val vm = AnalyticsViewModel(repository(server), initialDays = 30)
+            val vm = models.track(AnalyticsViewModel(repository(server), initialDays = 30))
 
             vm.state.test(timeout = 10.seconds) {
                 var state = awaitItem()
@@ -126,7 +118,7 @@ class AnalyticsViewModelTest {
             serveRanges(server)
             repository(server).refresh(30)
             server.get("/api/v1/analytics", """{"error":"down"}""", code = 500)
-            val vm = AnalyticsViewModel(repository(server), initialDays = 30)
+            val vm = models.track(AnalyticsViewModel(repository(server), initialDays = 30))
 
             vm.state.test(timeout = 10.seconds) {
                 var state = awaitItem()

@@ -1,5 +1,9 @@
 package app.damail.android.feature.mail.component
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,20 +16,27 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import app.damail.android.core.model.ThreadSummary
 import app.damail.android.core.ui.component.EmptyState
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
+import app.damail.android.core.ui.component.LocalPageScrollBehavior
+import app.damail.android.core.ui.component.pullRefreshTexts
 import app.damail.android.core.ui.navigation.ScrollToTopOnTabReselect
-import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.userMessage
 import app.damail.android.feature.mail.R
 import app.damail.android.feature.mail.data.MailNav
@@ -33,8 +44,13 @@ import app.damail.android.feature.mail.list.ListContext
 import app.damail.android.feature.mail.list.ListPhase
 import app.damail.android.feature.mail.list.RowAction
 import app.damail.android.feature.mail.list.ThreadListState
+import app.damail.android.feature.mail.search.categoryOfQuery
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -44,13 +60,11 @@ import app.damail.android.core.ui.R as UiR
 /** How many rows before the end the next page is requested. */
 private const val LOAD_AHEAD = 8
 
-private val ArchiveColor = Color(0xFF2E9E5B)
-private val DeleteColor = Color(0xFFE5484D)
-
 /**
  * The scrolling list of conversations with pull-to-refresh, paging and the empty/loading/error
  * states (shown as a list item so the list stays pull-able). Rows are keyed by thread id and share
- * one content type; selection reaches the rows through [selection] only.
+ * one content type; selection reaches the rows through [selection] only. The action sheet behind "More" of a swiped row
+ * lives here too, so every page with such a list has it.
  */
 @Composable
 internal fun ThreadListView(
@@ -67,71 +81,65 @@ internal fun ThreadListView(
     modifier: Modifier = Modifier,
 ) {
     val texts = rememberRowTexts()
-    val swipe = rememberSwipeConfig(context)
-    val showSource = nav.multiAccount && !context.scopedToSingle
-    val emptyText =
-        stringResource(
-            when {
-                state.unreadOnly -> R.string.mail_no_unread
-                !state.filter.query.isNullOrBlank() -> R.string.mail_no_matches
-                else -> R.string.mail_empty
-            },
-        )
-    // A different list starts at the top, with its own scroll position.
-    key(state.filter, state.unreadOnly) {
-        val listState = rememberLazyListState()
-        ScrollToTopOnTabReselect(listState)
-        StayAtTopOnNewMail(listState)
-        val current = rememberUpdatedState(state)
-        LaunchedEffect(listState) {
-            snapshotFlow {
-                val s = current.value
-                val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-                s.phase == ListPhase.Ready && s.nextCursor != null && !s.loadingMore && !s.loadMoreFailed &&
-                    last >= s.items.size - LOAD_AHEAD
-            }.distinctUntilChanged().filter { it }.collect { onLoadMore() }
-        }
-        PullToRefresh(
-            isRefreshing = state.refreshing,
-            onRefresh = onRefresh,
-            contentPadding = contentPadding,
-            modifier = modifier.fillMaxSize(),
-        ) {
-            LazyColumn(state = listState, contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
-                if (state.items.isEmpty()) {
-                    item(key = "state", contentType = "state") {
-                        Box(Modifier.fillParentMaxSize()) {
-                            when (state.phase) {
-                                ListPhase.Loading -> LoadingState()
-
-                                ListPhase.Failed -> ErrorState(
-                                    state.error?.userMessage() ?: stringResource(UiR.string.common_error_unknown),
-                                    onRetry,
-                                )
-
-                                ListPhase.Ready -> EmptyState(emptyText)
-                            }
+    val style = rememberRowStyle(state, context, nav, texts)
+    val current = rememberUpdatedState(state)
+    val selecting = remember { derivedStateOf { current.value.selecting } }
+    val selectProgress =
+        animateFloatAsState(if (state.selecting) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 500f), label = "select")
+    val swipes = rememberSwipeGroup()
+    var sheetFor by remember { mutableStateOf<ThreadSummary?>(null) }
+    LaunchedEffect(state.selecting) { if (state.selecting) swipes.close() }
+    // A different list starts at the top, with its own scroll position; the tabs of an inbox keep theirs.
+    key(state.filter) {
+        rememberSaveableStateHolder().SaveableStateProvider("${state.tab}:${state.unreadOnly}") {
+            val listState = rememberLazyListState()
+            ScrollToTopOnTabReselect(listState)
+            StayAtTopOnNewMail(listState)
+            LoadMoreNearEnd(listState, current, onLoadMore)
+            LaunchedEffect(listState) {
+                listState.interactionSource.interactions.filterIsInstance<DragInteraction.Start>().collect { swipes.close() }
+            }
+            PullToRefresh(
+                isRefreshing = state.refreshing,
+                onRefresh = onRefresh,
+                contentPadding = contentPadding,
+                topAppBarScrollBehavior = LocalPageScrollBehavior.current,
+                refreshTexts = pullRefreshTexts(),
+                modifier = modifier.fillMaxSize(),
+            ) {
+                LazyColumn(state = listState, contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
+                    if (state.items.isEmpty()) {
+                        item(key = "state", contentType = "state") {
+                            Box(Modifier.fillParentMaxSize()) { EmptyList(state, onRetry, onLoadMore, onRetryMore) }
                         }
-                    }
-                } else {
-                    items(state.items, key = { it.threadId }, contentType = { "thread" }) { thread ->
-                        ThreadRow(
-                            thread = thread,
-                            texts = texts,
-                            nav = nav,
-                            showSource = showSource,
-                            selection = selection,
-                            swipe = swipe,
-                            callbacks = rowCallbacks,
-                        )
-                    }
-                    if (state.loadingMore || state.loadMoreFailed) {
-                        item(key = "footer", contentType = "footer") {
-                            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                if (state.loadMoreFailed) {
-                                    TextButton(text = stringResource(UiR.string.common_retry), onClick = onRetryMore)
-                                } else {
-                                    InfiniteProgressIndicator(color = MiuixTheme.colorScheme.primary, size = 24.dp)
+                    } else {
+                        items(state.items, key = { it.threadId }, contentType = { "thread" }) { thread ->
+                            ThreadRow(
+                                thread = thread,
+                                style = style,
+                                selected = selection,
+                                selecting = selecting,
+                                selectProgress = selectProgress,
+                                swipes = swipes,
+                                callbacks = rowCallbacks,
+                                onMore = { sheetFor = it },
+                                // Rows below one that leaves close the gap; new ones are simply there.
+                                modifier =
+                                Modifier.animateItem(
+                                    fadeInSpec = null,
+                                    placementSpec = spring(dampingRatio = 0.9f, stiffness = 400f, visibilityThreshold = IntOffset(1, 1)),
+                                    fadeOutSpec = tween(FADE_OUT_MILLIS),
+                                ),
+                            )
+                        }
+                        if (state.loadingMore || state.loadMoreFailed || state.paused) {
+                            item(key = "footer", contentType = "footer") {
+                                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                    when {
+                                        state.loadMoreFailed -> TextButton(stringResource(UiR.string.common_retry), onRetryMore)
+                                        state.paused -> TextButton(stringResource(R.string.mail_load_more), onLoadMore)
+                                        else -> InfiniteProgressIndicator(color = MiuixTheme.colorScheme.primary, size = 24.dp)
+                                    }
                                 }
                             }
                         }
@@ -140,24 +148,91 @@ internal fun ThreadListView(
             }
         }
     }
+    ThreadActionSheet(sheetFor, state.filter, context, nav, texts, rowCallbacks, onDismiss = { sheetFor = null })
 }
 
-/** Swipe right archives (or moves junk back to the inbox), swipe left deletes; nothing in Trash. */
+private const val FADE_OUT_MILLIS = 140
+
+/** In place of rows: loading, an error, or that there is nothing. "Nothing" only once the server has no more pages. */
 @Composable
-private fun rememberSwipeConfig(context: ListContext): SwipeConfig {
-    val archiveIcon = DamailIcons.Archive
-    val inboxIcon = DamailIcons.MoveToInbox
-    val deleteIcon = DamailIcons.Delete
-    return remember(context.canArchive, context.inJunk, context.inTrash, archiveIcon, inboxIcon, deleteIcon) {
-        val archive = SwipeSpec(archiveIcon, ArchiveColor)
-        val inbox = SwipeSpec(inboxIcon, ArchiveColor)
-        val delete = SwipeSpec(deleteIcon, DeleteColor)
-        when {
-            context.inTrash -> SwipeConfig(null, null, null, null)
-            context.inJunk -> SwipeConfig(inbox, RowAction.Inbox, delete, RowAction.Trash)
-            context.canArchive -> SwipeConfig(archive, RowAction.Archive, delete, RowAction.Trash)
-            else -> SwipeConfig(null, null, delete, RowAction.Trash)
+private fun EmptyList(state: ThreadListState, onRetry: () -> Unit, onLoadMore: () -> Unit, onRetryMore: () -> Unit) {
+    when {
+        state.phase == ListPhase.Loading -> LoadingState()
+
+        state.phase == ListPhase.Failed -> ErrorState(
+            state.error?.userMessage() ?: stringResource(UiR.string.common_error_unknown),
+            onRetry,
+        )
+
+        state.loadMoreFailed -> ErrorState(stringResource(UiR.string.common_error_network), onRetryMore)
+
+        state.paused ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                TextButton(stringResource(R.string.mail_load_more), onLoadMore)
+            }
+
+        // More to read: the pages so far held nothing for this list.
+        state.nextCursor != null || !state.settled -> LoadingState()
+
+        else ->
+            EmptyState(
+                stringResource(
+                    when {
+                        state.unreadOnly -> R.string.mail_no_unread
+                        !state.filter.query.isNullOrBlank() -> R.string.mail_no_matches
+                        else -> R.string.mail_empty
+                    },
+                ),
+            )
+    }
+}
+
+@Composable
+private fun rememberRowStyle(state: ThreadListState, context: ListContext, nav: MailNav, texts: RowTexts): RowStyle {
+    val showSource = nav.multiAccount && !context.scopedToSingle
+    val filter = state.filter
+    val tab = state.tab
+    return remember(texts, nav, showSource, filter.query, tab, context) {
+        RowStyle(
+            texts = texts,
+            nav = nav,
+            showSource = showSource,
+            hiddenCategories = tab.categories + listOfNotNull(categoryOfQuery(filter.query)),
+            swipe = SwipeSpec(hasStart = true, endCount = if (context.inTrash) 2 else 3, endCommits = !context.inTrash),
+            // Trash has no swipe to delete: what happens there is for good and is confirmed (action sheet, multi-select).
+            swipeAway =
+            when {
+                context.inTrash -> null
+                context.canArchive -> RowAction.Archive
+                else -> RowAction.Trash
+            },
+        )
+    }
+}
+
+/**
+ * Asks for the next page as the end comes near. A list that paused ([ThreadListState.paused]) goes on when the user
+ * scrolls at its end: once per drag.
+ */
+@Composable
+private fun LoadMoreNearEnd(listState: LazyListState, state: State<ThreadListState>, onLoadMore: () -> Unit) {
+    val load = rememberUpdatedState(onLoadMore)
+    LaunchedEffect(listState) {
+        fun nearEnd(): Boolean {
+            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            return last >= state.value.items.size - LOAD_AHEAD
         }
+        launch {
+            listState.interactionSource.interactions.filterIsInstance<DragInteraction.Start>().collectLatest {
+                snapshotFlow { state.value.paused && nearEnd() }.first { it }
+                load.value()
+            }
+        }
+        // The cursor, not a flag: when a page arrives between two frames, the next one is still a change.
+        snapshotFlow { state.value.nextCursor.takeIf { state.value.loadsMoreByItself && nearEnd() } }
+            .distinctUntilChanged()
+            .filterNotNull()
+            .collect { load.value() }
     }
 }
 

@@ -6,7 +6,8 @@ The test instance has no AI provider. This stub answers `POST /v1/chat/completio
   "search", with arguments filled from its JSON schema), so the app shows a running and a finished step;
 - after the tool result: a long markdown answer (headings, paragraphs, a table, lists, a quote, a code block)
   that cites the message ids found in the tool result as `[#id]`, streamed in small pieces;
-- non-streaming calls (titles and the like): a short fixed text.
+- non-streaming calls that want JSON (the analysis of a mail, "Summarize" in the app): a fixed analysis after three seconds;
+- other non-streaming calls (titles and the like): a short fixed text.
 Everything is synthetic. Use it only with the local test instance (tools/testenv), never with a real server.
 
     python3 tools/testenv/llm_stub.py [--host 172.20.0.1] [--port 18995] [--delay 0.05] [--chunk 6]
@@ -23,6 +24,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 MODEL = "stub-model"
 
 REASONING = ["先看用户问的是哪类邮件，", "再用搜索工具找最近的账单，", "最后按到期时间整理成表格。"]
+
+
+# What the server's analysis of one mail expects back (every field of its schema).
+INSIGHT = {
+    "category": "work",
+    "priority": "normal",
+    "summary": "A synthetic summary from the stub: the sender asks for a reply before Friday and attaches the figures.",
+    "needs_reply": True,
+    "verification_codes": [],
+    "amounts": [],
+    "due_date": None,
+    "tracking_numbers": [],
+    "action_items": ["Reply before Friday"],
+}
 
 
 def answer(ids):
@@ -96,12 +111,15 @@ class Handler(BaseHTTPRequestHandler):
         if not self.path.rstrip("/").endswith("/chat/completions"):
             return self.send_json({"error": "not found"}, 404)
         if not req.get("stream"):
+            wants_json = bool(req.get("response_format"))
+            if wants_json:
+                time.sleep(3)  # long enough to see the app wait
             return self.send_json(
                 {
                     "id": "stub",
                     "object": "chat.completion",
                     "model": MODEL,
-                    "choices": [{"index": 0, "message": {"role": "assistant", "content": "本周账单整理"}, "finish_reason": "stop"}],
+                    "choices": [{"index": 0, "message": {"role": "assistant", "content": json.dumps(INSIGHT) if wants_json else "本周账单整理"}, "finish_reason": "stop"}],
                     "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
                 }
             )

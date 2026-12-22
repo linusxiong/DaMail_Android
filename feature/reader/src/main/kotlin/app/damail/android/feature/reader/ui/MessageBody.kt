@@ -1,25 +1,22 @@
 package app.damail.android.feature.reader.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.damail.android.core.model.MessageDetail
+import app.damail.android.core.ui.component.PageMargin
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.feature.reader.R
 import app.damail.android.feature.reader.html.HtmlPreparer
@@ -28,16 +25,19 @@ import app.damail.android.feature.reader.html.PlainTextBody
 import app.damail.android.feature.reader.html.ResourcePolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Plain text beyond this many characters starts collapsed: laying out megabytes of text would stall the UI. */
 private const val PLAIN_TEXT_LIMIT = 100_000
 
+/** Above the text; with [PageMargin] on the other sides the same as what an HTML letter brings itself ([HtmlPreparer]). */
+private val TextTop = 8.dp
+
 /**
- * The text of one message: HTML in a locked-down WebView, plain text as selectable text. [html] and
- * [text] are the original or, when the translation is showing, its translated counterparts.
+ * The text of one message: HTML in a locked-down WebView that runs from screen edge to screen edge (what margin it gets
+ * is the document's own business, see [HtmlPreparer]), plain text as selectable text. [html] and [text] are the original
+ * or, when the translation is showing, its translated counterparts.
  */
 @Composable
 internal fun MessageBody(
@@ -55,13 +55,18 @@ internal fun MessageBody(
         !text.isNullOrBlank() -> {
             var showAll by remember(text) { mutableStateOf(false) }
             val shown = if (showAll || text.length <= PLAIN_TEXT_LIMIT) text else text.take(PLAIN_TEXT_LIMIT)
-            Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PlainTextBody(shown, onLink)
-                if (shown.length < text.length) CompactButton(stringResource(R.string.reader_show_all), { showAll = true })
+            Column(modifier.padding(horizontal = PageMargin).padding(top = TextTop, bottom = PageMargin)) {
+                PlainTextBody(remember(shown) { shown.trimEnd() }, onLink)
+                if (shown.length < text.length) TextLink(stringResource(R.string.reader_show_all), { showAll = true })
             }
         }
 
-        else -> Text(stringResource(R.string.reader_empty), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = modifier)
+        else -> Text(
+            stringResource(R.string.reader_empty),
+            fontSize = 17.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = modifier.padding(horizontal = PageMargin).padding(top = TextTop, bottom = PageMargin),
+        )
     }
 }
 
@@ -81,11 +86,18 @@ private fun HtmlBody(
     val ready = prepared
     Column(modifier) {
         if (ready == null) {
-            // Reserve space so the cards below do not jump while the document is prepared.
-            Row(Modifier.fillMaxWidth().heightIn(min = 96.dp)) {}
+            // Reserve space so what is below does not jump while the document is prepared.
+            Spacer(Modifier.fillMaxWidth().height(96.dp))
             return@Column
         }
-        if (ready.hasRemoteContent && !imagesAllowed) RemoteImagesBar(onShowImages)
+        if (ready.hasRemoteContent && !imagesAllowed) {
+            InfoBar(
+                text = stringResource(R.string.reader_images_blocked),
+                icon = DamailIcons.Image,
+                action = stringResource(R.string.reader_show_images),
+                onAction = onShowImages,
+            )
+        }
         val policy =
             remember(message.id, ready.inlineImages, imagesAllowed) { ResourcePolicy(message.id, ready.inlineImages.keys, imagesAllowed) }
         MailWebView(
@@ -95,33 +107,6 @@ private fun HtmlBody(
             inlineTypes = ready.inlineImages,
             onLink = onLink,
             modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-/** "Images blocked" with an eye to show them: the label says what happened, the icon is the action. */
-@Composable
-private fun RemoteImagesBar(onShow: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(
-            DamailIcons.Image,
-            contentDescription = null,
-            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.size(18.dp),
-        )
-        Text(
-            stringResource(R.string.reader_images_blocked),
-            fontSize = 13.sp,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.weight(1f),
-        )
-        ActionIcon(
-            DamailIcons.Visibility,
-            stringResource(R.string.reader_show_images),
-            onShow,
-            tint = MiuixTheme.colorScheme.primary,
-            size = 36.dp,
-            modifier = Modifier.offset(x = 8.dp),
         )
     }
 }

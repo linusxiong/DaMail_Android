@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -69,7 +70,7 @@ class GradientBarTest {
         compose.setContent {
             density = LocalDensity.current.density
             DamailTheme(blur = false) {
-                GradientBar(backdrop = null, Modifier.onSizeChanged { size = it }) { Box(Modifier.width(200.dp).height(80.dp)) }
+                GradientBar(null, Color.White, Modifier.onSizeChanged { size = it }) { Box(Modifier.width(200.dp).height(80.dp)) }
             }
         }
         compose.waitForIdle()

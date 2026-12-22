@@ -37,8 +37,10 @@ sealed interface AiState {
 }
 
 data class SearchUiState(
-    /** Where the search runs (view / mailbox / folder / fixed conditions); the query is added on top. */
-    val scope: MailFilter,
+    /** The list the search was opened from (view / mailbox / folder / fixed conditions); a query is added on top of it. */
+    val home: MailFilter,
+    /** Search all mail instead of [home]. */
+    val everywhere: Boolean = false,
     /** Submitted query in English syntax; empty until the user searched. */
     val submitted: String = "",
     val ai: AiState = AiState.Off,
@@ -49,20 +51,37 @@ data class SearchUiState(
 ) {
     /** True once there is something to show instead of the suggestions. */
     val showResults: Boolean get() = ai !is AiState.Off || submitted.isNotEmpty()
+
+    /** Whether [home] is narrower than all mail, so there is a scope to choose. */
+    val canNarrow: Boolean get() = home.copy(title = null) != AllMail
+}
+
+private val AllMail = MailFilter(view = MailView.All)
+
+/**
+ * The query to run right away for a page opened on somebody's mail (contacts, reports, the address sheet of a message
+ * pass `from:` or `to:` over all mail). Null for a list the user wants to search in: its conditions stay a scope.
+ */
+internal fun openingQuery(scope: MailFilter): String? {
+    if (scope.copy(query = null, title = null) != AllMail) return null
+    val tokens = tokenize(scope.query.orEmpty())
+    return if (tokens.isNotEmpty() && tokens.all { it.key == "from" || it.key == "to" }) normalizeQuery(scope.query.orEmpty()) else null
 }
 
 class SearchViewModel(private val repo: MailRepository, initialScope: MailFilter) : ViewModel() {
     private data class Local(
-        val scope: MailFilter,
+        val home: MailFilter,
+        val everywhere: Boolean = false,
         val submitted: String = "",
         val ai: AiState = AiState.Off,
         val history: List<String> = emptyList(),
     )
 
-    private val local = MutableStateFlow(Local(initialScope))
+    private val local =
+        MutableStateFlow(openingQuery(initialScope)?.let { Local(AllMail, submitted = it) } ?: Local(initialScope))
 
     // Nothing to list before the first search, so the controller does not load on its own.
-    private val controller = ThreadListController(repo, viewModelScope, initialScope, autoLoad = false)
+    private val controller = ThreadListController(repo, viewModelScope, local.value.home, autoLoad = false)
     private var aiJob: Job? = null
 
     val state: StateFlow<SearchUiState> =
@@ -84,10 +103,11 @@ class SearchViewModel(private val repo: MailRepository, initialScope: MailFilter
             val history = repo.searchHistory()
             local.update { it.copy(history = history) }
         }
+        if (local.value.submitted.isNotEmpty()) runPlain()
     }
 
     private fun build(list: ThreadListState, nav: MailNav, l: Local) =
-        SearchUiState(l.scope, l.submitted, l.ai, l.history, list, nav, listContext(list.filter, nav))
+        SearchUiState(l.home, l.everywhere, l.submitted, l.ai, l.history, list, nav, listContext(list.filter, nav))
 
     /** Plain search. [raw] is what the user typed (either language); it is stored and sent as English syntax. */
     fun submit(raw: String) {
@@ -107,7 +127,8 @@ class SearchViewModel(private val repo: MailRepository, initialScope: MailFilter
 
     private fun runPlain() {
         val l = local.value
-        controller.setFilter(l.scope.copy(query = joinQuery(l.scope.query, l.submitted)))
+        val scope = if (l.everywhere) AllMail else l.home
+        controller.setFilter(scope.copy(query = joinQuery(scope.query, l.submitted)))
     }
 
     /** AI search: [raw] is a natural-language description, sent as typed. */
@@ -148,9 +169,11 @@ class SearchViewModel(private val repo: MailRepository, initialScope: MailFilter
         local.update { it.copy(submitted = "", ai = AiState.Off) }
     }
 
-    /** Drops the scope (searches all mail). */
-    fun widenScope() {
-        local.update { it.copy(scope = MailFilter(view = MailView.All)) }
+    /** Switches between all mail and the list the search was opened from; results on screen follow. */
+    fun searchEverywhere(on: Boolean) {
+        if (local.value.everywhere == on) return
+        controller.clearSelection()
+        local.update { it.copy(everywhere = on) }
         if (local.value.submitted.isNotEmpty() && local.value.ai is AiState.Off) runPlain()
     }
 
@@ -185,6 +208,12 @@ class SearchViewModel(private val repo: MailRepository, initialScope: MailFilter
     fun clearSelection() = controller.clearSelection()
 
     fun act(action: RowAction, ids: Set<String>? = null) = controller.act(action, ids)
+
+    /** Moves results ([ids], default: the selection) to a folder of their mailbox. */
+    fun move(folderId: Long, ids: Set<String>? = null) {
+        val list = controller.state.value
+        controller.move(ids ?: list.selected, folderId, listContext(list.filter, repo.nav.value).movesOutOf)
+    }
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

@@ -52,6 +52,7 @@ val vm = graphViewModel { MailListViewModel(it.mailRepository(), filter) }
 - 所有目的地都在 `core/ui/.../navigation/Route.kt`（一个 sealed 层级，miuix-nav 用它保存返回栈）。
   路由参数只放 id 和过滤条件，不放加载好的数据。
 - 每个功能模块提供 `fun NavEntryBuilder.xxxEntries()` 注册自己的页面；`:app` 的 `AppRoot` 统一调用。
+- 冷启动的返回栈是 `[Main, Mailbox(收件箱)]`（ADR 0028）：打开就是收件箱，返回到「邮件」标签的根，即邮箱页。列表打开邮件时把当前顺序写进 `Navigator.threadOrder`，阅读页的上一封 / 下一封用它。
 - 标签页根（`MailTab`、`HomeTab`、`AssistantTab`、`SettingsTab`）由 `MainScreen` 显示，接收 `bottomInset`（悬浮标签栏占用的空间，见 [ui.md](ui.md)）。
 - 跳转：`LocalNavigator.current.push(Route.Thread(id))`；返回：`rememberPop()`；切标签：`navigator.openTab(MainTab.Mail)`。
 - 返回手势由系统预测性返回处理。
@@ -62,7 +63,7 @@ val vm = graphViewModel { MailListViewModel(it.mailRepository(), filter) }
 |---|---|---|
 | `accounts` `folders` `labels` `categories` `stats` | 共享读取 | mail |
 | `search:history` | 最近搜索（最多 8 条） | mail |
-| `threads:<view>:<account>:<folder>:<q>` | 列表第一页 | mail |
+| `threads:<view>:<account>:<folder>:<q>` | 列表第一页；「主要」标签在后面加 `:-<排除的分类>`，存的是排除后的行 | mail |
 | `thread:<threadId>` | 会话详情 | reader |
 | `drafts` | 草稿列表 | outbox |
 | `overview` `analytics:<days>` `reports` `report:<id>` | | home |

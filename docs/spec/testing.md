@@ -45,6 +45,7 @@ docker run -d --name damail-testenv-llm --network container:damail-testenv-app-1
 "baseUrl":"http://127.0.0.1:18995/v1","apiKey":"stub-key","models":["stub-model"]}],"channelId":"stub","model":"stub-model","effort":"low",
 "assistantChannelId":"stub","assistantModel":"stub-model"}`。app 容器重建后共享网络会断，重跑上面的容器。用完 `docker rm -f damail-testenv-llm`，
 并把 `enabled` 改回 `false`（否则后台分析也会调用它）。
+阅读页的「总结」「重新分析」也用它验证：要 JSON 的请求等 3 秒后返回一份固定的分析结果，能看到「总结中…」和结果出现。
 「网页上新问的问题」可以直接写数据库模拟（`assistant_conversations` 表，`messages` 为 JSON 数组），不必开网页。
 
 ## UnifiedPush 的手工验证（ADR 0026，需要带 `webpush` 渠道的服务端）

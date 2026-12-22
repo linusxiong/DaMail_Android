@@ -1,27 +1,36 @@
 package app.damail.android.feature.people.subscriptions
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,9 +40,13 @@ import app.damail.android.core.model.MailView
 import app.damail.android.core.model.SubscriptionFilter
 import app.damail.android.core.model.SubscriptionMethod
 import app.damail.android.core.model.SubscriptionRow
+import app.damail.android.core.ui.component.AppAlert
+import app.damail.android.core.ui.component.PageMargin
 import app.damail.android.core.ui.component.PageScaffold
+import app.damail.android.core.ui.component.PageStyle
 import app.damail.android.core.ui.component.PullRefresh
 import app.damail.android.core.ui.component.SenderAvatar
+import app.damail.android.core.ui.component.rowDivider
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.MailFilter
 import app.damail.android.core.ui.navigation.Route
@@ -43,29 +56,24 @@ import app.damail.android.core.ui.util.Dates
 import app.damail.android.core.ui.util.openUrl
 import app.damail.android.core.ui.util.userMessage
 import app.damail.android.feature.people.R
+import app.damail.android.feature.people.common.ErrorLine
+import app.damail.android.feature.people.common.GlassMenuButton
+import app.damail.android.feature.people.common.GlassMenuCapsule
 import app.damail.android.feature.people.common.InlineEmpty
 import app.damail.android.feature.people.common.InlineError
 import app.damail.android.feature.people.common.InlineLoading
-import app.damail.android.feature.people.common.PageMargin
+import app.damail.android.feature.people.common.LoadMoreAtEnd
 import app.damail.android.feature.people.common.WithSnackbar
 import app.damail.android.feature.people.common.rememberListPadding
 import app.damail.android.feature.people.common.rememberOpen
 import app.damail.android.feature.people.common.rememberSnackbarState
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SnackbarResult
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.net.URI
 import app.damail.android.core.ui.R as UiR
@@ -133,28 +141,20 @@ internal fun SubscriptionsContent(
 
     PageScaffold(
         title = stringResource(R.string.people_subscriptions_title),
+        subtitle = stringResource(R.string.people_subs_window),
         onBack = rememberPop(),
-        actions = { SortMenu(state.sort, onSort, Modifier.padding(end = 12.dp)) },
+        style = PageStyle.Plain,
+        bottomToolbar = {
+            FilterButton(state, onFilter)
+            Spacer(Modifier.weight(1f))
+            SortButton(state.sort, onSort)
+        },
     ) { padding ->
         WithSnackbar(snackbars, padding) {
             PullRefresh(onRefresh = onRefresh, contentPadding = padding) {
                 val listState = rememberLazyListState()
-                LaunchedEffect(listState, state.hasMore) {
-                    if (state.hasMore) {
-                        snapshotFlow {
-                            listState.layoutInfo.let { info ->
-                                (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >=
-                                    info.totalItemsCount - 6
-                            }
-                        }
-                            .distinctUntilChanged()
-                            .filter { it }
-                            .collect { onLoadMore() }
-                    }
-                }
-                val methodLabels = methodLabels()
+                LoadMoreAtEnd(listState, state.hasMore, onLoadMore)
                 LazyColumn(state = listState, contentPadding = rememberListPadding(padding)) {
-                    item(key = "filters", contentType = "filters") { Filters(state, onFilter) }
                     val items = state.items
                     when {
                         state.loading -> item(key = "loading", contentType = "loading") { InlineLoading() }
@@ -169,24 +169,15 @@ internal fun SubscriptionsContent(
                             }
                             if (items.isEmpty()) {
                                 item(key = "empty", contentType = "empty") {
-                                    InlineEmpty(
-                                        stringResource(
-                                            if (state.filter ==
-                                                SubscriptionFilter.All
-                                            ) {
-                                                R.string.people_subs_empty_all
-                                            } else {
-                                                R.string.people_subs_empty
-                                            },
-                                        ),
-                                    )
+                                    val all = state.filter == SubscriptionFilter.All
+                                    InlineEmpty(stringResource(if (all) R.string.people_subs_empty_all else R.string.people_subs_empty))
                                 }
                             } else {
-                                items(items, key = { it.key }, contentType = { "subscription" }) { row ->
+                                itemsIndexed(items, key = { _, it -> it.key }, contentType = { _, _ -> "subscription" }) { index, row ->
                                     SubscriptionItem(
                                         row = row,
                                         working = row.key in state.working,
-                                        methodLabels = methodLabels,
+                                        divider = index < items.lastIndex,
                                         onUnsubscribe = { onAskUnsubscribe(row) },
                                         onOpenMail = { address ->
                                             onOpen(Route.Search(MailFilter(view = MailView.All, query = "from:$address")))
@@ -207,7 +198,7 @@ internal fun SubscriptionsContent(
 
 /** The web page's three sortable columns, each ascending or descending; one popup, a pick closes it. */
 @Composable
-private fun SortMenu(sort: SubscriptionSort, onSort: (SubscriptionSort) -> Unit, modifier: Modifier = Modifier) {
+private fun SortButton(sort: SubscriptionSort, onSort: (SubscriptionSort) -> Unit) {
     val fields =
         listOf(
             SubscriptionSortField.Count to stringResource(R.string.people_subs_sort_count),
@@ -232,38 +223,31 @@ private fun SortMenu(sort: SubscriptionSort, onSort: (SubscriptionSort) -> Unit,
                 ),
             )
         }
-    OverlayIconDropdownMenu(entries = entries, modifier = modifier, collapseOnSelection = true) {
-        Icon(DamailIcons.Sort, contentDescription = stringResource(R.string.people_subs_sort))
-    }
+    GlassMenuButton(DamailIcons.Sort, stringResource(R.string.people_sort), entries)
 }
 
+/** The current filter with its count; the menu shows all three. Blue while the list is narrowed. */
 @Composable
-private fun Filters(state: SubscriptionsUiState, onFilter: (SubscriptionFilter) -> Unit) {
-    val tabs =
+private fun FilterButton(state: SubscriptionsUiState, onFilter: (SubscriptionFilter) -> Unit) {
+    val labels =
         listOf(
             stringResource(R.string.people_filter_all, state.counts.all),
             stringResource(R.string.people_filter_rarely, state.counts.ignored),
             stringResource(R.string.people_filter_unsubscribed, state.counts.unsubscribed),
         )
-    TabRowWithContour(
-        tabs = tabs,
-        selectedTabIndex = SubscriptionFilter.entries.indexOf(state.filter),
-        onTabSelected = { onFilter(SubscriptionFilter.entries[it]) },
-        modifier = Modifier.padding(horizontal = PageMargin, vertical = 8.dp),
+    val items =
+        remember(state.filter, onFilter, labels) {
+            SubscriptionFilter.entries.mapIndexed { index, filter ->
+                DropdownItem(labels[index], selected = state.filter == filter, onClick = { onFilter(filter) })
+            }
+        }
+    GlassMenuCapsule(
+        icon = DamailIcons.Filter,
+        text = labels[SubscriptionFilter.entries.indexOf(state.filter)],
+        contentDescription = stringResource(R.string.people_filter),
+        items = items,
+        active = state.filter != SubscriptionFilter.All,
     )
-}
-
-@Composable
-private fun ErrorLine(message: String, onRetry: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = PageMargin + 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(message, Modifier.weight(1f), fontSize = 13.sp, color = MiuixTheme.colorScheme.error)
-        Text(
-            stringResource(UiR.string.common_retry),
-            Modifier.clickable(onClick = onRetry).padding(horizontal = 8.dp, vertical = 14.dp),
-            fontSize = 14.sp,
-            color = MiuixTheme.colorScheme.primary,
-        )
-    }
 }
 
 /** Labels of the ways to unsubscribe, resolved once for the whole list. */
@@ -284,69 +268,96 @@ private fun methodLabels(): MethodLabels = MethodLabels(
     bodyLink = stringResource(R.string.people_method_body_link),
 )
 
+private val RowAvatar = 40.dp
+private val RowGap = 12.dp
+
 @Composable
 private fun SubscriptionItem(
     row: SubscriptionRow,
     working: Boolean,
-    methodLabels: MethodLabels,
+    divider: Boolean,
     onUnsubscribe: () -> Unit,
     onOpenMail: (String) -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth().padding(horizontal = PageMargin, vertical = 4.dp)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable(enabled = row.address != null) { row.address?.let(onOpenMail) }
-                .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SenderAvatar(row.name, row.address, size = 40.dp)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    row.name.ifBlank {
-                        row.address.orEmpty()
-                    },
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    row.address.orEmpty(),
-                    fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val rate = if (row.count > 0) (row.count - row.unread) * 100 / row.count else 0
-                Text(
-                    stringResource(R.string.people_sub_detail, methodLabels.of(row), row.count, rate, Dates.short(row.lastDate)),
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            val done = row.unsubscribed?.takeIf { it.counts }
-            if (done != null) {
-                Text(
-                    stringResource(
-                        when (done.status) {
-                            "unconfirmed" -> R.string.people_status_requested
-                            "opened" -> R.string.people_status_opened
-                            else -> R.string.people_status_done
-                        },
-                    ),
-                    Modifier.padding(horizontal = 8.dp),
-                    fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            } else {
-                IconButton(onClick = onUnsubscribe, enabled = !working) {
-                    Icon(DamailIcons.Unsubscribe, contentDescription = stringResource(R.string.people_unsubscribe))
-                }
-            }
+    val muted = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(enabled = row.address != null, role = Role.Button) { row.address?.let(onOpenMail) }
+            .rowDivider(divider, start = PageMargin + RowAvatar + RowGap, end = PageMargin)
+            .padding(horizontal = PageMargin, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SenderAvatar(row.name, row.address, size = RowAvatar)
+        Column(Modifier.weight(1f).padding(start = RowGap)) {
+            Text(
+                row.name.ifBlank { row.address.orEmpty() },
+                fontSize = 17.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(row.address.orEmpty(), fontSize = 14.sp, lineHeight = 19.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                pluralStringResource(R.plurals.people_sub_detail, row.count, row.count, openRate(row), Dates.short(row.lastDate)),
+                fontSize = 14.sp,
+                lineHeight = 19.sp,
+                color = muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
+        val done = row.unsubscribed?.takeIf { it.counts }
+        if (done != null) {
+            Text(
+                stringResource(
+                    when (done.status) {
+                        "unconfirmed" -> R.string.people_status_requested
+                        "opened" -> R.string.people_status_opened
+                        else -> R.string.people_status_done
+                    },
+                ),
+                Modifier.padding(start = 12.dp),
+                fontSize = 14.sp,
+                color = muted,
+                maxLines = 1,
+            )
+        } else {
+            UnsubscribeButton(enabled = !working, onUnsubscribe)
+        }
+    }
+}
+
+/** Share of the list's mail that was read, in percent. */
+internal fun openRate(row: SubscriptionRow): Int = if (row.count > 0) (row.count - row.unread) * 100 / row.count else 0
+
+/** A small red capsule; the area that takes the tap is 48 dp high, so a near miss does not open the search. */
+@Composable
+private fun UnsubscribeButton(enabled: Boolean, onClick: () -> Unit) {
+    val red = MiuixTheme.colorScheme.error
+    val presses = remember { MutableInteractionSource() }
+    Box(
+        Modifier
+            .clickable(presses, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(start = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            stringResource(R.string.people_unsubscribe),
+            Modifier
+                .alpha(if (enabled) 1f else 0.4f)
+                .clip(CircleShape)
+                .background(red.copy(alpha = 0.13f))
+                .indication(presses, LocalIndication.current)
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            fontSize = 15.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = red,
+            maxLines = 1,
+        )
     }
 }
 
@@ -357,30 +368,20 @@ private fun ConfirmDialog(row: SubscriptionRow?, labels: MethodLabels, onDismiss
     if (row != null) shown[0] = row
     val current = row ?: shown[0]
     val isLink = current?.method == SubscriptionMethod.Link
-    OverlayDialog(
+    AppAlert(
         show = row != null,
         title = stringResource(R.string.people_confirm_title, current?.let { it.name.ifBlank { it.address.orEmpty() } }.orEmpty()),
-        // Show where a web unsubscribe goes before opening it.
-        summary = if (isLink) {
-            current.url?.let(::hostOf)?.let {
-                stringResource(R.string.people_will_open, it)
-            }
-        } else {
-            current?.let(labels::of)
-        },
+        // How it is done, and for a web unsubscribe where it goes, before opening it.
+        message =
+        listOfNotNull(
+            current?.let(labels::of),
+            current?.url?.takeIf { isLink }?.let(::hostOf)?.let { stringResource(R.string.people_will_open, it) },
+        ).joinToString(" · "),
+        confirmText = stringResource(if (isLink) R.string.people_open_page else R.string.people_unsubscribe),
+        onConfirm = onConfirm,
         onDismissRequest = onDismiss,
-    ) {
-        Row {
-            TextButton(stringResource(UiR.string.common_cancel), onDismiss, Modifier.weight(1f))
-            Spacer(Modifier.width(20.dp))
-            TextButton(
-                stringResource(if (isLink) R.string.people_open_page else R.string.people_unsubscribe),
-                onConfirm,
-                Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
-    }
+        destructive = true,
+    )
 }
 
 internal fun hostOf(url: String): String? = runCatching { URI(url).host }.getOrNull()?.takeIf { it.isNotBlank() }

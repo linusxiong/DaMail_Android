@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="compose_title_new">写邮件</string>
+    <string name="compose_title_new">新邮件</string>
     <string name="compose_title_reply">回复</string>
     <string name="compose_title_reply_all">全部回复</string>
     <string name="compose_title_forward">转发</string>
@@ -13,19 +13,24 @@
     <string name="compose_status_sending">正在发送</string>
     <string name="compose_status_sent">已发送</string>
 
-    <string name="compose_from">发件人</string>
-    <string name="compose_to">收件人</string>
-    <string name="compose_cc">抄送</string>
-    <string name="compose_bcc">密送</string>
-    <string name="compose_subject">主题</string>
+    <string name="compose_from">发件人：</string>
+    <string name="compose_to">收件人：</string>
+    <string name="compose_cc">抄送：</string>
+    <string name="compose_bcc">密送：</string>
+    <string name="compose_cc_bcc_from">抄送/密送，发件人：</string>
+    <string name="compose_subject">主题：</string>
     <string name="compose_body">正文</string>
     <string name="compose_remove">移除</string>
+    <string name="compose_close">关闭</string>
+    <string name="compose_contacts">联系人</string>
+    <string name="compose_add_contact">从联系人添加</string>
 
     <string name="compose_send">发送</string>
     <string name="compose_approve">批准并发送</string>
     <string name="compose_resend">重新发送</string>
-    <string name="compose_schedule">定时发送</string>
+    <string name="compose_schedule">稍后发送</string>
     <string name="compose_attach">附件</string>
+    <string name="compose_format">格式</string>
 
     <string name="compose_saving">正在保存…</string>
     <string name="compose_saved">草稿已保存</string>
@@ -39,7 +44,7 @@
     <string name="compose_html_placeholder">在这里粘贴或编写 HTML…</string>
     <string name="compose_html_source">HTML 源码</string>
     <string name="compose_follow_up">没回复时提醒</string>
-    <string name="compose_follow_up_none">不提醒跟进</string>
+    <string name="compose_follow_up_none">不提醒</string>
     <plurals name="compose_days">
         <item quantity="other">%d 天</item>
     </plurals>
@@ -48,6 +53,7 @@
     <string name="compose_switch_rich_message">编辑器不支持的样式会被去掉</string>
 
     <string name="compose_delete_draft">删除草稿</string>
+    <string name="compose_save_draft">存储草稿</string>
     <string name="compose_delete_record">删除记录</string>
     <string name="compose_delete_title">删除这份草稿？</string>
     <string name="compose_delete_sent_title">删除这条发送记录？</string>

@@ -19,7 +19,6 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.BackdropEffectScope
 import com.kyant.backdrop.drawPlainBackdrop
 import com.kyant.backdrop.effects.blur
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Shape of the progressive background of a top bar, as `position to alpha` pairs from the top edge
@@ -64,8 +63,7 @@ private fun List<Pair<Float, Float>>.vertical(color: Color): Brush =
  * height in layout, and the gradients are built once per color.
  */
 @Composable
-internal fun GradientBar(backdrop: Backdrop?, modifier: Modifier = Modifier, bar: @Composable () -> Unit) {
-    val surface = MiuixTheme.colorScheme.surface
+fun GradientBar(backdrop: Backdrop?, surface: Color, modifier: Modifier = Modifier, bar: @Composable () -> Unit) {
     val bandModifier =
         remember(backdrop, surface) {
             if (backdrop != null) {

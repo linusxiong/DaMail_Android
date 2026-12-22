@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="outbox_title">Outbox</string>
+    <string name="outbox_title">Drafts &amp; Outbox</string>
 
     <string name="outbox_section_pending">Awaiting approval</string>
     <string name="outbox_section_queued">Outbox</string>

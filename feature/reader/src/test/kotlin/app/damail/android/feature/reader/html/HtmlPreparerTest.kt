@@ -31,13 +31,16 @@ class HtmlPreparerTest {
 
     @Test
     fun `the viewport does not pin the zoom, so wide mail is fitted to the screen`() {
+        val letter = HtmlPreparer.prepare("<p>Hello</p>", 7, emptyList(), allowRemoteImages = false).document
+        assertTrue("""<meta name="viewport" content="width=device-width">""" in letter)
         val doc = HtmlPreparer.prepare(
             "<table width=720><tr><td>wide</td></tr></table>",
             7,
             emptyList(),
             allowRemoteImages = false,
         ).document
-        assertTrue("""<meta name="viewport" content="width=device-width">""" in doc)
+        // A fixed design is laid out at its own width and scaled as a whole, so its 100 % is the screen (LayoutScannerTest).
+        assertTrue("""<meta name="viewport" content="width=720">""" in doc)
         // initial-scale=1 made Chromium report document heights that kept growing for mail with a wide table (ADR XXXX).
         assertFalse("initial-scale" in doc)
     }
@@ -142,9 +145,7 @@ class HtmlPreparerTest {
                 "<!doctype ".repeat(100_000),
                 "cid:".repeat(150_000),
             )
-        val start = System.nanoTime()
-        inputs.forEach { HtmlPreparer.prepare(it, 1, listOf(att(0, "x")), false) }
-        val seconds = (System.nanoTime() - start) / 1_000_000_000.0
+        val seconds = cpuSeconds { inputs.forEach { HtmlPreparer.prepare(it, 1, listOf(att(0, "x")), false) } }
         assertTrue("took ${seconds}s", seconds < 10)
     }
 }

@@ -1,12 +1,9 @@
 package app.damail.android.feature.reader.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -15,67 +12,86 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.damail.android.core.model.Address
 import app.damail.android.core.model.Folder
 import app.damail.android.core.model.Label
+import app.damail.android.core.model.MessageDetail
 import app.damail.android.core.ui.component.AppBottomSheet
+import app.damail.android.core.ui.component.GroupCard
+import app.damail.android.core.ui.component.GroupRow
 import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.SenderAvatar
+import app.damail.android.core.ui.component.SheetHeader
+import app.damail.android.core.ui.component.sheetMaxHeight
+import app.damail.android.core.ui.component.softEdges
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.feature.reader.R
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+/** A sheet about one mail: who it is from and what it is about on top, [content] scrolling below. */
 @Composable
-private fun SheetRow(
-    text: String,
-    modifier: Modifier = Modifier,
-    selected: Boolean = false,
-    onClick: () -> Unit,
-    leading: @Composable () -> Unit = {},
+private fun MessageSheet(
+    show: Boolean,
+    message: MessageDetail,
+    subject: String,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .defaultMinSize(minHeight = 48.dp)
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        leading()
-        Text(text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (selected) {
-            Icon(
-                DamailIcons.Check,
-                contentDescription = null,
-                tint = MiuixTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
+    AppBottomSheet(show = show, onDismissRequest = onDismiss) {
+        val scroll = rememberScrollState()
+        Column(Modifier.fillMaxWidth().heightIn(max = sheetMaxHeight())) {
+            SheetHeader(
+                avatar = { SenderAvatar(message.from.name, message.from.address, size = 44.dp) },
+                title = senderName(message),
+                subtitle = subject,
+                onDismiss = onDismiss,
             )
+            Column(Modifier.fillMaxWidth().weight(1f, fill = false).softEdges(scroll).verticalScroll(scroll)) { content() }
         }
     }
 }
 
-/** "Move to": the folders of the message's mailbox ([folders] is null while loading). */
 @Composable
-internal fun FolderSheet(folders: List<Folder>?, onPick: (Folder) -> Unit, onDismiss: () -> Unit) {
-    AppBottomSheet(show = true, title = stringResource(R.string.reader_move_title), onDismissRequest = onDismiss) {
+private fun SheetLoading() {
+    Box(Modifier.fillMaxWidth().heightIn(min = 160.dp)) { LoadingState() }
+}
+
+/**
+ * "Move": the folders of the message's mailbox ([folders] is null while loading) in rows across the sheet, the folder
+ * the mail is in ([current], a path) greyed.
+ */
+@Composable
+internal fun FolderSheet(
+    show: Boolean,
+    message: MessageDetail,
+    subject: String,
+    folders: List<Folder>?,
+    current: String?,
+    onPick: (Folder) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    MessageSheet(show, message, subject, onDismiss) {
         if (folders == null) {
-            Box(Modifier.fillMaxWidth().heightIn(min = 120.dp)) { LoadingState() }
+            SheetLoading()
         } else {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                folders.forEach { folder ->
-                    SheetRow(folderName(folder), onClick = {
-                        onPick(folder)
-                    }, leading = { Icon(DamailIcons.Folder, contentDescription = null, modifier = Modifier.size(20.dp)) })
+            Column(Modifier.padding(top = 10.dp)) {
+                folders.forEachIndexed { index, folder ->
+                    GroupRow(
+                        title = folderName(folder.path, folder.specialUse, folder.name),
+                        icon = folderIcon(folder),
+                        enabled = folder.path != current,
+                        divider = index < folders.lastIndex,
+                        onClick = {
+                            onDismiss()
+                            onPick(folder)
+                        },
+                    )
                 }
             }
         }
@@ -84,24 +100,43 @@ internal fun FolderSheet(folders: List<Folder>?, onPick: (Folder) -> Unit, onDis
 
 /** Checklist of labels; each tap adds or removes the label on the message right away. */
 @Composable
-internal fun LabelSheet(labels: List<Label>?, selected: Set<Long>, onToggle: (Label, Boolean) -> Unit, onDismiss: () -> Unit) {
-    AppBottomSheet(show = true, title = stringResource(R.string.reader_label_choose), onDismissRequest = onDismiss) {
+internal fun LabelSheet(
+    show: Boolean,
+    message: MessageDetail,
+    subject: String,
+    labels: List<Label>?,
+    onToggle: (Label, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val selected = message.labels.mapTo(HashSet()) { it.id }
+    MessageSheet(show, message, subject, onDismiss) {
         if (labels == null) {
-            Box(Modifier.fillMaxWidth().heightIn(min = 120.dp)) { LoadingState() }
+            SheetLoading()
         } else {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                labels.forEach { label ->
+            GroupCard(Modifier.padding(top = 16.dp)) {
+                labels.forEachIndexed { index, label ->
                     val on = label.id in selected
-                    SheetRow(
-                        text = localizedName(label.names, label.name),
-                        selected = on,
-                        onClick = { onToggle(label, !on) },
+                    GroupRow(
+                        title = localizedName(label.names, label.name),
                         leading = {
                             Box(
-                                Modifier.size(
-                                    12.dp,
-                                ).clip(CircleShape).background(namedColor(label.color, MiuixTheme.colorScheme.onSurfaceVariantSummary)),
+                                Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .background(namedColor(label.color, MiuixTheme.colorScheme.onSurfaceVariantSummary)),
                             )
+                        },
+                        divider = index < labels.lastIndex,
+                        onClick = { onToggle(label, !on) },
+                        trailing = {
+                            if (on) {
+                                Icon(
+                                    DamailIcons.Check,
+                                    contentDescription = stringResource(R.string.reader_label_on),
+                                    tint = MiuixTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
                         },
                     )
                 }
@@ -113,6 +148,7 @@ internal fun LabelSheet(labels: List<Label>?, selected: Set<Long>, onToggle: (La
 /** The contact card of the web's address popover: copy the address, find mail from/to them, write to them. */
 @Composable
 internal fun AddressSheet(
+    show: Boolean,
     address: Address,
     onCopy: () -> Unit,
     onFrom: () -> Unit,
@@ -121,53 +157,33 @@ internal fun AddressSheet(
     onDismiss: () -> Unit,
 ) {
     val email = address.address.orEmpty()
-    AppBottomSheet(show = true, onDismissRequest = onDismiss) {
-        Column {
-            Row(
-                Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                SenderAvatar(address.name, address.address, size = 44.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        address.name?.takeIf {
-                            it.isNotBlank()
-                        } ?: email.substringBefore('@'),
-                        fontSize = 16.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        email,
-                        fontSize = 13.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+    val act = { action: () -> Unit ->
+        onDismiss()
+        action()
+    }
+    AppBottomSheet(show = show, onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth()) {
+            SheetHeader(
+                avatar = { SenderAvatar(address.name, address.address, size = 44.dp) },
+                title = address.name?.takeIf { it.isNotBlank() } ?: email.substringBefore('@'),
+                subtitle = email,
+                onDismiss = onDismiss,
+            )
+            GroupCard(Modifier.padding(top = 16.dp)) {
+                PanelRow(stringResource(R.string.reader_write_to), DamailIcons.Pencil, onClick = { act(onWrite) })
+                PanelRow(stringResource(R.string.reader_copy_address), DamailIcons.Copy, onClick = { act(onCopy) })
+                PanelRow(stringResource(R.string.reader_from_them), DamailIcons.Inbox, onClick = { act(onFrom) })
+                PanelRow(stringResource(R.string.reader_to_them), DamailIcons.Send, divider = false, onClick = { act(onTo) })
             }
-            SheetRow(stringResource(R.string.reader_copy_address), onClick = onCopy, leading = {
-                Icon(DamailIcons.Copy, contentDescription = null, modifier = Modifier.size(20.dp))
-            })
-            SheetRow(stringResource(R.string.reader_from_them), onClick = onFrom, leading = {
-                Icon(DamailIcons.Inbox, contentDescription = null, modifier = Modifier.size(20.dp))
-            })
-            SheetRow(stringResource(R.string.reader_to_them), onClick = onTo, leading = {
-                Icon(DamailIcons.Send, contentDescription = null, modifier = Modifier.size(20.dp))
-            })
-            SheetRow(stringResource(R.string.reader_write_to), onClick = onWrite, leading = {
-                Icon(DamailIcons.Edit, contentDescription = null, modifier = Modifier.size(20.dp))
-            })
         }
     }
 }
 
 /** Localized name of a folder: system folders by their special-use flag, everything else as the server names it. */
 @Composable
-internal fun folderName(folder: Folder): String {
-    if (folder.path.equals("INBOX", ignoreCase = true)) return stringResource(R.string.reader_folder_inbox)
-    return when (folder.specialUse) {
+internal fun folderName(path: String, specialUse: String?, name: String): String {
+    if (path.equals("INBOX", ignoreCase = true)) return stringResource(R.string.reader_folder_inbox)
+    return when (specialUse) {
         "\\Inbox" -> stringResource(R.string.reader_folder_inbox)
         "\\Sent" -> stringResource(R.string.reader_folder_sent)
         "\\Drafts" -> stringResource(R.string.reader_folder_drafts)
@@ -176,6 +192,24 @@ internal fun folderName(folder: Folder): String {
         "\\Archive" -> stringResource(R.string.reader_folder_archive)
         "\\All" -> stringResource(R.string.reader_folder_all)
         "\\Flagged" -> stringResource(R.string.reader_folder_flagged)
-        else -> folder.name
+        else -> name
     }
+}
+
+@Composable
+private fun folderIcon(folder: Folder): ImageVector = when {
+    folder.path.equals("INBOX", ignoreCase = true) -> DamailIcons.Inbox
+
+    else ->
+        when (folder.specialUse) {
+            "\\Inbox" -> DamailIcons.Inbox
+            "\\Sent" -> DamailIcons.Send
+            "\\Drafts" -> DamailIcons.Draft
+            "\\Trash" -> DamailIcons.Delete
+            "\\Junk" -> DamailIcons.Junk
+            "\\Archive" -> DamailIcons.Archive
+            "\\All" -> DamailIcons.AllInbox
+            "\\Flagged" -> DamailIcons.Flag
+            else -> DamailIcons.Folder
+        }
 }

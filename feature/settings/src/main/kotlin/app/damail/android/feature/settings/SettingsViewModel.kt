@@ -6,17 +6,13 @@ import app.damail.android.core.data.session.SessionState
 import app.damail.android.core.data.settings.AppSettings
 import app.damail.android.core.data.settings.ThemeMode
 import app.damail.android.feature.settings.language.AppLanguage
-import app.damail.android.feature.settings.language.AppLanguageController
-import kotlinx.coroutines.CoroutineDispatcher
+import app.damail.android.feature.settings.language.LanguageSetting
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -30,8 +26,6 @@ data class SettingsUiState(
     val language: AppLanguage = AppLanguage.System,
     /** Android 13+: the language is chosen in the app; older versions follow the system. */
     val perAppLanguage: Boolean = true,
-    /** The account language could not be saved on the server (the app language still changed). */
-    val localeSaveFailed: Boolean = false,
 )
 
 /**
@@ -49,25 +43,19 @@ private fun accountOf(session: SessionState): AccountInfo? =
 class SettingsViewModel(
     sessions: Flow<SessionState>,
     settings: Flow<AppSettings>,
-    private val language: AppLanguageController,
-    private val serverLocale: ServerLocaleSetter,
+    private val language: LanguageSetting,
     private val signOutAction: suspend () -> Unit,
-    /** Outlives this screen: signing out and syncing the language must finish even if the tab is left. */
+    /** Outlives this screen: signing out must finish even if the tab is left. */
     private val appScope: CoroutineScope,
-    ioDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
-    private val currentLanguage = MutableStateFlow(AppLanguage.System)
-    private val localeSaveFailed = MutableStateFlow(false)
-
     val state: StateFlow<SettingsUiState> =
-        combine(sessions, settings, currentLanguage, localeSaveFailed) { session, prefs, lang, failed ->
+        combine(sessions, settings, language.current) { session, prefs, lang ->
             SettingsUiState(
                 account = accountOf(session),
                 themeMode = prefs.themeMode,
                 notifications = prefs.notifications,
                 language = lang,
                 perAppLanguage = language.perApp,
-                localeSaveFailed = failed,
             )
         }.stateIn(
             viewModelScope,
@@ -76,35 +64,13 @@ class SettingsViewModel(
             // above the list's first item, and the list then stays scrolled one card down under the top bar.
             SettingsUiState(
                 account = ((sessions as? StateFlow<*>)?.value as? SessionState)?.let(::accountOf),
+                language = language.current.value,
                 perAppLanguage = language.perApp,
             ),
         )
 
-    init {
-        viewModelScope.launch(ioDispatcher) { currentLanguage.value = language.current() }
-    }
-
-    /**
-     * Changes the app language right away (the activity recreates), then saves it to the account so
-     * server-generated notifications, reports and AI answers follow.
-     */
-    fun setLanguage(choice: AppLanguage) {
-        if (choice == currentLanguage.value) return
-        currentLanguage.value = choice
-        language.apply(choice)
-        val locale = choice.serverLocale(language.systemLocale())
-        appScope.launch {
-            try {
-                serverLocale.set(locale)
-            } catch (_: app.damail.android.core.network.DamailException) {
-                localeSaveFailed.update { true }
-            }
-        }
-    }
-
-    fun consumeLocaleSaveFailed() {
-        localeSaveFailed.value = false
-    }
+    /** The language may have been changed in the system settings meanwhile. */
+    fun refreshLanguage() = language.refresh()
 
     /** Local sign-out (ADR 0005). Background work and notifications stop when the session flips to signed-out. */
     fun signOut() {

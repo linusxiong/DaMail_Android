@@ -1,17 +1,16 @@
 package app.damail.android.feature.compose
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.placeCursorAtEnd
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
@@ -26,31 +25,31 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.damail.android.core.ui.theme.DamailIcons
+import app.damail.android.core.ui.component.AlertTextField
+import app.damail.android.core.ui.component.AppAlert
+import app.damail.android.core.ui.component.PageMargin
 import com.mohamedrejeb.richeditor.model.RichTextState
 import com.mohamedrejeb.richeditor.ui.BasicRichTextEditor
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as CoreR
 
@@ -60,6 +59,14 @@ import app.damail.android.core.ui.R as CoreR
  */
 @Stable
 internal class BodyEditor(val rich: RichTextState, val source: TextFieldState, private val vm: ComposeViewModel) {
+    val focus = FocusRequester()
+
+    /** For a tap on the empty page below the text: the cursor goes to the end, as if the body filled the page. */
+    fun focusEnd(sourceView: Boolean) {
+        focus.requestFocus()
+        if (sourceView) source.edit { placeCursorAtEnd() } else rich.selection = TextRange(rich.annotatedString.text.length)
+    }
+
     /** Reports the shown editor's current content to the view model, which saves it when it changed. */
     fun push(sourceView: Boolean) {
         if (sourceView) {
@@ -119,26 +126,34 @@ internal fun rememberBodyEditor(ready: ComposeUiState.Ready, vm: ComposeViewMode
 
 private const val BODY_DEBOUNCE_MS = 300L
 
+/** The body without any frame: it starts right under the header lines and grows with the text. */
 @Composable
 internal fun RichBody(editor: BodyEditor, editable: Boolean, onFocus: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    val onSurface = MiuixTheme.colorScheme.onSurface
     val placeholder = stringResource(R.string.compose_body)
     val rich = editor.rich
+    val style = MiuixTheme.textStyles.main.copy(
+        color = MiuixTheme.colorScheme.onSurface,
+        fontSize = FieldSize,
+        lineHeight = FieldLine,
+        // Every paragraph is a block of its own: trimmed, the lines on both sides of a paragraph break would move together.
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+    )
     BasicRichTextEditor(
         state = rich,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = EDITOR_MIN_HEIGHT)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = PageMargin, vertical = 14.dp)
+            .semantics { contentDescription = placeholder }
+            .focusRequester(editor.focus)
             .onFocusChanged { onFocus(it.isFocused) },
         readOnly = !editable,
-        textStyle = MiuixTheme.textStyles.main.copy(color = onSurface),
+        textStyle = style,
         cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         decorationBox = { inner ->
             Box {
                 if (editable && rich.annotatedString.text.isEmpty()) {
-                    Text(placeholder, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    Text(placeholder, style = style.copy(color = MiuixTheme.colorScheme.onSurfaceVariantActions))
                 }
                 inner()
             }
@@ -150,74 +165,31 @@ internal fun RichBody(editor: BodyEditor, editable: Boolean, onFocus: (Boolean) 
 internal fun SourceBody(editor: BodyEditor, editable: Boolean, modifier: Modifier = Modifier) {
     val source = editor.source
     val placeholder = stringResource(R.string.compose_html_placeholder)
+    val style = MiuixTheme.textStyles.main.copy(
+        color = MiuixTheme.colorScheme.onSurface,
+        fontFamily = FontFamily.Monospace,
+        fontSize = 13.sp,
+        lineHeight = 20.sp,
+    )
     BasicTextField(
         state = source,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = EDITOR_MIN_HEIGHT)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = PageMargin, vertical = 14.dp)
+            .focusRequester(editor.focus),
         readOnly = !editable,
-        textStyle = MiuixTheme.textStyles.main.copy(
-            color = MiuixTheme.colorScheme.onSurface,
-            fontFamily = FontFamily.Monospace,
-            fontSize = 13.sp,
-        ),
+        textStyle = style,
         cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
         decorator = { inner ->
             Box {
-                if (editable && source.text.isEmpty()) Text(placeholder, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                if (editable && source.text.isEmpty()) {
+                    Text(placeholder, style = style.copy(color = MiuixTheme.colorScheme.onSurfaceVariantActions))
+                }
                 inner()
             }
         },
     )
-}
-
-private val EDITOR_MIN_HEIGHT = 200.dp
-
-/** Formatting buttons above the keyboard: bold, italic, underline, strikethrough, lists, link. */
-@Composable
-internal fun FormatToolbar(rich: RichTextState, onLink: () -> Unit, modifier: Modifier = Modifier) {
-    val span = rich.currentSpanStyle
-    val decoration = span.textDecoration
-    Row(
-        modifier.fillMaxWidth().background(MiuixTheme.colorScheme.surfaceContainer).padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-    ) {
-        ToolButton(DamailIcons.FormatBold, R.string.compose_format_bold, (span.fontWeight?.weight ?: 0) >= FontWeight.SemiBold.weight) {
-            rich.toggleSpanStyle(SpanStyle(fontWeight = FontWeight.Bold))
-        }
-        ToolButton(DamailIcons.FormatItalic, R.string.compose_format_italic, span.fontStyle == FontStyle.Italic) {
-            rich.toggleSpanStyle(SpanStyle(fontStyle = FontStyle.Italic))
-        }
-        ToolButton(
-            DamailIcons.FormatUnderlined,
-            R.string.compose_format_underline,
-            decoration?.contains(TextDecoration.Underline) == true,
-        ) {
-            rich.toggleSpanStyle(SpanStyle(textDecoration = TextDecoration.Underline))
-        }
-        ToolButton(
-            DamailIcons.FormatStrikethrough,
-            R.string.compose_format_strike,
-            decoration?.contains(TextDecoration.LineThrough) == true,
-        ) {
-            rich.toggleSpanStyle(SpanStyle(textDecoration = TextDecoration.LineThrough))
-        }
-        ToolButton(DamailIcons.FormatListBulleted, R.string.compose_format_bullets, rich.isUnorderedList) { rich.toggleUnorderedList() }
-        ToolButton(DamailIcons.FormatListNumbered, R.string.compose_format_numbers, rich.isOrderedList) { rich.toggleOrderedList() }
-        ToolButton(DamailIcons.Link, R.string.compose_format_link, rich.isLink, onLink)
-    }
-}
-
-@Composable
-private fun ToolButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: Int, active: Boolean, onClick: () -> Unit) {
-    IconButton(
-        onClick = onClick,
-        backgroundColor = if (active) MiuixTheme.colorScheme.secondaryContainer else Color.Unspecified,
-    ) {
-        Icon(icon, stringResource(description))
-    }
 }
 
 /** Adds, edits or removes a link on the selection. */
@@ -227,55 +199,37 @@ internal fun LinkDialog(show: Boolean, rich: RichTextState, onDismiss: () -> Uni
     var label by rememberSaveable(show) { mutableStateOf("") }
     val editing = show && rich.isLink
     val selecting = show && !rich.selection.collapsed
-    OverlayDialog(show = show, title = stringResource(R.string.compose_link_insert), onDismissRequest = onDismiss) {
-        TextField(
+    AppAlert(
+        show = show,
+        title = stringResource(R.string.compose_link_insert),
+        confirmText = stringResource(CoreR.string.common_ok),
+        confirmEnabled = LinkUrls.normalize(url) != null,
+        onConfirm = {
+            val target = LinkUrls.normalize(url)
+            if (target != null) {
+                when {
+                    editing -> rich.updateLink(target)
+                    selecting -> rich.addLinkToSelection(target)
+                    else -> rich.addLink(text = label.ifBlank { url.trim() }, url = target)
+                }
+            }
+            onDismiss()
+        },
+        onDismissRequest = onDismiss,
+        dismissText = stringResource(if (editing) R.string.compose_link_remove else CoreR.string.common_cancel),
+        onDismiss = {
+            if (editing) rich.removeLink()
+            onDismiss()
+        },
+    ) {
+        AlertTextField(
             value = url,
             onValueChange = { url = it },
-            label = stringResource(R.string.compose_link_url),
-            singleLine = true,
+            placeholder = stringResource(R.string.compose_link_url),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-            modifier = Modifier.fillMaxWidth(),
         )
         if (!editing && !selecting) {
-            TextField(
-                value = label,
-                onValueChange = { label = it },
-                label = stringResource(R.string.compose_link_text),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            )
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            if (editing) {
-                TextButton(
-                    text = stringResource(R.string.compose_link_remove),
-                    onClick = {
-                        rich.removeLink()
-                        onDismiss()
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                TextButton(text = stringResource(CoreR.string.common_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
-            }
-            Spacer(Modifier.width(20.dp))
-            TextButton(
-                text = stringResource(CoreR.string.common_ok),
-                enabled = LinkUrls.normalize(url) != null,
-                onClick = {
-                    val target = LinkUrls.normalize(url)
-                    if (target != null) {
-                        when {
-                            editing -> rich.updateLink(target)
-                            selecting -> rich.addLinkToSelection(target)
-                            else -> rich.addLink(text = label.ifBlank { url.trim() }, url = target)
-                        }
-                    }
-                    onDismiss()
-                },
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
+            AlertTextField(label, { label = it }, stringResource(R.string.compose_link_text), autoFocus = false)
         }
     }
 }

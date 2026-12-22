@@ -82,8 +82,8 @@ object GlassTabBarDefaults {
 
     /** Between the bar and the navigation bar inset. */
     val BottomGap = 8.dp
-    val SideMargin = 24.dp
-    val MaxWidth = 420.dp
+    val SideMargin = 20.dp
+    val MaxWidth = 480.dp
 
     /** Space the bar occupies above the bottom edge of the window. */
     fun occupied(navigationBarInset: Dp): Dp = Height + BottomGap + navigationBarInset

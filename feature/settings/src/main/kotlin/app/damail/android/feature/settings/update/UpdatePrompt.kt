@@ -1,12 +1,8 @@
 package app.damail.android.feature.settings.update
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -16,20 +12,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import app.damail.android.core.ui.LocalAppGraph
+import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.feature.settings.R
 import app.damail.android.feature.settings.diagnostics.crashReporter
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val NOTES_MAX_HEIGHT_DP = 240
@@ -64,33 +60,29 @@ fun UpdatePrompt() {
 @Composable
 private fun UpdateDialog(release: AppRelease, onLater: () -> Unit, onUpdate: () -> Unit) {
     val notes = release.notes(LocalLocale.current.platformLocale)
-    OverlayDialog(
+    AppAlert(
         show = true,
         title = stringResource(R.string.settings_app_new_version, release.versionName),
+        confirmText = stringResource(R.string.settings_app_update),
+        onConfirm = onUpdate,
+        dismissText = stringResource(R.string.settings_app_later),
         onDismissRequest = onLater,
     ) {
-        Column {
-            if (notes.isNotEmpty()) {
-                Text(
-                    text = notes,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = NOTES_MAX_HEIGHT_DP.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(bottom = 12.dp),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                TextButton(text = stringResource(R.string.settings_app_later), onClick = onLater, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(20.dp))
-                TextButton(
-                    text = stringResource(R.string.settings_app_update),
-                    onClick = onUpdate,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-            }
+        if (notes.isNotEmpty()) {
+            Text(
+                text = notes,
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = NOTES_MAX_HEIGHT_DP.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 6.dp),
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                // A short note reads like an alert message; a list of changes needs its line starts.
+                textAlign = if ('\n' in notes.trim()) TextAlign.Start else TextAlign.Center,
+            )
         }
     }
 }

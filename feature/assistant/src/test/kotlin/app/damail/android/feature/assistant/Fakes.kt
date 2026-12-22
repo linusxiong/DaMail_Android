@@ -83,6 +83,10 @@ class FakeGateway : AssistantGateway {
         saved += conversation
     }
 
+    val excerpts = mutableMapOf<Long, String>()
+
+    override suspend fun excerpt(conversation: AssistantConversationSummary): String? = excerpts[conversation.id]
+
     override fun chat(request: AssistantChatRequest): Flow<AssistantEvent> {
         requests += request
         upstreamCancelled = false

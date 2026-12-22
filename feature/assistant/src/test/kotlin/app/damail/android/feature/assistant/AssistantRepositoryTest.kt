@@ -133,6 +133,43 @@ class AssistantRepositoryTest {
         DamailJson.decodeFromString(AssistantConversationList.serializer(), it.json).items
     }
 
+    // ---- excerpts ----
+
+    private fun seedConversation(updatedAt: String, answer: String) = runBlocking {
+        repo.saveConversation(
+            AssistantConversation(1, "A", listOf(AssistantMessage(AssistantRole.Assistant, answer)), updatedAt),
+        )
+    }
+
+    @Test
+    fun `an excerpt comes from the cached conversation while that is as new as the list says`() = runBlocking {
+        seedConversation(a.updatedAt, "Two **bills** are due [#4].")
+        assertEquals("Two bills are due.", repo.excerpt(a))
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `an outdated copy is fetched again and kept for opening the conversation`() = runBlocking {
+        seedConversation("2026-12-01T10:00:00Z", "Old")
+        server.enqueue(
+            json("""{"id":1,"title":"A","updatedAt":"${a.updatedAt}","messages":[{"role":"assistant","content":"New"}]}"""),
+        )
+        assertEquals("New", repo.excerpt(a))
+        assertEquals("/api/admin/assistant/conversations/1", server.takeRequest().url.encodedPath)
+        assertEquals("New", repo.excerpt(a))
+        assertEquals("the second time it is in the cache", 1, server.requestCount)
+        assertEquals("New", repo.cachedConversation(1)?.messages?.single()?.content)
+    }
+
+    @Test
+    fun `when the server cannot be asked the old copy is shown, or nothing`() = runBlocking {
+        server.enqueue(json("""{"error":"Boom"}""", 500))
+        assertNull(repo.excerpt(a))
+        seedConversation("2026-12-01T10:00:00Z", "Old")
+        server.enqueue(json("""{"error":"Boom"}""", 500))
+        assertEquals("Old", repo.excerpt(a))
+    }
+
     // ---- list ----
 
     @Test

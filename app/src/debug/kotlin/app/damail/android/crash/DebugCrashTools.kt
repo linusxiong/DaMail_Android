@@ -6,11 +6,11 @@ import android.os.Process
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import app.damail.android.core.data.session.SessionState
 import app.damail.android.core.ui.LocalAppGraph
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Card
+import app.damail.android.core.ui.component.GroupCard
+import app.damail.android.core.ui.component.GroupDefaults
+import app.damail.android.core.ui.component.GroupRow
 
 /**
  * Debug builds only (this file lives in `src/debug`; `src/release` has a null stand-in): rows on the
@@ -24,12 +24,12 @@ private const val ANR_BLOCK_MILLIS = 45_000L
 @Composable
 private fun DebugCrashTools() {
     val graph = LocalAppGraph.current
-    Card(Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp)) {
-        BasicComponent(
+    GroupCard(Modifier.padding(top = GroupDefaults.Gap)) {
+        GroupRow(
             title = "Crash now (debug): exception",
             onClick = { throw IllegalStateException("Synthetic test crash (DaMail debug build)") },
         )
-        BasicComponent(
+        GroupRow(
             title = "Crash now (debug): exception with server address",
             // The message carries the configured server and made-up secrets: the report must show none of them.
             onClick = {
@@ -40,12 +40,13 @@ private fun DebugCrashTools() {
                 )
             },
         )
-        BasicComponent(
+        GroupRow(
             title = "Crash now (debug): ANR",
             // Blocks the main thread; touching the screen afterwards makes the system declare the ANR.
             onClick = { Handler(Looper.getMainLooper()).post { Thread.sleep(ANR_BLOCK_MILLIS) } },
         )
-        BasicComponent(
+        GroupRow(
+            divider = false,
             title = "Crash now (debug): native",
             // SIGABRT from inside the process: debuggerd writes a tombstone and the system records REASON_CRASH_NATIVE.
             onClick = { Process.sendSignal(Process.myPid(), SIGABRT) },

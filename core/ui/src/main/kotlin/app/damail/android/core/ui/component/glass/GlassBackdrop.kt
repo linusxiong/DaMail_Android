@@ -2,6 +2,7 @@ package app.damail.android.core.ui.component.glass
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import app.damail.android.core.ui.theme.LocalBlurEnabled
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -16,14 +17,13 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * page records its own content for its top bar.
  */
 @Composable
-fun rememberGlassBackdrop(): LayerBackdrop? {
+fun rememberGlassBackdrop(pageColor: Color = MiuixTheme.colorScheme.surface): LayerBackdrop? {
     if (!LocalBlurEnabled.current) return null
-    val surface = MiuixTheme.colorScheme.surface
     // Remembered: a new lambda would build a new LayerBackdrop (and drop its recording) every time.
     val onDraw: ContentDrawScope.() -> Unit =
-        remember(surface) {
+        remember(pageColor) {
             {
-                drawRect(surface)
+                drawRect(pageColor)
                 drawContent()
             }
         }

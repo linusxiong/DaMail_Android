@@ -84,7 +84,17 @@ data class ListContext(
     val canSync: Boolean = false,
     /** Unread-only toggle: pointless where the list is unread-only (or own mail) already. */
     val canFilterUnread: Boolean = true,
-)
+) {
+    /** Special use of the folder whose messages a move from this list is about; null: wherever they are. */
+    val movesOutOf: String?
+        get() = if (inTrash) {
+            MailNav.TRASH
+        } else if (inJunk) {
+            MailNav.JUNK
+        } else {
+            null
+        }
+}
 
 private val UNREAD_CONDITION = Regex("(^|\\s)is:unread\\b")
 

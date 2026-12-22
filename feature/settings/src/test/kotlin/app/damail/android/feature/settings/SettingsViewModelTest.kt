@@ -5,9 +5,9 @@ import app.damail.android.core.data.session.Session
 import app.damail.android.core.data.session.SessionState
 import app.damail.android.core.data.settings.AppSettings
 import app.damail.android.core.data.settings.ThemeMode
-import app.damail.android.core.network.DamailException
 import app.damail.android.feature.settings.language.AppLanguage
-import app.damail.android.feature.settings.language.AppLanguageController
+import app.damail.android.feature.settings.language.FakeLanguage
+import app.damail.android.feature.settings.language.LanguageSetting
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -16,25 +16,8 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.io.IOException
-import java.util.Locale
-
-private class FakeLanguage(var language: AppLanguage = AppLanguage.System, override val perApp: Boolean = true) : AppLanguageController {
-    val applied = ArrayList<AppLanguage>()
-    var device: Locale = Locale.US
-
-    override fun current() = language
-
-    override fun apply(language: AppLanguage) {
-        applied += language
-        this.language = language
-    }
-
-    override fun systemLocale() = device
-}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -44,27 +27,21 @@ class SettingsViewModelTest {
         MutableStateFlow<SessionState>(SessionState.SignedIn(Session("https://mail.example.com:8443/damail/", 1, "alice")))
     private val settings = MutableStateFlow(AppSettings())
     private val language = FakeLanguage()
-    private val savedLocales = ArrayList<String>()
-    private var saveFailure: Throwable? = null
     private var signedOut = 0
 
     private fun TestScope.vm() = SettingsViewModel(
         sessions = session,
         settings = settings,
-        language = language,
-        serverLocale = {
-            saveFailure?.let { throw it }
-            savedLocales += it
-        },
+        language = LanguageSetting(language, {}, this, main.dispatcher),
         signOutAction = { signedOut++ },
         appScope = this,
-        ioDispatcher = main.dispatcher,
     )
 
     @Test
     fun `state combines the session, the settings and the platform language`() = runTest(main.dispatcher) {
         language.language = AppLanguage.ZhCn
         val vm = vm()
+        vm.refreshLanguage()
         vm.state.test {
             advanceUntilIdle()
             val state = expectMostRecentItem()
@@ -76,48 +53,6 @@ class SettingsViewModelTest {
             val updated = expectMostRecentItem()
             assertEquals(ThemeMode.Dark, updated.themeMode)
             assertFalse(updated.notifications)
-        }
-    }
-
-    @Test
-    fun `changing the language applies it locally and saves the resolved locale on the server`() = runTest(main.dispatcher) {
-        val vm = vm()
-        vm.setLanguage(AppLanguage.ZhCn)
-        advanceUntilIdle()
-        assertEquals(listOf(AppLanguage.ZhCn), language.applied)
-        assertEquals(listOf("zh-CN"), savedLocales)
-
-        language.device = Locale.SIMPLIFIED_CHINESE
-        vm.setLanguage(AppLanguage.System)
-        advanceUntilIdle()
-        assertEquals(listOf("zh-CN", "zh-CN"), savedLocales)
-
-        vm.setLanguage(AppLanguage.En)
-        advanceUntilIdle()
-        assertEquals(listOf("zh-CN", "zh-CN", "en"), savedLocales)
-    }
-
-    @Test
-    fun `choosing the current language does nothing`() = runTest(main.dispatcher) {
-        val vm = vm()
-        vm.setLanguage(AppLanguage.System)
-        advanceUntilIdle()
-        assertTrue(language.applied.isEmpty())
-        assertTrue(savedLocales.isEmpty())
-    }
-
-    @Test
-    fun `a failed server save is reported but the app language stays changed`() = runTest(main.dispatcher) {
-        saveFailure = DamailException.Network(IOException("offline"))
-        val vm = vm()
-        vm.state.test {
-            vm.setLanguage(AppLanguage.En)
-            advanceUntilIdle()
-            assertTrue(expectMostRecentItem().localeSaveFailed)
-            assertEquals(listOf(AppLanguage.En), language.applied)
-            vm.consumeLocaleSaveFailed()
-            advanceUntilIdle()
-            assertFalse(expectMostRecentItem().localeSaveFailed)
         }
     }
 

@@ -13,7 +13,7 @@
     <string name="settings_follow_system">跟随系统</string>
 
     <!-- 外观 -->
-    <string name="settings_theme_mode">模式</string>
+    <string name="settings_theme_auto">自动</string>
     <string name="settings_theme_light">浅色</string>
     <string name="settings_theme_dark">深色</string>
     <string name="settings_dynamic_color">莫奈取色</string>
@@ -25,7 +25,7 @@
     <string name="settings_new_mail_notifications">新邮件</string>
     <string name="settings_blocked_in_system">系统通知已关闭</string>
     <string name="settings_system_notification_settings">系统通知设置</string>
-    <string name="settings_last_checked">上次检查 %1$s</string>
+    <string name="settings_last_checked">上次检查</string>
     <string name="settings_channel_new_mail">新邮件</string>
     <string name="settings_unknown_sender">(未知发件人)</string>
     <string name="settings_no_subject">(无主题)</string>
@@ -52,7 +52,7 @@
 
     <!-- 关于 -->
     <string name="settings_version">版本 %1$s</string>
-    <string name="settings_latest_is">服务端最新版本 %1$s</string>
+    <string name="settings_latest_server">服务端最新版本</string>
     <string name="settings_no_remote_release">服务端还没有发布版本</string>
     <string name="settings_check_failed">检查失败：%1$s</string>
     <string name="settings_check_disabled">服务端已关闭检查更新</string>

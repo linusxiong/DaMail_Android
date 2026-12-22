@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -29,6 +30,12 @@ data class AppSettings(
     val blur: Boolean = true,
     val notifications: Boolean = true,
     val loadRemoteImages: Boolean = false,
+    /** Inbox split into Primary / Transactions / Updates / Promotions tabs; false = one plain list. */
+    val mailCategories: Boolean = true,
+    /** Summaries at the top of a mail; false = only after a tap on "Summarize". */
+    val mailSummaries: Boolean = true,
+    /** Keys of the smart mailboxes hidden on the Mailboxes page (its Edit mode). */
+    val hiddenMailboxes: Set<String> = emptySet(),
 )
 
 class SettingsStore(private val store: DataStore<Preferences>) {
@@ -40,6 +47,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val blur = booleanPreferencesKey("theme_blur")
         val notifications = booleanPreferencesKey("notifications")
         val remoteImages = booleanPreferencesKey("load_remote_images")
+        val mailCategories = booleanPreferencesKey("mail_categories")
+        val mailSummaries = booleanPreferencesKey("mail_summaries")
+        val hiddenMailboxes = stringSetPreferencesKey("hidden_mailboxes")
         val notificationPrompted = booleanPreferencesKey("notification_prompted")
     }
 
@@ -55,6 +65,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
                     blur = p[Keys.blur] ?: d.blur,
                     notifications = p[Keys.notifications] ?: d.notifications,
                     loadRemoteImages = p[Keys.remoteImages] ?: d.loadRemoteImages,
+                    mailCategories = p[Keys.mailCategories] ?: d.mailCategories,
+                    mailSummaries = p[Keys.mailSummaries] ?: d.mailSummaries,
+                    hiddenMailboxes = p[Keys.hiddenMailboxes] ?: d.hiddenMailboxes,
                 )
             }.distinctUntilChanged()
 
@@ -71,6 +84,15 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     suspend fun setNotifications(value: Boolean) = store.edit { it[Keys.notifications] = value }
 
     suspend fun setLoadRemoteImages(value: Boolean) = store.edit { it[Keys.remoteImages] = value }
+
+    suspend fun setMailCategories(value: Boolean) = store.edit { it[Keys.mailCategories] = value }
+
+    // Unit, not the edited Preferences: callers would need DataStore on their classpath.
+    suspend fun setMailSummaries(value: Boolean) {
+        store.edit { it[Keys.mailSummaries] = value }
+    }
+
+    suspend fun setHiddenMailboxes(value: Set<String>) = store.edit { it[Keys.hiddenMailboxes] = value }
 
     /** Whether the one-time POST_NOTIFICATIONS prompt after sign-in was already shown (never nag). */
     suspend fun notificationPromptShown(): Boolean = store.data.first()[Keys.notificationPrompted] ?: false

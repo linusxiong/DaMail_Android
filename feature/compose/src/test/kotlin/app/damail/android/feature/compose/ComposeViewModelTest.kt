@@ -347,6 +347,20 @@ class ComposeViewModelTest {
     }
 
     @Test
+    fun `closing asks only when the user wrote something and it is still there`() = runTest(dispatcher) {
+        val f = open()
+        assertFalse(f.vm.asksOnClose)
+        f.vm.onSubject("Notes")
+        assertTrue(f.vm.asksOnClose)
+        f.vm.onSubject("")
+        assertFalse(f.vm.asksOnClose)
+        val pending = open(FakeDraftsApi().apply { put(existing { copy(status = DraftStatus.Pending) }) }, ComposeArgs(draftId = 7))
+        pending.vm.onSubject("Changed while reviewing")
+        assertFalse(pending.vm.asksOnClose)
+        advanceUntilIdle()
+    }
+
+    @Test
     fun `leaving an untouched new draft deletes it`() = runTest(dispatcher) {
         val api = FakeDraftsApi()
         val f = open(api, ComposeArgs(mode = ComposeMode.New))

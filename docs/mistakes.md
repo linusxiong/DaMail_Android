@@ -25,6 +25,9 @@
   把 Retrofit 方法泛型签名里的类型改成 `Object`，请求发出前就抛 `Unable to create converter`。发布前只验证过调试版和崩溃流程。
   规则：`app/proguard-rules.pro` 保留所有 `@Serializable` 类；CI 与发布流程在 `assembleRelease` 后运行
   `tools/check-release-signatures.py`；发版前把 release 包装到模拟器，至少走一遍登录、列表批量操作、阅读页操作、概览、设置。
+- **功能模块里调用 `SettingsStore.setX()` 报 `Cannot access class 'androidx.datastore.preferences.core.Preferences'`。** 这些函数的返回类型来自 `edit {}`，
+  是 `Preferences`。规则：该模块加 `implementation(libs.androidx.datastore.preferences)`（目录里已有）。
+
 ## 资源与文案
 
 - **Material Symbols 的 XML 视口不统一（960 或 24），`<vector>` 标签在哪一行闭合也不固定。** 按单一格式写的
@@ -71,10 +74,14 @@
 - **Python heredoc 里又写了 `<<EOF`。** 外层 `python3 - <<'EOF'` 在内层第一行 `EOF` 处就结束，整条命令语法错误。
   规则：外层 heredoc 用独有的结束符（`PYEOF`），或把脚本写成文件再执行。
 - **`adb shell cmd uimode night yes` 改的是整台共享模拟器的深色模式，所有代理的截图都会变。** 规则：验收深色后立刻改回 `cmd uimode night no`，并释放模拟器锁。
+- **真机的输入法是中文拼音时，`adb shell input text` 会把标点变成全角、丢或挪动字符**（`http://127.0.0.1` 变成 `HTTP：／／127..0.01`，登录报「地址无效」）。模拟器是英文键盘，发现不了。
+  规则：真机上输入前先切到英文布局，输完切回用户原来的布局；输入后核对输入框内容。`uimode` 也一样，先记下原值，看完恢复成原值，不是一律改回浅色。
 - **用 `adb input` 脚本截图时，根页面上的「返回」会退出应用，之后的点击落到启动器、Google 应用上**（截图里全是别的应用，还可能误点）。
   规则：每一步前用 `uiautomator dump` 按文字/`content-desc` 找控件再点（脚本里带等待），返回用点「返回」按钮而不是返回键，
   找不到就停；应用冷启动在机器负载高时要等几十秒，先等到标签栏出现再操作（两次）。第二次是批量造搜索记录：点了输入框的 × 后焦点丢了，
   后面的 `input text` 和回车落到页面上，回车把搜索页关掉、又打开了抽屉。输入前也要点一下输入框，并在循环里每轮确认还在目标页面。
+  第三次是 `uimode` 切换：Activity 重建后选中的标签回到「邮件」，脚本接着按固定坐标左滑「助手」里的行，把测试实例的一封邮件滑进了垃圾箱（已移回）。
+  规则：切主题、重启之后先重新进入目标页面并确认，滑动的坐标从刚取到的 `dump` 里算，不写死；一步找不到就让整个脚本退出，不要继续往下跑。
 - **在模拟器上制造 ANR 用固定的 `sleep` 数秒会错过。** 主线程阻塞期间 `adb shell input tap` 每次要一秒以上，「+8 秒」其实是二十多秒后；
   ANR 对话框只在 ANR 宣告后出现约 13 秒，阻塞 20 秒的应用在这之前自己恢复，没有 `REASON_ANR`，连续几次都白做。
   规则：阻塞 45 秒；点完后轮询 logcat 里的 `Application Not Responding: <包名>`，出现后立刻 `uiautomator dump` 找「Close app」再点
@@ -94,6 +101,12 @@
 - **用 `sed 's/=.*/=<hidden>/'` 给凭据文件打码，文件却是 `键: 值` 格式，密码原样打印进了会话输出。** 规则：不要为了看格式而输出凭据文件；
   只需要键名时用 `cut -d: -f1`（或 `grep -o '^[^:=]*'`）这种只取键名的命令，并且先用不含秘密的样例确认打码规则真的生效；
   构建时直接从文件读进环境变量，不回显。
+- **脚本从控件列表里挑一行来长按，挑中了滚到状态栏下面的行，长按变成了下拉通知栏**，随后的截图拍到用户的通知（已删除），通知栏还开着就释放了锁，下一个代理的点击可能落在上面。
+  `topResumedActivity` 在通知栏打开时仍是自己的应用，所以「确认顶层是自己的包」没拦住。规则：手势只落在屏幕中间，避开状态栏和手势条；点击、滑动、截图都走会检查前台的驱动脚本（看 `mCurrentFocus`），
+  不直接用 `adb shell input` / `screencap`；前台不是自己的包就整个脚本停下，不去操作通知栏。
+- **真机脚本里一步没找到控件还继续点，下一步就可能点到别处。** 「删除」没出现，脚本接着点「取消」，按部分匹配命中了滚到状态栏底下的「取消定时」，点在 (936, 19)；
+  另一次页面自己关闭后，按旧坐标的点击落到了列表的写信按钮上。规则：点击前要求文字完全一致且中心在内容区内（不在状态栏、手势条里），任何一步失败就结束整个脚本；
+  会自己消失的界面（发送、定时后的停留）用测试验证，不靠脚本抢时间。
 
 ## Kotlin 与 Lint
 
@@ -140,6 +153,10 @@
   Scaffold 时，写在 `PageScaffold` 外面（兄弟位置）的对话框静默不出现——阅读页的风险链接确认框、报告页的生成对话框都中招，
   而单元测试因为自己套了 `Scaffold` 没发现（三次）。**已根治**：`AppRoot` 加了不占 inset 的根 `Scaffold`。
   规则：Robolectric 测试里对话框外面也只套一层 `Scaffold`（`DiagnosticsScreensTest` 的「清除全部」没套时对话框在测试里不出现）；真机/模拟器上把每个对话框点出来看一眼。
+- **miuix `OverlayDialog` 的默认底色是页面背景（`background`）**，深色下是纯黑，叠在纯黑页面上看不出边界（备注名对话框真机截图才发现，浅色下看不出问题）。
+  规则：对话框一律用 `core:ui` 的 `AppAlert`，不直接用 `OverlayDialog`；凡是盖在页面上的东西，浅色、深色各看一眼。
+- **Vico 折线图右边缘没有留白时，最后一个点被裁掉一半，纵轴用数据最大值会出现 63/47/32/16 这种刻度。**
+  规则：`layerPadding` 给右侧留 10 dp；纵轴顶端用 `ChartData.axisMax` 取整。
 - **`DamailIcons.X` 是 `@Composable` getter，不能在 `remember { }`、`DropdownItem` 的 lambda 等非 Composable
   lambda 里读。** 一个菜单项列表放进 `remember` 就编译失败。规则：菜单条目直接在 Composable 里构建（条目少，
   不值得 `remember`），或先把图标取到局部变量再捕获。
@@ -162,15 +179,19 @@
 - **别改 Chromium 给 WebView 量出来的高度，哪怕 1 px。** 让邮件 WebView 的 `onMeasure` 结果与 Chromium 自己的不同，它就退出 wrap-content 模式，
   按新高度重新排版，文档随之变高，再量再变高（实测 38 335 → 88 813 → 120 000 px）。规则：只在 `onDraw` 里比较 `contentHeight * scale` 与已量高度，
   差超过容差再 `requestLayout()`，由 Chromium 重新量；`computeVerticalScrollRange()` 在视图被改高后会跟着涨，不能当内容高度。
+- **WebView 的算法变暗不会把 `#fff` 变成纯黑，而是 `#121212`。** 发件人只要写了一句 `background:#fff`，深色下邮件就是黑页面上的一个灰盒子；
+  自己的基础 CSS 写白底也一样。规则：基础 CSS 不写背景，只有白底的邮件由 `HtmlPreparer` 让背景透明；深色效果用截图取像素核对，肉眼分不出 #000 和 #121212。
 - **`Row(horizontalArrangement = spacedBy(n))` 里的空 `FlowRow`（没有任何子项）仍占一个间距**，行尾的邮箱名因此缩进 8dp。
   规则：没有内容的块不要组合（`if (has) FlowRow { … }`），不要靠它自己「空了就没有宽度」。
 - **`Text(fontSize = …)` 的改动要看真机截图的行距才算数**：邮件行密度靠去掉 `spacedBy`、统一 padding 才真正变矮（行高 313px → 273px），
   只改字号只缩了一点；改完用同一屏对比截图量行距。
+  含中文的一行也会比 `lineHeight` 高（回退字体的行框更高，约 +2 sp），同一个列表里中文行就比英文行高一截。规则：要等高的行给每一行文字 `heightIn(min = …)`（按 sp 换算），种子数据里中英文标题都要有。
+- **`OverlayDropdownPopup` 对齐的是它父布局的右缘**：直接放在通栏的行里，菜单就贴住屏幕边（助手会话列表的长按菜单）。规则：在行里包一层 `Box(Modifier.matchParentSize().padding(horizontal = PageMargin))` 再放菜单。
 
 - **miuix `TextField` 带 `leadingIcon` 时，文字框没有起始内边距，文字紧贴图标；图标矢量的「墨迹」大小也各不相同。** 搜索页的占位字离放大镜只有 3 dp，
   右侧星花（矢量占满 24 dp 视口，墨迹 22 dp）比放大镜（墨迹 18 dp）大一圈；`TextButton` 放进没有水平 padding 的 `Row` 贴到屏幕右缘。
   规则：前置图标自己加 `padding(start, end)`（14 / 10 dp）；对比图标大小看墨迹而不是 `size`（viewport 960 的 Material Symbols 四边留白，放大镜墨迹 18 dp、× 只有 14 dp；viewport 24 的老图标几乎不留白）；
-  行内操作用图标按钮并让它的墨迹对齐 16 dp 页边距；同样的前置图标写法还在 `ContactsScreen`（`padding(start = 12.dp)`，没有 end）。
+  行内操作用图标按钮并让它的墨迹对齐 16 dp 页边距。
 - **输入框旁的按钮用 `Alignment.Bottom` 对齐，单行时就偏下。** 助手的发送键比输入框矮（48 dp 对 52 dp，输入框还有 4 dp 外边距），贴底后中心比输入框中心低约 9 dp；
   改成 `CenterVertically` 又会让多行时的按钮悬在中间。规则：按钮槽高 = 单行输入框高（2 × `TextFieldDefaults.InsideMargin` + 固定行高），两者共用下边缘，
   单行居中、多行自然对齐最后一行；用截图分别看单行和三行。同类问题：`Row` 里给 `trailing` 再加一层 `padding(top)`，
@@ -187,8 +208,8 @@
   否则每次重组都重建效果（`ShapeProvider` 没有 `equals`）。
 - **用 `HorizontalPager` 做标签页后，「谁把录制交给标签栏」要重新想。** 原来每个页面的 `PageScaffold` 把自己的录制发布给标签栏；pager 同时组合四页，
   最后一个发布的赢，滑动中两页错开时也只有一页的画面。规则：标签栏用对整个 pager 的一份录制；页面各自的录制只给自己的顶栏。
-- **`ThreadScreen` 的回复按钮在每封邮件的正文里，长邮件要滚到底才能点。** 改成悬浮条（`GlassActionBar`）之后，页面底部要留 `Occupied` 的空间，Snackbar 也要抬到条的上方；
-  这一页有 WebView，条**不能取样**（`drawBackdrop(emptyBackdrop())`，只画色、高光、阴影）。
+- **`ThreadScreen` 的回复按钮在每封邮件的正文里，长邮件要滚到底才能点。** 改成悬浮工具条（`PageScaffold(bottomToolbar=)`）之后，Snackbar 也要抬到条的上方（用 `content` 收到的底部 padding）；
+  这一页有 WebView，条**不能取样**（`blurBar = false` 时玻璃只画色、高光、阴影）。
 - **玻璃效果的取样源只录页面内容，不能包含画它的栏。** 把 `layerBackdrop` 套在整页（含顶栏）上，栏会取样到自己上一帧的画面。
   规则：`layerBackdrop` 只加在内容容器上，栏是它的兄弟；多个栏共用一份录制（`GlassBackdropHost`），不要各录一份。
 
@@ -215,6 +236,25 @@
 - **在布局阶段从 `LazyListState.layoutInfo` 取视口、内边距算尺寸，总是晚一帧。** `layoutInfo` 是上一次测量的结果；助手的最新回答用它算「屏幕剩余高度」做最小高度，
   键盘收起那一帧内边距已经变了、回答还是旧高度，列表被「内容不够长」往回夹，问题被带离顶部 300 dp（Robolectric 测试暴露）。
   规则：随内边距变的量，用交给列表的同一次组合里已知的内边距（作为修饰符参数）加上不随它变的视口高度；`layoutInfo` 只用来观察结果（是否在末尾、视口变了没有）。
+- **一张「卡片」由多个惰性行拼成时，行的增减不能用 `animateItem`。** 每行各自位移、各自淡入淡出，过程中卡片裂成几块、行互相叠在一起，静止截图看不出来，
+  录屏逐帧看才发现（邮箱页进出编辑）。规则：同一张卡里的行增减用一个共享的动画值改行高（`layout` 里读），下面的内容自然跟着走；`animateItem` 只用在整组折叠。
+  动画改完要逐帧看：`adb exec-out screenrecord --output-format=raw-frames --size 180x404 -` 取原始帧，挑出有变化的拼成一张图。
+  原始帧很大，尺寸要小、自己计时停掉录制，不要用 `--time-limit` 等它结束。
+- **`focusManager.clearFocus()` 在非触摸模式（实体键盘、Robolectric）下没用：系统马上把焦点还给输入框。** 搜索页用「输入框有焦点」决定显示建议，点「AI 搜索」后结果一直被建议盖住；
+  触屏真机上看不出来，是 Robolectric 屏幕测试发现的。规则：要让输入框失去焦点，就把焦点移给内容容器（`Modifier.focusRequester(x).focusTarget()` 加 `x.requestFocus()`），不要清空。
+- **`snapshotFlow { textState.text }` 看到的是每一帧的文字，不是每一次编辑。** 收件人框用「比上次多出一个以上字符」判断粘贴，真机上打字快一点，
+  同一帧的几个字符一起到达，打到一半的 `ann@team.examp` 被当成粘贴收成胶囊，剩下的 `le` 留在框里变红；逐字输入的 Robolectric 测试看不出来。
+  规则：要区分「一次编辑」（粘贴、键盘整词填入）就用 `InputTransformation`，它逐次收到编辑；测试里也要造一次「多个字符合成一次回调」。
+- **延迟上报的输入框，在发送、离开前要先把当前文字推给 ViewModel。** 正文停笔 300 ms 才上报，打完最后几个字立刻点发送，发出去的是旧正文。
+  规则：发送、关闭、切到后台前先调 `ComposeFormState.commit()` / `pushText()`，再读 ViewModel 的状态。
+- **放在 `key(generation)` 里的「只做一次」效果会随表单重建再做一次。** 写信页撤销发送后服务端副本重新载入，表单重建，「打开时聚焦」又跑一遍，键盘自己弹起来。
+  规则：一次性的标记放在 `key` 外面（页面级 `rememberSaveable`）。
+- **同一行里的中文标签和英文内容，内边距相同也对不齐。** 中文走后备字体，行更高、基线更低（16 sp 时差约 4 dp）；`lineHeight` 的首尾又默认被裁掉。
+  规则：标签与内容用 `alignByBaseline()`；高度不能随文字变化的地方（占位的一行、富文本的每一段）给固定高度或 `LineHeightStyle(Center, Trim.None)`。
+- **下拉刷新把「向下拖」全部吃掉，收起的大标题再也拉不开。** `PullToRefresh` 在列表和 `PageScaffold` 之间，列表到顶后的剩余位移先到它手里；只有滚到顶、点标签回顶时标题才展开，截图里一直是小标题才发现。
+  规则：页面有可折叠标题时传 `PullToRefresh(topAppBarScrollBehavior = LocalPageScrollBehavior.current)`；提示语用 `pullRefreshTexts()`，miuix 默认的是英文。
+- **设了 `lineHeight` 加 `LineHeightStyle(Center, Trim.None)`，中文行仍比拉丁行高 1–2 dp，列表里各行高矮不齐。** 回退字体（中文、emoji、箭头）的行距由 `StaticLayout` 另算，不受行高样式约束。
+  规则：要求等高的行用 `Modifier.layout` 直接报「行高 × 行数」，文字居中放进去（`ThreadRow` 的 `Line`），不要用固定 dp（字体缩放会裁字）。
 
 ## 网络与接口
 
@@ -268,10 +308,15 @@
 
 ## 测试
 
-- **`SubscriptionsViewModelTest.filterChangeRequestsThatFilterAndKeepsCountsMeanwhile` 在机器有负载时偶发失败，至今没修好**（`CoroutinesInternalError … UnconfinedTestDispatcher … SubscriptionsRepository.load`；
-  单独跑能过，2026-12-15 全量并行时两次）。方向：测试把 `UnconfinedTestDispatcher` 当仓库的 io，而 Retrofit 在 OkHttp 线程上恢复，切换筛选取消进行中的加载时跨线程。
-  试过把 io 换成 `Dispatchers.IO`（连同 `ContactsViewModelTest`）：`flowOn(io)` 的缓存流在 IO 线程上结束、回到 unconfined 的 Main，同类异常**每次**出现，已撤回。
-  规则：别再这样改；要修就让这类测试不走真 HTTP（假 API 同步返回），或整套改用一个 `StandardTestDispatcher` 并显式等待；先在负载下复现（`--rerun-tasks` 加并行模块）再改。
+- **偶发失败先当成真问题查，不要直接重跑。** `ContactsViewModelTest` 高负载时偶发「忽略名单为空」，原因不在测试：打开页面时请求的旧名单晚于用户的修改返回，把修改盖掉了。
+  规则：本地修改过的数据，修改之前发出的读取回来后要作废重取；用「先拦住第一个响应、改完再放行」的测试固定下来。
+- **ViewModel 测试在机器有负载时偶发 `CoroutinesInternalError … UnconfinedTestDispatcher … SubscriptionsRepository.load`**（`SubscriptionsViewModelTest` 的
+  `filterChangeRequestsThatFilterAndKeepsCountsMeanwhile`、`alreadyUnsubscribedRowsCannotBeConfirmedAgain`，单独跑能过）。后一次的堆栈最里层是
+  「Dispatchers.Main is accessed after resetMain」：上一个测试的 ViewModel 没人停，它没等完的请求在 `resetMain()` 之后才回到 Main，失败算在下一个测试头上。
+  现在 `feature:people` 的 ViewModel 测试用 `ViewModelRule`：先取消并等待每个 ViewModel，再 `resetMain()`。旧写法重复 8 遍的对照没有复现，所以只堵住了这条路径，不能算证实修好。
+  2026-12-21 又在 `feature:home` 出现（失败算到了 `ReportsRepositoryTest` 头上），那里的三个 ViewModel 测试也改用 `ViewModelRule`；其余模块仍是旧写法。
+  试过把 io 换成 `Dispatchers.IO`：`flowOn(io)` 的缓存流在 IO 线程上结束、回到 unconfined 的 Main，同类异常**每次**出现，已撤回。
+  规则：走真 HTTP 的 ViewModel 测试在 `resetMain()` 之前停掉 ViewModel；看这类失败先翻到堆栈最里层的 `Caused by`，出错的往往是前一个测试。
 
 - **`runTest` 里 `advanceUntilIdle()` 不会推进 `backgroundScope` 里的任务**（只剩后台任务就算空闲），被测协程永远不执行（两个代理都遇到）。
   规则：要靠 `advanceUntilIdle()` 推进的被测对象（含当作 `appScope` 传入的作用域）用 `TestScope` 本身；`backgroundScope` 只给永不结束的收集器。
@@ -284,6 +329,7 @@
 - **mockwebserver3 与旧版 API 不同**：`server.close()`（没有 `shutdown`），`RecordedRequest.body` 是 `ByteString`（`.utf8()`）。
 - **Robolectric 的 Compose 测试默认屏幕只有约 470dp 高**，`LazyColumn` 下半部分的行根本不会被组合，`assertIsDisplayed()` 报「not displayed」。
   规则：测试类加 `@Config(qualifiers = "w411dp-h2400dp-xxhdpi")`。
+- **测试里打开 miuix 的弹出菜单报 `No NavigationEventDispatcher was provided`**：模块的测试 classpath 上 `androidx.activity` 太旧。规则：模块加 `testImplementation(libs.androidx.activity.compose)`（`feature:reader`、`feature:assistant` 已有）。
 - **一个测试里 `compose.setContent` 只能调一次**（第二次抛 `IllegalStateException`）。要比较多种主题，把变体并排放进同一个 `Column` 里一起组合。
 - **Robolectric 里文字宽度几乎为 0**：不带 `fillMaxWidth()` 的 `Column` 只有几像素宽，`onRoot().performTouchInput { swipeUp() }` 落在它旁边，
   列表「滚不动」其实是测试没点到它（几乎被当成产品 bug）。规则：被滚动的容器加 `fillMaxSize()`，并先写一个「裸 Column 能滚」的对照用例。
@@ -291,6 +337,11 @@
   规则：点击后先 `waitForIdle()` 再轮询；读 DataStore 用 `runBlocking(Dispatchers.Default) { … }`，不要在主线程 `runBlocking`。
   只在轮询前 `waitForIdle()` 一次也不够：本机能过，GitHub Actions 上超时，挡住了 v1.0.0 的发布。规则：用每轮都 `waitForIdle()` 的轮询
   （`SettingsScreensTest.awaitStored`，15 秒），不要用 `compose.waitUntil(5_000) { 读存储 }`。
+  第三次：`ThreadScreenSmokeTest` 点删除后 `waitUntil { navigator.current() == … }` 超时，先误以为是机器慢，把超时加到 30 秒。条件里不读语义树的都算这一类，加超时没有用。
+- **用墙钟给「不是二次方」的测试设上限，机器同时跑几个构建时就会失败**（38 秒，上限 10 秒）。规则：量当前线程的 CPU 时间（`feature:reader` 测试里的 `cpuSeconds`）。
+- **测试里点完开关马上 `runBlocking` 读 DataStore 会死锁，`awaitStored` 的 15 秒期限也救不了它。** DataStore 在持锁期间把写入的变换派发回调用方的调度器（主线程），
+  而第一次读取要等同一把锁；主线程正被 `runBlocking` 占着，两边互相等。平时首次读取早已完成所以能过，机器负载高时卡了十分钟，还一直占着全机的 Gradle 锁。
+  规则：测试开始时先读一次存储（`SettingsScreensTest.loadStore`），`runBlocking` 里套 `withTimeout`；测试十分钟没有新结果就用 `jstack` 看自己的测试进程卡在哪。
 - **阅读页的滚动只用短邮件验证过，长邮件和长会话一次都没试。** 上一轮模拟器检查只打开了几行的邮件，页面本来就不用滚，「整页滚动」和「WebView 自适应高度」
   都没有被检验到，用户在真机上打开第一封长邮件才发现不能下滑。规则：改动滚动、高度、手势相关的代码，种子数据里必须有长 HTML 简报（宽表格加图片）和多封长邮件的会话
   （`tools/testenv/seed_reader.py --long`），并且**分别从正文和从头部各划一次**，对比划前划后的截图，再看日志里的滚动值；纯文本邮件和 HTML 邮件各一封，

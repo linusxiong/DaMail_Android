@@ -1,6 +1,8 @@
 package app.damail.android
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,22 +20,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.damail.android.core.ui.component.glass.GlassIconButton
 import app.damail.android.core.ui.component.glass.GlassTab
 import app.damail.android.core.ui.component.glass.GlassTabBar
 import app.damail.android.core.ui.component.glass.GlassTabBarDefaults
+import app.damail.android.core.ui.component.glass.LocalPageBackdrop
 import app.damail.android.core.ui.component.glass.rememberGlassBackdrop
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.LocalTabReselect
 import app.damail.android.core.ui.navigation.MainTab
+import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.feature.assistant.AssistantTab
 import app.damail.android.feature.home.HomeTab
 import app.damail.android.feature.mail.MailTab
 import app.damail.android.feature.settings.SettingsTab
-import app.damail.android.feature.settings.diagnostics.CrashReportPrompt
-import app.damail.android.feature.settings.notifications.NotificationPermissionPrompt
-import app.damail.android.feature.settings.update.UpdatePrompt
 import com.kyant.backdrop.backdrops.layerBackdrop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -47,7 +50,7 @@ import top.yukonga.miuix.kmp.basic.Text
  * truth; the pager follows it ([FollowSelectedTab]) and the bar reads it directly, so the selected
  * tab changes the moment the bar is tapped, not when the slide settles.
  *
- * The tab bar is a floating glass capsule over the pager. The pages are laid out under it and receive
+ * The tab bar is a floating glass capsule over the pager, with a round compose button detached beside it. The pages are laid out under it and receive
  * the space it occupies as `bottomInset` (bar, gap and navigation bar inset), so the last list item
  * and the mail FAB clear the bar while the rest of the content scrolls behind it. The whole pager is
  * recorded once for the capsule to refract (also while two pages are sliding past each other); each
@@ -63,12 +66,6 @@ fun MainScreen() {
     val backdrop = rememberGlassBackdrop()
     val navigationBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val inset = GlassTabBarDefaults.occupied(navigationBarInset)
-    // One-time notification permission request after sign-in (Android 13+).
-    NotificationPermissionPrompt()
-    // After a crash: asks once whether to send the report (here, so never during the setup wizard).
-    CrashReportPrompt()
-    // Daily check for a new app version while in front, and the one-time "new version" dialog (ADR 0027).
-    UpdatePrompt()
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(
             state = pagerState,
@@ -94,33 +91,46 @@ fun MainScreen() {
                 }
             }
         }
-        GlassTabBar(
-            selectedIndex = navigator.tab.ordinal,
-            onSelect = { navigator.tapTab(tabs[it]) },
-            onReselect = { navigator.tapTab(tabs[it]) },
-            tabsCount = tabs.size,
-            backdrop = backdrop,
-            modifier =
+        Row(
             Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = navigationBarInset + GlassTabBarDefaults.BottomGap)
                 .padding(horizontal = GlassTabBarDefaults.SideMargin)
                 .widthIn(max = GlassTabBarDefaults.MaxWidth)
                 .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            tabs.forEach { tab ->
-                GlassTab(selected = navigator.tab == tab, onClick = { navigator.tapTab(tab) }) {
-                    val label = stringResource(tab.label())
-                    Icon(tab.icon(), contentDescription = null)
-                    Text(
-                        text = label,
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Visible,
-                    )
+            GlassTabBar(
+                selectedIndex = navigator.tab.ordinal,
+                onSelect = { navigator.tapTab(tabs[it]) },
+                onReselect = { navigator.tapTab(tabs[it]) },
+                tabsCount = tabs.size,
+                backdrop = backdrop,
+                modifier = Modifier.weight(1f),
+            ) {
+                tabs.forEach { tab ->
+                    GlassTab(selected = navigator.tab == tab, onClick = { navigator.tapTab(tab) }) {
+                        val label = stringResource(tab.label())
+                        Icon(tab.icon(), contentDescription = null)
+                        Text(
+                            text = label,
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Visible,
+                        )
+                    }
                 }
+            }
+            // iOS 26 detaches the one action that matters everywhere from the tabs; in a mail app that is writing.
+            CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
+                GlassIconButton(
+                    icon = DamailIcons.Edit,
+                    contentDescription = stringResource(R.string.compose),
+                    onClick = { navigator.push(Route.Compose()) },
+                    size = GlassTabBarDefaults.Height,
+                )
             }
         }
     }

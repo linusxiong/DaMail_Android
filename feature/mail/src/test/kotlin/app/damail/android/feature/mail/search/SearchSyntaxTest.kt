@@ -18,6 +18,13 @@ class SearchSyntaxTest {
     }
 
     @Test
+    fun `flagged mail is found by its old and its new chinese name`() {
+        assertEquals("is:starred is:starred", normalizeQuery("星标 旗标"))
+        assertEquals("旗标", localizeQuery("is:starred", SearchLang.Zh))
+        assertEquals("is:starred", localizeQuery("is:starred", SearchLang.En))
+    }
+
+    @Test
     fun `date shortcuts`() {
         assertEquals("after:today after:7d after:30d", normalizeQuery("今天 近7天 近30天"))
         assertEquals("after:3m before:yesterday after:2w after:2026-10-01", normalizeQuery("之后:3个月 之前:昨天 之后:2周 之后:2026-10-01"))
@@ -122,5 +129,13 @@ class SearchSyntaxTest {
         assertEquals("客户 A", labelOfQuery("label:\"客户 A\""))
         assertEquals("work", labelOfQuery("label:work"))
         assertNull(labelOfQuery(null))
+    }
+
+    @Test
+    fun `conditions of a query, but not a lone word`() {
+        assertEquals(emptyList<Condition>(), conditionsOf("invoice", SearchLang.Zh))
+        assertEquals(emptyList<Condition>(), conditionsOf("", SearchLang.Zh))
+        assertEquals(listOf(Condition(0, "未读")), conditionsOf("is:unread", SearchLang.Zh))
+        assertEquals(listOf(Condition(0, "发件人:amazon"), Condition(1, "发票")), conditionsOf("from:amazon 发票", SearchLang.Zh))
     }
 }

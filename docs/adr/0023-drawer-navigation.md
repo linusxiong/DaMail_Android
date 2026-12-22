@@ -1,6 +1,6 @@
 # 0023 邮件标签页：Gmail 式左侧导航抽屉取代筛选弹层
 
-- 状态：Accepted
+- 状态：Superseded by [0028](0028-apple-mail-design.md)
 - 日期：2026-12-14
 
 ## 背景

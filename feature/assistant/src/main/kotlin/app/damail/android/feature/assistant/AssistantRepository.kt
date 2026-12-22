@@ -10,6 +10,7 @@ import app.damail.android.core.model.AssistantEvent
 import app.damail.android.core.model.AssistantMessageRef
 import app.damail.android.core.model.AssistantModels
 import app.damail.android.core.model.AssistantRenameRequest
+import app.damail.android.core.network.DamailException
 import app.damail.android.core.network.api.AssistantApi
 import app.damail.android.core.network.api.AssistantStream
 import app.damail.android.core.network.api.MailApi
@@ -23,7 +24,9 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -45,6 +48,9 @@ interface AssistantGateway {
     suspend fun fetchConversation(id: Long): AssistantConversation
 
     suspend fun saveConversation(conversation: AssistantConversation)
+
+    /** The start of the last message as plain text, for the list; null when the conversation is neither cached nor reachable. */
+    suspend fun excerpt(conversation: AssistantConversationSummary): String?
 
     fun chat(request: AssistantChatRequest): Flow<AssistantEvent>
 
@@ -71,6 +77,7 @@ class AssistantRepository(
     private val now: () -> String = { Instant.now().toString() },
 ) : AssistantGateway {
     private val listLock = Mutex()
+    private val excerptFetches = Semaphore(EXCERPT_FETCHES)
     private val citations = ConcurrentHashMap<Long, AssistantMessageRef>()
 
     // ---- conversation list ----
@@ -130,6 +137,26 @@ class AssistantRepository(
     /** Stores what the chat screen shows so reopening the conversation is instant; the next fetch corrects any drift. */
     override suspend fun saveConversation(conversation: AssistantConversation) {
         put(conversationKey(conversation.id), conversation, AssistantConversation.serializer())
+    }
+
+    /**
+     * The server's list has titles and times only, so the text comes from the conversation itself: the cached copy while it
+     * is as new as the list says, otherwise a fetch (which also makes opening the conversation instant). At most
+     * [EXCERPT_FETCHES] at a time: a screenful of rows asks at once. Offline, an outdated copy is better than nothing.
+     */
+    override suspend fun excerpt(conversation: AssistantConversationSummary): String? {
+        val cached = cachedConversation(conversation.id)
+        val current =
+            if (cached != null && cached.updatedAt == conversation.updatedAt) {
+                cached
+            } else {
+                try {
+                    excerptFetches.withPermit { fetchConversation(conversation.id) }
+                } catch (_: DamailException) {
+                    cached
+                }
+            }
+        return current?.let { withContext(io) { conversationExcerpt(it) } }
     }
 
     // ---- chat ----
@@ -205,6 +232,7 @@ class AssistantRepository(
     companion object {
         const val LIST_KEY = "assistant:conversations"
         const val MODELS_KEY = "assistant:models"
+        private const val EXCERPT_FETCHES = 3
 
         fun conversationKey(id: Long) = "assistant:conversation:$id"
     }

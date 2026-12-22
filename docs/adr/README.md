@@ -24,11 +24,12 @@
 | [0020](0020-glass-theme-and-liquid-glass.md) | 主题与液态玻璃：KernelSU 式配色、模糊顶栏、悬浮标签栏 | Accepted |
 | [0021](0021-mailto-links.md) | mailto: 链接带主题、正文、抄送、密送 | Accepted |
 | [0022](0022-mail-sync-indicator.md) | 邮件列表：不再用顶栏转圈表示「正在同步」 | Accepted |
-| [0023](0023-drawer-navigation.md) | 邮件标签页：Gmail 式左侧导航抽屉取代筛选弹层 | Accepted |
+| [0023](0023-drawer-navigation.md) | 邮件标签页：Gmail 式左侧导航抽屉取代筛选弹层 | Superseded by 0028 |
 | [0024](0024-crash-reporting.md) | 崩溃与诊断报告：自己收集，征得同意才发送 | Accepted |
 | [0025](0025-fdroid-channels.md) | 开源商店渠道：自建 F-Droid 源 + Obtainium，满足条件后再上官方 F-Droid | Accepted |
 | [0026](0026-unifiedpush.md) | UnifiedPush：服务端 Web Push 渠道，经 gCompat-UP、ntfy 等分发器实时收到新邮件 | Accepted |
 | [0027](0027-in-app-updates.md) | 应用内更新：读自建 F-Droid 源，交给系统安装器 | Accepted |
+| [0028](0028-apple-mail-design.md) | 界面全面对齐 Apple 邮件（iOS 26）：邮箱页、分类标签、通栏正文、底部工具条 | Accepted |
 
 ## 模板
 

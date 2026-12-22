@@ -6,31 +6,23 @@ import app.damail.android.core.network.api.InsightsApi
 import app.damail.android.core.network.api.MailApi
 import app.damail.android.feature.home.overview.OverviewRepository
 import app.damail.android.feature.home.overview.OverviewViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class OverviewViewModelTest {
-    @Before
-    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
-
-    @After
-    fun tearDown() = Dispatchers.resetMain()
+    @get:Rule val models = ViewModelRule()
 
     private fun routes(server: TestServer) {
         server.get("/api/v1/stats", Fixtures.STATS)
@@ -40,11 +32,13 @@ class OverviewViewModelTest {
     }
 
     private fun viewModel(server: TestServer, events: MutableSharedFlow<LiveEvent> = MutableSharedFlow(extraBufferCapacity = 8)) =
-        OverviewViewModel(
-            OverviewRepository(server.api<MailApi>(), server.api<InsightsApi>(), server.cache, io = UnconfinedTestDispatcher()),
-            username = flowOf("admin"),
-            events = events,
-            refreshDebounceMillis = 0,
+        models.track(
+            OverviewViewModel(
+                OverviewRepository(server.api<MailApi>(), server.api<InsightsApi>(), server.cache, io = UnconfinedTestDispatcher()),
+                username = flowOf("admin"),
+                events = events,
+                refreshDebounceMillis = 0,
+            ),
         )
 
     @Test

@@ -43,12 +43,14 @@ data class ThreadUiState(
     val working: Boolean = false,
     /** Settings: always load remote images (never for mail judged dangerous). */
     val autoLoadImages: Boolean = false,
+    /** Settings: summaries at the top of a conversation; the user hides them there. */
+    val showSummaries: Boolean = true,
     /** Folders by mailbox and all labels, fetched when a picker opens. */
     val folders: Map<Long, List<Folder>> = emptyMap(),
     val labels: List<Label>? = null,
     val notice: Notice? = null,
     val fileAction: FileAction? = null,
-    /** The conversation was archived, deleted, ... and the screen should close. */
+    /** The conversation was archived, deleted, ...: the screen goes on to the next one, or back to the list. */
     val leave: Boolean = false,
 )
 

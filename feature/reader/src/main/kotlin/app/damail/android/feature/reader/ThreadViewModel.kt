@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -45,6 +46,7 @@ class ThreadViewModel(
     private val focusMessageId: Long? = null,
     private val now: () -> Instant = Instant::now,
     private val reanalyzeTimeoutMillis: Long = REANALYZE_TIMEOUT_MILLIS,
+    summaries: Flow<Boolean> = flowOf(true),
 ) : ViewModel() {
     private val _state = MutableStateFlow(ThreadUiState())
     val state: StateFlow<ThreadUiState> = _state.asStateFlow()
@@ -59,6 +61,7 @@ class ThreadViewModel(
     init {
         viewModelScope.launch { repo.observe(threadId).collect { it?.let(::onThread) } }
         viewModelScope.launch { autoLoadImages.collect { value -> _state.update { it.copy(autoLoadImages = value) } } }
+        viewModelScope.launch { summaries.collect { value -> _state.update { it.copy(showSummaries = value) } } }
         viewModelScope.launch {
             try {
                 files.trim()
@@ -180,19 +183,7 @@ class ThreadViewModel(
 
     fun consumeFileAction(seq: Long) = _state.update { if (it.fileAction?.seq == seq) it.copy(fileAction = null) else it }
 
-    // ---- thread-level actions (top bar) ----
-
-    /** Stars the newest message, or removes every star when something is starred. */
-    fun toggleStar() {
-        val thread = _state.value.thread ?: return
-        val starred = thread.messages.filter { it.flagged }.map { it.id }
-        if (starred.isNotEmpty()) {
-            perform(MessageAction.Unstar, starred) { it.withFlagged(starred, false) }
-        } else {
-            val last = thread.messages.lastOrNull()?.id ?: return
-            perform(MessageAction.Star, listOf(last)) { it.withFlagged(listOf(last), true) }
-        }
-    }
+    // ---- actions on the whole conversation (bottom toolbar) ----
 
     fun archive() = perform(MessageAction.Archive, inboxIds(), leave = true)
 
@@ -200,11 +191,6 @@ class ThreadViewModel(
     fun trash() = perform(MessageAction.Trash, nonTrashIds(), leave = true)
 
     fun purge() = perform(MessageAction.Delete, trashIds(), leave = true)
-
-    fun markUnread() {
-        val last = _state.value.thread?.messages?.lastOrNull()?.id ?: return
-        perform(MessageAction.Unread, listOf(last), leave = true) { it.withSeen(listOf(last), false) }
-    }
 
     fun junk() = perform(MessageAction.Junk, nonJunkIds(), leave = true)
 
@@ -255,7 +241,8 @@ class ThreadViewModel(
 
     /**
      * Runs a batch action. With [patch] the change shows immediately and is rolled back on failure;
-     * without it (moves, deletes) the thread is re-read from the server afterwards.
+     * without it (moves, deletes) the thread is re-read from the server afterwards. With [leave] the page goes on as
+     * soon as the server agreed: what is on screen stays as it is, so the way out never flashes "not found".
      */
     private fun perform(
         action: MessageAction,
@@ -271,8 +258,17 @@ class ThreadViewModel(
         viewModelScope.launch {
             try {
                 repo.act(ids, action, folderId)
-                if (optimistic != null) repo.store(_state.value.thread ?: optimistic) else refreshAfterMove()
-                _state.update { it.copy(working = false, leave = it.leave || leave) }
+                when {
+                    optimistic != null -> repo.store(_state.value.thread ?: optimistic)
+
+                    leave -> {
+                        _state.update { it.copy(working = false, leave = true) }
+                        refreshCache()
+                    }
+
+                    else -> refreshAfterMove()
+                }
+                _state.update { it.copy(working = false) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DamailException) {
@@ -288,6 +284,15 @@ class ThreadViewModel(
             onThread(repo.refresh(threadId))
         } catch (e: DamailException) {
             if (e is DamailException.Http && e.status == NOT_FOUND) _state.update { it.copy(thread = null, notFound = true) }
+        }
+    }
+
+    /** Brings the cache up to date for the next visit (a 404 drops the entry); the page is already closing. */
+    private suspend fun refreshCache() {
+        try {
+            repo.refresh(threadId)
+        } catch (_: DamailException) {
+            // The next visit refreshes anyway.
         }
     }
 

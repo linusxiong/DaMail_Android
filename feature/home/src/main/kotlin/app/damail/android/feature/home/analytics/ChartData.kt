@@ -57,6 +57,18 @@ internal object ChartData {
     /** How many points apart axis labels should be so that about [maxLabels] fit. */
     fun labelStep(count: Int, maxLabels: Int = 6): Int = if (count <= maxLabels) 1 else ceil(count.toDouble() / maxLabels).toInt()
 
+    /** Top of a value axis with [AXIS_STEPS] equal steps: the smallest one that holds [max] with round whole numbers as labels. */
+    fun axisMax(max: Int): Int {
+        val needed = ceil(max.coerceAtLeast(1).toDouble() / AXIS_STEPS).toInt()
+        var unit = 1
+        while (true) {
+            for (factor in intArrayOf(1, 2, 5)) if (factor * unit >= needed) return factor * unit * AXIS_STEPS
+            unit *= 10
+        }
+    }
+
+    const val AXIS_STEPS = 4
+
     /** Share of mail that needed a reply and got one, in percent; 0 when nothing needed a reply. */
     fun replyRate(needsReply: Int, replied: Int): Int = if (needsReply <= 0) 0 else Math.round(replied * 100f / needsReply)
 

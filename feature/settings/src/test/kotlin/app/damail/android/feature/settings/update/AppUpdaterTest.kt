@@ -33,7 +33,7 @@ class AppUpdaterTest {
         sha256 = "a".repeat(64),
     )
 
-    private class FakePlatform : UpdatePlatform {
+    class FakePlatform : UpdatePlatform {
         var installed = 10100L
         var signer = SIGNER
         var byUpdaterApp = false
@@ -55,7 +55,7 @@ class AppUpdaterTest {
         }
     }
 
-    private class FakePrefs : UpdatePrefs {
+    class FakePrefs : UpdatePrefs {
         val auto = MutableStateFlow<Boolean?>(null)
         var check: Pair<Long, AppRelease?>? = null
         var dismissedCode: Long? = null

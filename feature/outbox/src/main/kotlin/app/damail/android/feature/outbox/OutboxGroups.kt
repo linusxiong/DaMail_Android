@@ -22,6 +22,7 @@ internal object OutboxGroups {
     /** The auto-written notes ("AI assistant drafted") repeat the source badge, so they are not shown. */
     private val AUTO_NOTES = setOf("网页起草", "API起草", "MCP起草", "规则起草", "AI 助手起草")
     private val AUTO_NOTE_EN = Regex("^\\S.* drafted$")
+    private val WHITESPACE = Regex("\\s+")
 
     fun rowState(draft: DraftSummary, nowMillis: Long): RowState = when (draft.status) {
         DraftStatus.Pending -> RowState.Pending
@@ -72,6 +73,10 @@ internal object OutboxGroups {
         val text = note?.trim().orEmpty()
         return text.takeIf { it.isNotEmpty() && it !in AUTO_NOTES && !AUTO_NOTE_EN.matches(it) }
     }
+
+    /** The two grey lines of a row: the note an agent left, else how the mail begins, without its line breaks. */
+    fun preview(draft: DraftSummary): String? =
+        (displayNote(draft.note) ?: draft.snippet).replace(WHITESPACE, " ").trim().takeIf { it.isNotEmpty() }
 
     fun sendAtMillis(draft: DraftSummary): Long? = draft.sendAt?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
 }
