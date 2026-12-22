@@ -11,7 +11,10 @@ import java.net.URLDecoder
  *    answers (through the authenticated OkHttp client); the real instance never sees a WebView request.
  *  - A Content-Security-Policy `<meta>` is the first thing in the document, so nothing the sender
  *    wrote can precede it. Remote images are only whitelisted after the user asks for them.
- *  - `<meta http-equiv=refresh>`, `<base>` and `<link>` are dropped: they would navigate, re-root URLs or phone home.
+ *  - `<meta http-equiv=refresh>`, `<base>` and `<link>` are dropped: they would navigate, re-root URLs or phone home. So
+ *    is the sender's viewport: the width to lay out at is decided here.
+ *  - The WebView runs from screen edge to screen edge. Mail that brings its own layout gets no margin, written text keeps
+ *    16 px ([layoutOf]); the margin belongs to the document, so pictures and backgrounds still bleed.
  */
 object HtmlPreparer {
     /** Placeholder host; `BaseUrlInterceptor` swaps in the instance, DNS would never resolve it. */
@@ -38,7 +41,11 @@ object HtmlPreparer {
     /** True when [html] loads something over http(s): `src`, `background`, `srcset` or CSS `url()`. */
     fun hasRemoteContent(html: String): Boolean = REMOTE.containsMatchIn(html)
 
+    /** Whether the mail is a design that fills the page or text that needs a margin, and how wide to lay it out. */
+    fun layoutOf(html: String): MailLayout = LayoutScanner(html).scan()
+
     fun prepare(html: String, messageId: Long, attachments: List<AttachmentMeta>, allowRemoteImages: Boolean): Prepared {
+        val layout = layoutOf(html)
         val remote = hasRemoteContent(html)
         val used = mutableMapOf<Int, String>()
         val body = rewriteCids(html, attachments, onUsed = { used[it.index] = it.contentType }) { inlineUrl(messageId, it.index) }
@@ -49,8 +56,11 @@ object HtmlPreparer {
                 append("<meta http-equiv=\"Content-Security-Policy\" content=\"")
                 append(contentSecurityPolicy(allowRemoteImages))
                 append("\">")
-                append("<meta name=\"viewport\" content=\"width=device-width\">")
-                append("<style>").append(BASE_CSS).append("</style></head><body>")
+                append("<meta name=\"viewport\" content=\"width=").append(layout.viewportWidth ?: "device-width").append("\">")
+                append("<style>").append(BASE_CSS)
+                if (!layout.designed) append(TEXT_CSS)
+                if (!layout.colored) append(PAPER_CSS)
+                append("</style></head><body>")
                 append(cleaned)
                 append("</body></html>")
             }
@@ -89,7 +99,7 @@ object HtmlPreparer {
 
     private fun stripNavigation(html: String): String = html
         .replace(DOCTYPE, "")
-        .replace(META_REFRESH, "")
+        .replace(META) { if (META_TO_DROP.containsMatchIn(it.value)) "" else it.value }
         .replace(BASE_TAG, "")
         .replace(LINK_TAG, "")
 
@@ -103,18 +113,42 @@ object HtmlPreparer {
         )
     private val CID = Regex("""cid:([^\s"'<>(),]{1,512})""", RegexOption.IGNORE_CASE)
     private val DOCTYPE = Regex("""<!doctype[^>]{0,512}>""", RegexOption.IGNORE_CASE)
-    private val META_REFRESH =
-        Regex("""<meta\b[^>]{0,2000}?http-equiv\s{0,8}=\s{0,8}["']?\s{0,8}refresh[^>]{0,2000}>""", RegexOption.IGNORE_CASE)
+
+    /** Possessive, and looked into only once it is a whole tag: `<meta <meta <meta …` must not be searched over and over. */
+    private val META = Regex("""<meta\b[^>]{0,2000}+>""", RegexOption.IGNORE_CASE)
+
+    /** `refresh` navigates; the sender's `viewport` would override ours and cut wide mail off instead of fitting it. */
+    private val META_TO_DROP =
+        Regex(
+            """http-equiv\s{0,8}=\s{0,8}["']?\s{0,8}refresh|name\s{0,8}=\s{0,8}["']?\s{0,8}viewport""",
+            RegexOption.IGNORE_CASE,
+        )
     private val BASE_TAG = Regex("""<base\b[^>]{0,2000}>""", RegexOption.IGNORE_CASE)
 
     /** Stylesheets are blocked anyway; `preconnect`/`dns-prefetch` hints would tell the sender the mail was opened. */
     private val LINK_TAG = Regex("""<link\b[^>]{0,2000}>""", RegexOption.IGNORE_CASE)
 
-    /** Reading defaults; the sender's own CSS follows and wins. No `style` on `<body>` so its attributes merge in. */
+    /**
+     * Reading defaults; the sender's own CSS follows and wins. No `style` on `<body>` so its attributes merge in. No
+     * background either: the page color shows through, so mail that paints none has no visible edge (in the dark theme a
+     * darkened white would be a grey box on the black page).
+     */
     private const val BASE_CSS =
-        "html{background:#fff;color:#1f1f1f}" +
-            "body{margin:0;padding:12px;font:15px/1.5 sans-serif;word-break:break-word;overflow-wrap:anywhere;" +
+        "html{color:#000}" +
+            "body{margin:0;font:16px/1.5 sans-serif;word-break:break-word;overflow-wrap:anywhere;" +
             "-webkit-text-size-adjust:100%}" +
-            "img{max-width:100%;height:auto}a{color:#1677ff}" +
-            "blockquote{margin:0 0 0 8px;padding-left:12px;border-left:3px solid #ddd;color:#555}"
+            "img{max-width:100%;height:auto}a{color:#007aff}pre{white-space:pre-wrap}" +
+            "blockquote{margin:0;padding-left:12px;border-left:2px solid #c7c7cc;color:#6c6c70}"
+
+    /** Padding, not margin: senders reset the body margin even in plain letters, and their text must not touch the edge. */
+    private const val TEXT_CSS =
+        "body{padding:${MailLayout.TEXT_MARGIN_VERTICAL}px ${MailLayout.TEXT_MARGIN}px ${MailLayout.TEXT_MARGIN}px}" +
+            // The paragraph margins at both ends would add to that. `:where` weighs nothing, so any rule of the sender wins.
+            ":where(body>p:first-child){margin-top:0}:where(body>p:last-child){margin-bottom:0}"
+
+    /**
+     * For mail whose only backgrounds are white: let the page be the paper. Nothing changes on the white page; on the
+     * black one a darkened white is dark grey, and the mail would sit there as a box.
+     */
+    private const val PAPER_CSS = "html,body,center,div,p,span,table,tbody,tr,td,th,font{background:transparent!important}"
 }

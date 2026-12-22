@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.PageScaffold
+import app.damail.android.core.ui.component.PageStyle
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.rememberPop
 import app.damail.android.core.ui.theme.DamailIcons
@@ -65,6 +66,7 @@ fun MessageSourceScreen(messageId: Long) {
         title = stringResource(R.string.reader_source),
         onBack = rememberPop(),
         largeTitle = false,
+        style = PageStyle.Plain,
         actions = {
             val ready = !state.loading && state.error == null
             IconButton(onClick = vm::share, enabled = ready) {

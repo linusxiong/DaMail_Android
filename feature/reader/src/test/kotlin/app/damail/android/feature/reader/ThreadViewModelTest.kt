@@ -159,28 +159,23 @@ class ThreadViewModelTest {
         assertEquals((11L..30L).toSet(), vm.state.value.expanded)
     }
 
-    @Test fun `starring stars the newest message and unstarring clears every star`() = kotlinx.coroutines.test.runTest(dispatcher) {
-        val vm = loaded(thread(message(1), message(2)))
-        vm.toggleStar()
+    @Test fun `flagging and unflagging act on that message only`() = kotlinx.coroutines.test.runTest(dispatcher) {
+        val vm = loaded(thread(message(1, flagged = true), message(2)))
+        vm.setStarred(2, true)
         runCurrent()
         assertEquals(Triple(listOf(2L), MessageAction.Star, null), reader.acted.last())
-        assertTrue(vm.state.value.thread!!.messages.last().flagged)
+        assertTrue(vm.state.value.thread!!.messages.all { it.flagged })
         advanceUntilIdle()
-
-        reader.network =
-            vm.state.value.thread!!.let { it.copy(messages = it.messages.map { m -> if (m.id == 1L) m.copy(flagged = true) else m }) }
-        vm.refresh()
+        vm.setStarred(1, false)
         advanceUntilIdle()
-        vm.toggleStar()
-        advanceUntilIdle()
-        assertEquals(Triple(listOf(1L, 2L), MessageAction.Unstar, null), reader.acted.last())
-        assertTrue(vm.state.value.thread!!.messages.none { it.flagged })
+        assertEquals(Triple(listOf(1L), MessageAction.Unstar, null), reader.acted.last())
+        assertEquals(listOf(false, true), vm.state.value.thread!!.messages.map { it.flagged })
     }
 
     @Test fun `a refused star is rolled back with a notice`() = kotlinx.coroutines.test.runTest(dispatcher) {
         val vm = loaded(thread(message(1)))
         reader.actError = DamailException.Http(403, "no")
-        vm.toggleStar()
+        vm.setStarred(1, true)
         advanceUntilIdle()
         assertFalse(vm.state.value.thread!!.messages.single().flagged)
         assertNotNull(vm.state.value.notice?.error)
@@ -233,14 +228,27 @@ class ThreadViewModelTest {
         assertEquals(Triple(listOf(2L), MessageAction.Inbox, null), reader.acted.last())
     }
 
-    @Test fun `marking unread patches the newest message and closes`() = kotlinx.coroutines.test.runTest(dispatcher) {
+    @Test fun `marking unread patches that message and stays on the page`() = kotlinx.coroutines.test.runTest(dispatcher) {
         val vm = loaded(thread(message(1), message(2)))
-        vm.markUnread()
+        vm.setRead(1, false)
         advanceUntilIdle()
-        assertEquals(Triple(listOf(2L), MessageAction.Unread, null), reader.acted.last())
-        assertFalse(vm.state.value.thread!!.messages.last().seen)
-        assertTrue(vm.state.value.leave)
+        assertEquals(Triple(listOf(1L), MessageAction.Unread, null), reader.acted.last())
+        assertEquals(listOf(false, true), vm.state.value.thread!!.messages.map { it.seen })
+        assertFalse(vm.state.value.leave)
     }
+
+    @Test fun `leaving after a delete keeps the message on screen, even when the conversation is gone`() =
+        kotlinx.coroutines.test.runTest(dispatcher) {
+            val vm = loaded(thread(message(1)))
+            reader.refreshError = DamailException.Http(404, "gone")
+            vm.trash()
+            advanceUntilIdle()
+            assertTrue(vm.state.value.leave)
+            assertFalse(vm.state.value.working)
+            // "This email doesn't exist" must not flash while the page goes on to the next one.
+            assertFalse(vm.state.value.notFound)
+            assertNotNull(vm.state.value.thread)
+        }
 
     @Test fun `message level delete closes only when it was the only message`() = kotlinx.coroutines.test.runTest(dispatcher) {
         val vm = loaded(thread(message(1), message(2)))

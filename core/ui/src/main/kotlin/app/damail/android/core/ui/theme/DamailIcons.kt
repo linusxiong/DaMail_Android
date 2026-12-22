@@ -101,4 +101,7 @@ object DamailIcons {
     val TextFormat: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_match_case)
     val Pencil: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_edit)
     val Calendar: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_calendar_month)
+    val Key: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_key)
+    val Payments: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_payments)
+    val Shipping: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_local_shipping)
 }

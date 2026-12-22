@@ -2,35 +2,38 @@ package app.damail.android.feature.reader.ui
 
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.damail.android.core.model.FollowUpBrief
 import app.damail.android.core.model.FollowUpStatus
+import app.damail.android.core.model.MessageDetail
 import app.damail.android.core.ui.component.AppBottomSheet
+import app.damail.android.core.ui.component.GroupCard
+import app.damail.android.core.ui.component.SenderAvatar
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.Dates
 import app.damail.android.feature.reader.FollowUpTime
 import app.damail.android.feature.reader.R
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.Instant
 import java.time.LocalDate
@@ -38,140 +41,136 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** What the reminder sheet can do; each closes it. */
 internal class FollowUpActions(
     val remindIn: (days: Long) -> Unit,
-    val pickDate: () -> Unit,
+    val remindAt: (Instant) -> Unit,
     val stopWaiting: () -> Unit,
     val clear: () -> Unit,
 )
 
-private val REMINDER_DAYS = listOf(1L, 3L, 7L, 14L)
-
-/** Reminder for a message the user sent: pick a delay or a date, see when it fires, stop waiting or cancel. */
+/**
+ * Reminder for a message the user sent, if nobody answers: a delay, or a date on wheels that open in place; and the way
+ * out of one that is set. The line under the name says when the current one fires.
+ */
 @Composable
-internal fun FollowUpControl(followUp: FollowUpBrief?, actions: FollowUpActions, modifier: Modifier = Modifier) {
-    when (followUp?.status) {
-        FollowUpStatus.Replied -> Tag(
-            stringResource(R.string.reader_follow_up_replied),
-            Color(0xFF52C41A),
-            modifier,
-            icon = DamailIcons.Check,
-        )
-
-        FollowUpStatus.Done -> Tag(
-            stringResource(R.string.reader_follow_up_done),
-            MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier,
-            icon = DamailIcons.Check,
-            onClick = actions.clear,
-        )
-
-        else -> ReminderMenu(followUp, actions, modifier)
+internal fun FollowUpSheet(show: Boolean, message: MessageDetail, now: Instant, actions: FollowUpActions, onDismiss: () -> Unit) {
+    val followUp = message.followUp
+    val active = followUp?.status == FollowUpStatus.Open || followUp?.status == FollowUpStatus.Due
+    var picking by remember { mutableStateOf(false) }
+    val act = { action: () -> Unit ->
+        onDismiss()
+        action()
     }
-}
-
-/** A bell: grey when there is none, tinted when one is set (with its date), red when it is due. */
-@Composable
-private fun ReminderMenu(followUp: FollowUpBrief?, actions: FollowUpActions, modifier: Modifier) {
-    val due = followUp?.status == FollowUpStatus.Due
-    val active = followUp != null
-    val labels =
-        listOf(
-            stringResource(R.string.reader_follow_up_1d),
-            stringResource(R.string.reader_follow_up_3d),
-            stringResource(R.string.reader_follow_up_7d),
-            stringResource(R.string.reader_follow_up_14d),
-        )
-    val pickLabel = stringResource(R.string.reader_follow_up_pick)
-    val stopLabel = stringResource(R.string.reader_follow_up_no_need)
-    val doneLabel = stringResource(R.string.reader_follow_up_mark_done)
-    val cancelLabel = stringResource(R.string.reader_follow_up_cancel)
-    val entries =
-        remember(followUp, actions, labels, pickLabel) {
-            val presets =
-                REMINDER_DAYS.mapIndexed { i, days -> DropdownItem(text = labels[i], onClick = { actions.remindIn(days) }) } +
-                    DropdownItem(text = pickLabel, onClick = actions.pickDate)
-            val rest =
-                buildList {
-                    if (due) add(DropdownItem(text = doneLabel, onClick = actions.stopWaiting))
-                    if (active) {
-                        add(DropdownItem(text = cancelLabel, onClick = actions.clear))
-                    } else {
-                        add(DropdownItem(text = stopLabel, onClick = actions.stopWaiting))
+    AppBottomSheet(show = show, onDismissRequest = onDismiss) {
+        val scroll = rememberScrollState()
+        Column(Modifier.fillMaxWidth().heightIn(max = sheetMaxHeight())) {
+            SheetHeader(
+                avatar = { SenderAvatar(message.from.name, message.from.address, size = 44.dp) },
+                title = stringResource(R.string.reader_follow_up_pick_title),
+                subtitle = followUp?.let { followUpLine(it) }.orEmpty(),
+                onDismiss = onDismiss,
+            )
+            Column(Modifier.fillMaxWidth().weight(1f, fill = false).softEdges(scroll).verticalScroll(scroll)) {
+                if (followUp?.status != FollowUpStatus.Done) {
+                    GroupCard(Modifier.padding(top = 16.dp)) {
+                        val presets =
+                            listOf(
+                                R.string.reader_follow_up_1d,
+                                R.string.reader_follow_up_3d,
+                                R.string.reader_follow_up_7d,
+                                R.string.reader_follow_up_14d,
+                            )
+                        presets.forEachIndexed { index, label ->
+                            PanelRow(stringResource(label), DamailIcons.Schedule, onClick = {
+                                act { actions.remindIn(REMINDER_DAYS[index]) }
+                            })
+                        }
+                        PanelRow(
+                            stringResource(R.string.reader_follow_up_pick),
+                            DamailIcons.Calendar,
+                            divider = picking,
+                            onClick = { picking = !picking },
+                        )
+                        if (picking) {
+                            val current =
+                                remember(followUp?.dueAt) { followUp?.dueAt?.let { runCatching { Instant.parse(it) }.getOrNull() } }
+                            ReminderWheels(current, now, onPick = { at -> act { actions.remindAt(at) } })
+                        }
                     }
                 }
-            listOf(DropdownEntry(presets), DropdownEntry(rest))
-        }
-    val description =
-        when {
-            due -> stringResource(R.string.reader_follow_up_due)
+                GroupCard(Modifier.padding(top = 16.dp)) {
+                    if (followUp?.status == FollowUpStatus.Due) {
+                        PanelRow(stringResource(R.string.reader_follow_up_mark_done), DamailIcons.Check, onClick = {
+                            act(actions.stopWaiting)
+                        })
+                    }
+                    when {
+                        active ->
+                            PanelRow(
+                                stringResource(R.string.reader_follow_up_cancel),
+                                DamailIcons.Close,
+                                divider = false,
+                                onClick = { act(actions.clear) },
+                            )
 
-            followUp?.dueAt != null -> stringResource(
-                R.string.reader_follow_up_remind_at,
-                remember(followUp.dueAt) {
-                    Dates.full(followUp.dueAt)
-                },
-            )
+                        followUp?.status == FollowUpStatus.Done ->
+                            PanelRow(
+                                stringResource(R.string.reader_follow_up_resume),
+                                DamailIcons.Undo,
+                                divider = false,
+                                onClick = { act(actions.clear) },
+                            )
 
-            else -> stringResource(R.string.reader_follow_up)
-        }
-    val tint =
-        when {
-            due -> MiuixTheme.colorScheme.error
-            active -> MiuixTheme.colorScheme.primary
-            else -> MiuixTheme.colorScheme.onSurfaceVariantActions
-        }
-    OverlayIconDropdownMenu(
-        entries = entries,
-        modifier = modifier,
-        collapseOnSelection = true,
-        minWidth = ActionIconSize,
-        minHeight = ActionIconSize,
-        cornerRadius = 20.dp,
-    ) {
-        Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(DamailIcons.Notifications, contentDescription = description, tint = tint, modifier = Modifier.size(ActionGlyphSize))
-            val at = followUp?.dueAt
-            if (at != null && !due) {
-                Text(remember(at) { Dates.short(at) }, fontSize = 12.sp, color = tint, modifier = Modifier.padding(start = 4.dp))
+                        else ->
+                            PanelRow(
+                                stringResource(R.string.reader_follow_up_no_need),
+                                DamailIcons.Check,
+                                divider = false,
+                                onClick = { act(actions.stopWaiting) },
+                            )
+                    }
+                }
             }
         }
     }
 }
 
+private val REMINDER_DAYS = listOf(1L, 3L, 7L, 14L)
+
+@Composable
+private fun followUpLine(followUp: FollowUpBrief): String = when (followUp.status) {
+    FollowUpStatus.Due -> stringResource(R.string.reader_follow_up_due)
+
+    FollowUpStatus.Replied -> stringResource(R.string.reader_follow_up_replied)
+
+    FollowUpStatus.Done -> stringResource(R.string.reader_follow_up_done)
+
+    FollowUpStatus.Open -> followUp.dueAt?.let { at ->
+        stringResource(R.string.reader_follow_up_remind_at, remember(at) { Dates.full(at) })
+    }.orEmpty()
+}
+
 /**
- * Date and time for a reminder: a day wheel (today to a year ahead), hour and minute wheels, and a check to set it.
- * miuix 0.9.4 has no date or time picker; its [NumberPicker] is the same wheel the platform pickers use. The check
+ * Date and time for a reminder: a day wheel (today to a year ahead), hour and minute wheels, and a button to set it.
+ * miuix 0.9.4 has no date or time picker; its [NumberPicker] is the same wheel the platform pickers use. The button
  * is off while the wheels show a moment the server would refuse (already past, or less than a few minutes ahead).
  */
 @Composable
-internal fun FollowUpSheet(current: Instant?, now: Instant, onPick: (Instant) -> Unit, onDismiss: () -> Unit) {
+private fun ReminderWheels(current: Instant?, now: Instant, onPick: (Instant) -> Unit) {
     val zone = remember { ZoneId.systemDefault() }
     val today = remember(now, zone) { now.atZone(zone).toLocalDate() }
     val start = remember(current, now, zone) { FollowUpTime.toWheels(FollowUpTime.initial(current, now, zone), today) }
-    var day by remember { mutableStateOf(start.dayOffset) }
-    var hour by remember { mutableStateOf(start.hour) }
-    var slot by remember { mutableStateOf(start.minuteSlot) }
+    var day by remember { mutableIntStateOf(start.dayOffset) }
+    var hour by remember { mutableIntStateOf(start.hour) }
+    var slot by remember { mutableIntStateOf(start.minuteSlot) }
     val at = FollowUpTime.toInstant(FollowUpTime.Wheels(day, hour, slot), today, zone)
     val locale = LocalConfiguration.current.locales[0]
     val formatter = remember(locale) { dayFormatter(locale) }
     val wheelStyle = MiuixTheme.textStyles.body1
-    AppBottomSheet(
-        show = true,
-        title = stringResource(R.string.reader_follow_up_pick_title),
-        onDismissRequest = onDismiss,
-        endAction = {
-            ActionIcon(
-                DamailIcons.Check,
-                stringResource(R.string.reader_follow_up_set_action),
-                onClick = { onPick(at) },
-                enabled = FollowUpTime.isValid(at, now),
-                tint = MiuixTheme.colorScheme.primary,
-            )
-        },
-    ) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 14.dp)) {
         Row(
-            Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -206,6 +205,13 @@ internal fun FollowUpSheet(current: Instant?, now: Instant, onPick: (Instant) ->
                 modifier = Modifier.weight(1f),
             )
         }
+        TextButton(
+            text = stringResource(R.string.reader_follow_up_set_action),
+            onClick = { onPick(at) },
+            enabled = FollowUpTime.isValid(at, now),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            colors = ButtonDefaults.textButtonColorsPrimary(),
+        )
     }
 }
 
