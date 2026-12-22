@@ -6,11 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,58 +63,71 @@ internal fun AssistantTable(model: MarkdownComponentModel) {
     val columns = remember(model.node) { model.node.findChildOfType(GFMElementTypes.HEADER)?.cellCount() ?: 0 }
     if (rows.isEmpty() || columns == 0) return
 
-    val colors = LocalMarkdownColors.current
-    val uriHandler = LocalUriHandler.current
-    val density = LocalDensity.current
-    val openLabel = stringResource(R.string.assistant_open_email)
+    val style = model.typography.table
     val settings = annotatorSettings()
-    val dividerWidth = with(density) { 1.dp.toPx() }
     val shape = RoundedCornerShape(CORNER)
 
-    BoxWithConstraints(Modifier.clip(shape).background(colors.tableBackground)) {
-        val available = constraints.maxWidth
-        Box(Modifier.horizontalScroll(rememberScrollState())) {
-            TableGrid(columns, rows.size, available) {
-                rows.forEachIndexed { rowIndex, row ->
-                    val header = row.type == GFMElementTypes.HEADER
-                    val cited = remember(row, content) { firstCitationLinkId(content.substring(row.startOffset, row.endOffset)) }
-                    val press = remember(row) { MutableInteractionSource() }
-                    val cells = row.children.filter { it.type == GFMTokenTypes.CELL }
-                    val last = rowIndex == rows.lastIndex
-                    for (column in 0 until columns) {
-                        val cell = cells.getOrNull(column)
-                        val cellText: AnnotatedString =
-                            if (cell == null) {
-                                AnnotatedString("")
-                            } else {
-                                remember(cell, content, settings.linkTextSpanStyle, settings.codeSpanStyle, uriHandler, header) {
-                                    buildCell(content, cell, model.typography.table, header, settings)
-                                }
-                            }
-                        val tap =
-                            if (cited == null) {
-                                Modifier
-                            } else {
-                                Modifier.clickable(
-                                    interactionSource = press,
-                                    indication = LocalIndication.current,
-                                    onClickLabel = openLabel,
-                                    role = Role.Button,
-                                ) { uriHandler.openUri("$CITATION_SCHEME$cited") }
-                            }
-                        Box(
-                            Modifier
-                                .then(if (last) Modifier else Modifier.drawBehind { bottomRule(colors.dividerColor, dividerWidth) })
-                                .then(tap)
-                                .padding(horizontal = CELL_PADDING_H, vertical = CELL_PADDING_V),
-                            contentAlignment = Alignment.TopStart,
-                        ) {
-                            MarkdownBasicText(text = cellText, style = model.typography.table)
-                        }
-                    }
+    // The scroller hands the width of the table on to the grid as its minimum width.
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(LocalMarkdownColors.current.tableBackground)
+            .horizontalScroll(rememberScrollState()),
+    ) {
+        TableGrid(columns, rows.size) {
+            rows.forEachIndexed { index, row ->
+                val header = row.type == GFMElementTypes.HEADER
+                val source = content.substring(row.startOffset, row.endOffset)
+                val cited = remember(source) { firstCitationLinkId(source) }
+                val press = remember { MutableInteractionSource() }
+                val cells = row.children.filter { it.type == GFMTokenTypes.CELL }
+                for (column in 0 until columns) {
+                    val text = cells.getOrNull(column)?.let { cellText(content, it, style, header, settings) } ?: NO_TEXT
+                    TableCell(text, style, last = index == rows.lastIndex, cited, press)
                 }
             }
         }
+    }
+}
+
+/**
+ * The styled text of a cell. Kept by its source and not by its node: every version of an answer that is still being
+ * written has new nodes, and the cells that are already there must not be laid out again for each new word.
+ */
+@Composable
+private fun cellText(content: String, cell: ASTNode, style: TextStyle, header: Boolean, settings: AnnotatorSettings): AnnotatedString {
+    val source = content.substring(cell.startOffset, cell.endOffset)
+    val uriHandler = LocalUriHandler.current
+    // Derived, because the target of a `[label]` in the cell may arrive after the table.
+    return remember(source, style, header, settings.linkTextSpanStyle, settings.codeSpanStyle, uriHandler) {
+        derivedStateOf { buildCell(content, cell, style, header, settings) }
+    }.value
+}
+
+@Composable
+private fun TableCell(text: AnnotatedString, style: TextStyle, last: Boolean, cited: Long?, press: MutableInteractionSource) {
+    val divider = LocalMarkdownColors.current.dividerColor
+    val uriHandler = LocalUriHandler.current
+    val tap =
+        if (cited == null) {
+            Modifier
+        } else {
+            Modifier.clickable(
+                interactionSource = press,
+                indication = LocalIndication.current,
+                onClickLabel = stringResource(R.string.assistant_open_email),
+                role = Role.Button,
+            ) { uriHandler.openUri("$CITATION_SCHEME$cited") }
+        }
+    Box(
+        Modifier
+            .then(if (last) Modifier else Modifier.drawBehind { bottomRule(divider, 1.dp.toPx()) })
+            .then(tap)
+            .padding(horizontal = CELL_PADDING_H, vertical = CELL_PADDING_V),
+        contentAlignment = Alignment.TopStart,
+    ) {
+        MarkdownBasicText(text = text, style = style)
     }
 }
 
@@ -133,25 +147,25 @@ private fun buildCell(content: String, cell: ASTNode, style: TextStyle, header: 
 /** The spaces around `| cell |` belong to the table syntax, not the cell. */
 private fun AnnotatedString.trimmed(): AnnotatedString {
     val start = indexOfFirst { !it.isWhitespace() }
-    if (start < 0) return AnnotatedString("")
+    if (start < 0) return NO_TEXT
     return subSequence(start, indexOfLast { !it.isWhitespace() } + 1)
 }
 
 /**
- * Lays the cells out row by row ([cells] in row-major order, [columns] per row). Column widths come from
- * the cells' natural widths and [availableWidth], row heights from the tallest cell at its column's width.
+ * Lays the cells out row by row (row-major order, [columns] per row). Column widths come from the cells' natural
+ * widths and the minimum width the grid is given, row heights from the tallest cell at its column's width.
  */
 @Composable
-private fun TableGrid(columns: Int, rowCount: Int, availableWidth: Int, content: @Composable () -> Unit) {
+private fun TableGrid(columns: Int, rowCount: Int, content: @Composable () -> Unit) {
     val density = LocalDensity.current
     val floor = with(density) { MIN_COLUMN.roundToPx() }
     val cap = with(density) { MAX_COLUMN.roundToPx() }
-    Layout(content = content) { measurables, _ ->
+    Layout(content = content) { measurables, constraints ->
         val natural =
             List(columns) { c ->
                 (0 until rowCount).maxOf { r -> measurables[r * columns + c].maxIntrinsicWidth(Constraints.Infinity) }
             }
-        val widths = tableColumnWidths(natural, availableWidth, floor, cap)
+        val widths = tableColumnWidths(natural, constraints.minWidth, floor, cap)
         val heights =
             List(rowCount) { r ->
                 (0 until columns).maxOf { c -> measurables[r * columns + c].minIntrinsicHeight(widths[c]) }
@@ -162,7 +176,7 @@ private fun TableGrid(columns: Int, rowCount: Int, availableWidth: Int, content:
             }
         val xs = widths.runningFold(0) { sum, w -> sum + w }
         val ys = heights.runningFold(0) { sum, h -> sum + h }
-        layout(xs.last(), ys.last()) {
+        layout(maxOf(xs.last(), constraints.minWidth), ys.last()) {
             placeables.forEachIndexed { i, p -> p.placeRelative(xs[i % columns], ys[i / columns]) }
         }
     }
@@ -199,6 +213,7 @@ internal fun tableColumnWidths(natural: List<Int>, available: Int, floor: Int, c
     return wanted.indices.map { maxOf(floors[it], minOf(wanted[it], low)) }
 }
 
+private val NO_TEXT = AnnotatedString("")
 private val CORNER = 12.dp
 private val CELL_PADDING_H = 8.dp
 private val CELL_PADDING_V = 8.dp

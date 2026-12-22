@@ -13,6 +13,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,8 +53,19 @@ import app.damail.android.core.ui.R as CoreR
 @Composable
 fun ChatScreen(route: Route.AssistantChat) {
     val vm =
-        graphViewModel { ChatViewModel(it.assistantRepository(), it.assistantPreferences(), route.conversationId, route.contextThreadId) }
-    val state by vm.state.collectAsStateWithLifecycle()
+        graphViewModel {
+            ChatViewModel(
+                it.assistantRepository(),
+                it.assistantPreferences(),
+                route.conversationId,
+                route.contextThreadId,
+                prepare = MarkdownCache::prepare,
+            )
+        }
+    val chat = vm.state.collectAsStateWithLifecycle()
+    // Everything but the messages: an answer being written changes those twenty times a second, and the bars and
+    // menus around them must not be composed for each new word. Only [ChatContent] reads them.
+    val state by remember(chat) { derivedStateOf { chat.value.copy(messages = emptyList()) } }
     val navigator = LocalNavigator.current
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -139,17 +152,7 @@ fun ChatScreen(route: Route.AssistantChat) {
             )
         },
     ) { padding ->
-        when {
-            state.historyError != null && state.messages.isEmpty() ->
-                ErrorState(state.historyError!!.userMessage(), onRetry = vm::reload, modifier = Modifier.padding(padding))
-
-            state.loadingHistory && state.messages.isEmpty() -> LoadingState(Modifier.padding(padding))
-
-            state.messages.isEmpty() ->
-                Suggestions(withContext = state.context != null, padding = padding, onPick = { vm.send(it) })
-
-            else -> MessageList(state.messages, actions, padding)
-        }
+        ChatContent(chat, actions, padding, onReload = vm::reload, onAsk = { vm.send(it) })
     }
 
     val kind = dialog
@@ -171,6 +174,25 @@ fun ChatScreen(route: Route.AssistantChat) {
                     onDismiss = { dialogShown = false },
                 )
         }
+    }
+}
+
+/** The messages, or what stands in for them. The only part of the page that is composed while an answer is written. */
+@Composable
+private fun ChatContent(
+    chat: State<ChatUiState>,
+    actions: ChatActions,
+    padding: PaddingValues,
+    onReload: () -> Unit,
+    onAsk: (String) -> Unit,
+) {
+    val state = chat.value
+    val error = state.historyError
+    when {
+        state.messages.isNotEmpty() -> MessageList(state.messages, actions, padding)
+        error != null -> ErrorState(error.userMessage(), onRetry = onReload, modifier = Modifier.padding(padding))
+        state.loadingHistory -> LoadingState(Modifier.padding(padding))
+        else -> Suggestions(withContext = state.context != null, padding = padding, onPick = onAsk)
     }
 }
 

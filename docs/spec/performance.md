@@ -16,6 +16,10 @@
 - 高频变化（滚动位置、动画值）放到 lambda 里读（`Modifier.offset { }`、`graphicsLayer { }`）。
 - 简单条件派生用 `computedStateOf`（Compose 1.13+），重计算才用 `derivedStateOf`。
 
+- **边到达边显示的长内容（流式回答）按块复用实例**：每一版都是新对象时，整篇会重组。解析后与上一版逐块比较，没变的块沿用旧实例（ADR 0012 第 4 条）。
+- 只有一小部分在高频变化的页面状态，页面级只读「去掉那部分」的派生值（`derivedStateOf { state.copy(messages = emptyList()) }`），变化的部分交给一个小组件自己读；否则顶栏、底栏跟着每次更新重组。
+- 无限循环的动画只在看得见时运行（`Modifier.onVisibilityChanged`）：屏幕外的一个呼吸点也会让整页（连同玻璃取样）每帧重画。
+
 ## 列表
 - `LazyColumn` 的每个 item 必须给原始类型的 `key` 和 `contentType`。
 - 不在 item 里读 `CompositionLocal`、不在 item 里收集 Flow、不在 item 里 `LaunchedEffect`。

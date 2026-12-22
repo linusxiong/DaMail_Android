@@ -255,6 +255,10 @@
   规则：页面有可折叠标题时传 `PullToRefresh(topAppBarScrollBehavior = LocalPageScrollBehavior.current)`；提示语用 `pullRefreshTexts()`，miuix 默认的是英文。
 - **设了 `lineHeight` 加 `LineHeightStyle(Center, Trim.None)`，中文行仍比拉丁行高 1–2 dp，列表里各行高矮不齐。** 回退字体（中文、emoji、箭头）的行距由 `StaticLayout` 另算，不受行高样式约束。
   规则：要求等高的行用 `Modifier.layout` 直接报「行高 × 行数」，文字居中放进去（`ThreadRow` 的 `Line`），不要用固定 dp（字体缩放会裁字）。
+- **给第三方组件的静态 `CompositionLocal` 传了每次新建的对象，它下面的所有内容每次都强制重组，连参数没变的也不例外。** Markdown 库的链接表、图片加载器都是 `staticCompositionLocalOf`，
+  默认参数每次新建一个，流式回答因此每 50 ms 整篇重组。规则：用第三方组件前看它提供了哪些 `CompositionLocal`、哪些是静态的；给静态的传常量，会变的内容放进它持有的快照状态里。
+- **`LaunchedEffect(text) { parse(text) }` 在 `text` 变得比解析快时永远解析不完**（每次变化都取消重来）。规则：高频输入用一个长期协程
+  `snapshotFlow { latest }.collect { }`（收集慢时自然跳过中间值），不要用键重启。
 
 ## 网络与接口
 
