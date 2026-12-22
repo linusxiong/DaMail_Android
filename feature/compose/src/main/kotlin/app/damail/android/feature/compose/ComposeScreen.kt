@@ -15,11 +15,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -63,6 +65,10 @@ import java.time.ZoneId
 import app.damail.android.core.ui.R as CoreR
 
 private const val ADDRESS_BOOK_PAGE = 100
+
+private const val STAGE_HEADER = 0
+private const val STAGE_TEXT = 1
+private const val STAGE_ALL = 2
 
 /** The composer page: loads or creates the draft, then shows the form for the draft's current state. */
 @Composable
@@ -128,6 +134,18 @@ internal fun ComposePage(
     var overlay by rememberSaveable { mutableStateOf<Overlay?>(null) }
     var picking by rememberSaveable { mutableStateOf<RecipientField?>(null) }
     val focus = LocalFocusManager.current
+    // The form usually arrives while the page is still sliding in, and all of it is too much for one frame: the header
+    // comes first, the text and what follows it one frame later, then the tools and what only opens on a tap. Saved, so a
+    // page that comes back is complete at once: its scroll position would be cut to the shorter first version.
+    var stage by rememberSaveable { mutableIntStateOf(STAGE_HEADER) }
+    if (form != null && stage < STAGE_ALL) {
+        LaunchedEffect(Unit) {
+            while (stage < STAGE_ALL) {
+                withFrameNanos { }
+                stage++
+            }
+        }
+    }
 
     fun send(at: Instant? = null) {
         form?.commit()
@@ -161,7 +179,7 @@ internal fun ComposePage(
                 BarActions(ready, form, onSend = { send() }, onOptions = { show(Overlay.Options) }, onDelete = { show(Overlay.Delete) })
             }
         },
-        bottomToolbar = toolbar(ready, form, vm, onAttach),
+        bottomToolbar = if (stage < STAGE_ALL) null else toolbar(ready, form, vm, onAttach),
     ) { padding ->
         when (state) {
             ComposeUiState.Loading, ComposeUiState.Done -> LoadingState(Modifier.padding(padding))
@@ -175,6 +193,7 @@ internal fun ComposePage(
                         vm = vm,
                         form = form,
                         padding = padding,
+                        complete = stage >= STAGE_TEXT,
                         takeFocus = !focusTaken && vm.startedHere,
                         onFocusTaken = { focusTaken = true },
                         onOpenThread = onOpenThread,
@@ -188,7 +207,7 @@ internal fun ComposePage(
             }
         }
         // Overlays live inside the scaffold: that is where miuix hosts popups, sheets and dialogs.
-        if (ready != null && form != null) {
+        if (ready != null && form != null && stage >= STAGE_ALL) {
             Overlays(ready, vm, form, overlay, onOverlay = { overlay = it }, onSend = { send(it) }, onLeave = onLeave)
             val field = picking
             // Kept while the sheet slides out, when nothing is being picked any more.
