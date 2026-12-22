@@ -1,14 +1,10 @@
 package app.damail.android.feature.outbox
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -20,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -38,15 +33,14 @@ import app.damail.android.core.ui.component.PageMargin
 import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.component.PageStyle
 import app.damail.android.core.ui.component.glass.GlassIconButton
+import app.damail.android.core.ui.component.rememberLast
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.navigation.rememberPop
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.userMessage
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as CoreR
 
@@ -54,16 +48,22 @@ private const val HEADER_TYPE = 0
 private const val ROW_TYPE = 1
 
 @Composable
-internal fun OutboxScreen() {
-    val vm = graphViewModel { graph -> OutboxViewModel(graph.draftRepository(), graph.liveEvents.events) }
+internal fun OutboxScreen() = OutboxPage(graphViewModel { graph -> OutboxViewModel(graph.draftRepository(), graph.liveEvents.events) })
+
+@Composable
+internal fun OutboxPage(vm: OutboxViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     var rejecting by rememberSaveable { mutableStateOf<Long?>(null) }
+    var rejectNote by rememberSaveable { mutableStateOf("") }
     val calls = remember(vm, navigator) {
         RowCallbacks(
             open = { id -> navigator.push(Route.Compose(draftId = id)) },
-            onReject = { rejecting = it },
+            onReject = {
+                rejecting = it
+                rejectNote = ""
+            },
             onCancel = vm::cancel,
             onRetry = vm::retry,
             onDelete = { deleting = it },
@@ -100,10 +100,12 @@ internal fun OutboxScreen() {
                 onDismissError = vm::dismissError,
             )
         }
-        // Dialogs live inside the scaffold: that is where miuix hosts them.
+        // Dialogs live inside the scaffold: that is where miuix hosts them. A row that is gone, or no longer waiting, has
+        // nothing left to ask about: the dialog closes by itself.
+        val deletable = state.kindOf(deleting)
         DeleteDialog(
-            id = deleting,
-            sent = state.sections.any { s -> s.kind == SectionKind.Sent && s.rows.any { it.id == deleting } },
+            show = deletable != null,
+            sent = rememberLast(deletable) == SectionKind.Sent,
             onDismiss = { deleting = null },
             onConfirm = {
                 deleting?.let(vm::delete)
@@ -111,15 +113,19 @@ internal fun OutboxScreen() {
             },
         )
         RejectDialog(
-            id = rejecting,
+            show = state.kindOf(rejecting) == SectionKind.Pending,
+            note = rejectNote,
+            onNote = { rejectNote = it },
             onDismiss = { rejecting = null },
-            onConfirm = { note ->
-                rejecting?.let { vm.reject(it, note) }
+            onConfirm = {
+                rejecting?.let { vm.reject(it, rejectNote.takeIf(String::isNotBlank)) }
                 rejecting = null
             },
         )
     }
 }
+
+private fun OutboxUiState.kindOf(id: Long?): SectionKind? = sections.firstOrNull { s -> s.rows.any { it.id == id } }?.kind
 
 @Composable
 internal fun OutboxList(state: OutboxUiState, padding: PaddingValues, calls: RowCallbacks, onDismissError: () -> Unit) {
@@ -187,10 +193,10 @@ private fun sectionTitle(kind: SectionKind): String = stringResource(
 )
 
 @Composable
-private fun DeleteDialog(id: Long?, sent: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) = AppAlert(
-    show = id != null,
+private fun DeleteDialog(show: Boolean, sent: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) = AppAlert(
+    show = show,
     title = stringResource(if (sent) R.string.outbox_delete_sent_title else R.string.outbox_delete_title),
-    message = if (sent) stringResource(R.string.outbox_delete_sent_message) else null,
+    message = stringResource(if (sent) R.string.outbox_delete_sent_message else R.string.outbox_delete_message),
     confirmText = stringResource(CoreR.string.common_delete),
     onConfirm = onConfirm,
     onDismissRequest = onDismiss,
@@ -198,16 +204,15 @@ private fun DeleteDialog(id: Long?, sent: Boolean, onDismiss: () -> Unit, onConf
 )
 
 @Composable
-private fun RejectDialog(id: Long?, onDismiss: () -> Unit, onConfirm: (String?) -> Unit) {
-    var note by rememberSaveable(id) { mutableStateOf("") }
+private fun RejectDialog(show: Boolean, note: String, onNote: (String) -> Unit, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AppAlert(
-        show = id != null,
+        show = show,
         title = stringResource(R.string.outbox_reject_title),
         confirmText = stringResource(R.string.outbox_reject),
-        onConfirm = { onConfirm(note.takeIf { it.isNotBlank() }) },
+        onConfirm = onConfirm,
         onDismissRequest = onDismiss,
         destructive = true,
     ) {
-        AlertTextField(note, { note = it }, stringResource(R.string.outbox_reject_note), singleLine = false)
+        AlertTextField(note, onNote, stringResource(R.string.outbox_reject_note), singleLine = false)
     }
 }
