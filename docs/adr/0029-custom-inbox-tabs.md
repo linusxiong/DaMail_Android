@@ -9,7 +9,7 @@
 
 服务端的能力（在本地测试实例上验证）：
 - `category:a category:b` 是「或」。`label:a label:b` 是「且」，`category:a label:b` 也是「且」：「分类 a 或标签 b」不能用一次查询问出来。
-- 没有「排除」，也没有修改单封邮件 AI 分类的接口；标签可以改。
+- `-label:x` 能排除，但按单封邮件算，不按会话；`-category:x` 会被当成包含。没有修改单封邮件 AI 分类的接口；标签可以改。
 - 会话列表的每一行都带 `insight.category` 和 `labels`。
 
 ## 决策

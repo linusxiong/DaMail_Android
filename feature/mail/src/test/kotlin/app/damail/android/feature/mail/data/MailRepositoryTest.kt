@@ -1,6 +1,8 @@
 package app.damail.android.feature.mail.data
 
 import app.damail.android.core.data.cache.JsonCache
+import app.damail.android.core.data.settings.DefaultInboxTabs
+import app.damail.android.core.data.settings.InboxTabSpec
 import app.damail.android.core.model.ThreadAction
 import app.damail.android.core.model.ThreadPage
 import app.damail.android.core.network.CookiePersistence
@@ -9,7 +11,10 @@ import app.damail.android.core.network.DamailJson
 import app.damail.android.core.network.DamailNetwork
 import app.damail.android.core.network.ServerUrlSource
 import app.damail.android.core.network.SessionCookieJar
+import app.damail.android.core.ui.navigation.MailFilter
 import app.damail.android.feature.mail.FakeCacheDao
+import app.damail.android.feature.mail.list.TAB_PRIMARY
+import app.damail.android.feature.mail.list.inboxTabs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
@@ -31,6 +36,7 @@ class MailRepositoryTest {
     private lateinit var server: MockWebServer
     private lateinit var dao: FakeCacheDao
     private lateinit var repo: MailRepository
+    private val primary = inboxTabs(listOf(InboxTabSpec("ads", "Ads", categories = setOf("marketing"))), emptyList()).first()
 
     private val threadJson =
         """{"threadId":"t1","latestMessageId":1,"subject":"Hello","snippet":"Hi","from":{"name":"Ann","address":"ann@example.com"},""" +
@@ -84,7 +90,7 @@ class MailRepositoryTest {
     @Test
     fun `thread list request carries the filter, the page size and the locale`() = runBlocking {
         server.enqueue(json(pageJson))
-        val page = repo.page(ThreadQuery(view = "starred", accountId = 2, folderId = 5, q = "from:ann"), cursor = "abc")
+        val page = repo.page(ThreadQuery(view = "starred", accountId = 2, folderId = 5, searches = listOf("from:ann")), cursor = "abc")
         val request = server.takeRequest()
         assertEquals("GET", request.method)
         assertEquals("/api/v1/threads", request.url.encodedPath)
@@ -129,7 +135,7 @@ class MailRepositoryTest {
     fun `cache keys follow the documented format`() {
         assertEquals("threads:inbox:::", ThreadQuery(view = "inbox").cacheKey)
         assertEquals("threads::3::", ThreadQuery(accountId = 3).cacheKey)
-        assertEquals("threads:all:::category:work", ThreadQuery(view = "all", q = "category:work").cacheKey)
+        assertEquals("threads:all:::category:work", ThreadQuery(view = "all", searches = listOf("category:work")).cacheKey)
         assertEquals("threads:::7:", ThreadQuery(folderId = 7).cacheKey)
     }
 
@@ -153,7 +159,7 @@ class MailRepositoryTest {
     @Test
     fun `mark read sends only the scope that is set`() = runBlocking {
         server.enqueue(json("""{"updated":4}"""))
-        val updated = repo.markRead(ThreadQuery(view = "all", q = "category:work"))
+        val updated = repo.markRead(ThreadQuery(view = "all", searches = listOf("category:work")))
         val request = server.takeRequest()
         assertEquals("/api/v1/threads/mark-read", request.url.encodedPath)
         assertEquals("""{"view":"all","q":"category:work"}""", request.body!!.utf8())
@@ -169,7 +175,7 @@ class MailRepositoryTest {
         server.enqueue(json("""{"items":[${row("t1", null, """["t1-copy"]""")},${row("t2", "marketing")}],"nextCursor":"n"}"""))
         server.enqueue(json("""{"items":[${row("t3", "work")}],"nextCursor":null}"""))
         server.enqueue(json("""{"updated":3}"""))
-        assertEquals(3, repo.markRead(ThreadQuery(view = "inbox", without = setOf("marketing"))))
+        assertEquals(3, repo.markRead(MailFilter().toQuery(tab = primary)))
         val first = server.takeRequest().url
         assertEquals("inbox", first.queryParameter("view"))
         assertEquals("is:unread", first.queryParameter("q"))
@@ -180,22 +186,30 @@ class MailRepositoryTest {
     @Test
     fun `a stripped list is not cached page by page`() = runBlocking {
         server.enqueue(json(pageJson))
-        repo.page(ThreadQuery(view = "inbox", without = setOf("marketing")), null)
+        repo.page(MailFilter().toQuery(tab = primary), null)
         assertTrue(dao.keys.isEmpty())
     }
 
     @Test
-    fun `unread mail is looked for with one row, or a page when categories have to be left out`() = runBlocking {
-        server.enqueue(json(pageJson))
-        assertTrue(repo.hasUnread(ThreadQuery(view = "inbox", q = "category:marketing")))
-        val one = server.takeRequest().url
-        assertEquals("category:marketing is:unread", one.queryParameter("q"))
-        assertEquals("1", one.queryParameter("limit"))
-        server.enqueue(
-            json(pageJson.replace(""""insight":null""", """"insight":{"category":"marketing"}""")),
+    fun `a tab with nothing to look for asks nothing, and marks nothing`() = runBlocking {
+        val nothing = MailFilter().toQuery(tab = inboxTabs(listOf(InboxTabSpec("x", "X", labels = setOf(9))), emptyList())[1])
+        assertTrue(repo.page(nothing, null).items.isEmpty())
+        assertEquals(0, repo.markRead(nothing))
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `the newest unread mail tells which tabs have some`() = runBlocking {
+        server.enqueue(json(pageJson.replace("next-1", "").replace(""""nextCursor":""""", """"nextCursor":null""")))
+        assertEquals(
+            setOf(TAB_PRIMARY),
+            repo.tabsWithUnread(MailFilter(view = null, accountId = 3), inboxTabs(DefaultInboxTabs, emptyList())),
         )
-        assertFalse(repo.hasUnread(ThreadQuery(view = "inbox", without = setOf("marketing"))))
-        assertEquals("50", server.takeRequest().url.queryParameter("limit"))
+        val url = server.takeRequest().url
+        assertEquals("is:unread", url.queryParameter("q"))
+        assertEquals("inbox", url.queryParameter("view")) // with a search the server would look in every folder
+        assertEquals("3", url.queryParameter("account"))
+        assertEquals(1, server.requestCount)
     }
 
     @Test

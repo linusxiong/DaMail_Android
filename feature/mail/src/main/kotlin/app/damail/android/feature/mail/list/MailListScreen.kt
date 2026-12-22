@@ -66,6 +66,7 @@ import app.damail.android.feature.mail.component.rememberRowTexts
 import app.damail.android.feature.mail.component.updatedText
 import app.damail.android.feature.mail.data.MailNav
 import app.damail.android.feature.mail.data.mailRepository
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Text
@@ -79,7 +80,6 @@ import app.damail.android.core.ui.R as UiR
 private data class ListPage(
     val filter: MailFilter,
     val unreadOnly: Boolean,
-    val tab: InboxTab,
     val hasRows: Boolean,
     val selecting: Boolean,
     val selected: Int,
@@ -94,7 +94,6 @@ private data class ListPage(
 private fun MailListUiState.page() = ListPage(
     filter = list.filter,
     unreadOnly = list.unreadOnly,
-    tab = list.tab,
     hasRows = list.items.isNotEmpty(),
     selecting = list.selecting,
     selected = list.selected.size,
@@ -118,7 +117,7 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
                 graph.mailRepository(),
                 graph.liveEvents.events,
                 initialFilter,
-                categories = graph.settingsStore.settings.map { it.mailCategories },
+                inboxTabs = graph.settingsStore.settings.map { s -> s.inboxTabs.takeIf { s.mailCategories } }.distinctUntilChanged(),
                 saveCategories = graph.settingsStore::setMailCategories,
             )
         }
@@ -183,7 +182,14 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
                 GlassIconButton(DamailIcons.Check, stringResource(UiR.string.common_done), onClick = vm::clearSelection, prominent = true)
             } else {
                 GlassTextButton(stringResource(R.string.mail_select), onClick = vm::startSelecting, enabled = ui.hasRows)
-                ListMenu(ui, unread, onCategories = vm::showCategories, onMarkRead = { confirmMarkRead = true }, onSync = vm::sync)
+                ListMenu(
+                    ui,
+                    unread,
+                    onCategories = vm::showCategories,
+                    onEditTabs = { navigator.push(Route.InboxTabs) },
+                    onMarkRead = { confirmMarkRead = true },
+                    onSync = vm::sync,
+                )
             }
         },
         barContent = {
@@ -240,8 +246,9 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
         onDismiss = { moving = false },
     )
     // The counters say how much an inbox holds, not how much of it is in one tab.
-    val whole = ui.tabs == null || ui.tab == InboxTab.All
-    val scope = if (whole) title else stringResource(ui.tab.titleRes)
+    val part = ui.tabs?.takeUnless { it.selected == TAB_ALL }
+    val whole = part == null
+    val scope = part?.selectedTitle() ?: title
     ConfirmDialog(
         show = confirmMarkRead,
         title =
@@ -266,7 +273,14 @@ private fun listSubtitle(ui: ListPage, unread: Int?): String = listOfNotNull(
 ).joinToString(" · ")
 
 @Composable
-private fun ListMenu(ui: ListPage, unread: Int?, onCategories: (Boolean) -> Unit, onMarkRead: () -> Unit, onSync: () -> Unit) {
+private fun ListMenu(
+    ui: ListPage,
+    unread: Int?,
+    onCategories: (Boolean) -> Unit,
+    onEditTabs: () -> Unit,
+    onMarkRead: () -> Unit,
+    onSync: () -> Unit,
+) {
     val layout =
         if (ui.canHaveTabs) {
             listOf(
@@ -276,6 +290,8 @@ private fun ListMenu(ui: ListPage, unread: Int?, onCategories: (Boolean) -> Unit
         } else {
             emptyList()
         }
+    val edit =
+        if (ui.canHaveTabs) listOf(DropdownItem(stringResource(R.string.mail_menu_edit_tabs), onClick = onEditTabs)) else emptyList()
     val actions =
         buildList {
             if (canMarkAllRead(ui.filter, ui.nav) && unread != 0) {
@@ -291,7 +307,7 @@ private fun ListMenu(ui: ListPage, unread: Int?, onCategories: (Boolean) -> Unit
     var show by remember { mutableStateOf(false) }
     Box {
         GlassIconButton(DamailIcons.More, stringResource(UiR.string.common_more), onClick = { show = true })
-        ActionMenuGroups(show = show, groups = listOf(layout, actions), onDismiss = { show = false })
+        ActionMenuGroups(show = show, groups = listOf(layout, edit, actions), onDismiss = { show = false })
     }
 }
 

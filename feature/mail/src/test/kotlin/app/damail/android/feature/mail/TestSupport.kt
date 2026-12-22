@@ -6,8 +6,11 @@ import app.damail.android.core.model.ThreadAction
 import app.damail.android.core.model.ThreadPage
 import app.damail.android.core.model.ThreadSummary
 import app.damail.android.core.network.DamailException
+import app.damail.android.feature.mail.data.SortedPage
+import app.damail.android.feature.mail.data.ThreadPager
 import app.damail.android.feature.mail.data.ThreadQuery
 import app.damail.android.feature.mail.list.ThreadSource
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -71,13 +74,16 @@ class FakeCacheDao : CacheDao {
     val keys: Set<String> get() = rows.value.keys
 }
 
-/** Scripted [ThreadSource]: pages by cursor, optional failures, and a log of what was asked. */
+/** Scripted [ThreadSource]: pages by cursor, optional failures, and a log of what was asked. The pages go through the real [ThreadPager]. */
 class FakeThreadSource : ThreadSource {
     var cached: ThreadPage? = null
+
+    /** With this on, what was written to the cache is found there again. */
+    var remembers = false
     val pages = mutableMapOf<String?, ThreadPage>()
 
-    /** Answers by query instead of [pages]. */
-    var answer: ((ThreadQuery, String?) -> ThreadPage)? = null
+    /** Answers by search text, cursor and limit instead of [pages]. */
+    var answer: ((String?, String?, Int) -> ThreadPage)? = null
 
     /** The page with this cursor fails. */
     var failAt: String? = null
@@ -85,7 +91,15 @@ class FakeThreadSource : ThreadSource {
     var batchFailure: Throwable? = null
     var markReadCount = 0
 
+    /** Pages asked for from now on are answered as of then, but arrive when this is completed. */
+    var pageDelivery: CompletableDeferred<Unit>? = null
+
+    /** What is done to threads (batch, junk, move) gets its answer when this is completed. */
+    var actionDelivery: CompletableDeferred<Unit>? = null
+
+    /** Every request with its cursor; [searches] are the search texts of the same ones. */
     val pageRequests = mutableListOf<Pair<ThreadQuery, String?>>()
+    val searches = mutableListOf<String?>()
     val batches = mutableListOf<Pair<List<String>, ThreadAction>>()
     val junked = mutableListOf<List<String>>()
     val moves = mutableListOf<Pair<List<String>, Long>>()
@@ -94,15 +108,25 @@ class FakeThreadSource : ThreadSource {
     var navRefreshes = 0
     val syncs = mutableListOf<Long?>()
 
-    override suspend fun cachedPage(query: ThreadQuery): ThreadPage? = cached
-
-    override suspend fun page(query: ThreadQuery, cursor: String?): ThreadPage {
+    private val pager = ThreadPager { query, search, cursor, limit ->
         pageRequests += query to cursor
+        searches += search
         pageFailure?.let { throw it }
         if (cursor != null && cursor == failAt) throw DamailException.Network(java.io.IOException("offline"))
-        answer?.let { return it(query, cursor) }
-        return pages[cursor] ?: ThreadPage()
+        val page = answer?.invoke(search, cursor, limit) ?: pages[cursor] ?: ThreadPage()
+        pageDelivery?.await()
+        page
     }
+
+    private suspend fun answerAction() {
+        actionDelivery?.await()
+        batchFailure?.let { throw it }
+    }
+
+    override suspend fun cachedPage(query: ThreadQuery): ThreadPage? =
+        cached ?: cachedWrites.lastOrNull { remembers && it.first.cacheKey == query.cacheKey }?.second
+
+    override suspend fun page(query: ThreadQuery, cursor: String?): SortedPage = pager.page(query, cursor)
 
     override suspend fun cachePage(query: ThreadQuery, page: ThreadPage) {
         cachedWrites += query to page
@@ -110,25 +134,23 @@ class FakeThreadSource : ThreadSource {
 
     override suspend fun batch(threadIds: List<String>, action: ThreadAction) {
         batches += threadIds to action
-        batchFailure?.let { throw it }
+        answerAction()
     }
 
     override suspend fun junk(threadIds: List<String>) {
         junked += threadIds
-        batchFailure?.let { throw it }
+        answerAction()
     }
 
     override suspend fun move(threadIds: List<String>, folderId: Long, within: String?) {
         moves += threadIds to folderId
-        batchFailure?.let { throw it }
+        answerAction()
     }
 
     override suspend fun markRead(query: ThreadQuery): Int {
         markReads += query
         return markReadCount
     }
-
-    override suspend fun hasUnread(query: ThreadQuery): Boolean = false
 
     override suspend fun refreshNav(minAgeMillis: Long) {
         navRefreshes++
