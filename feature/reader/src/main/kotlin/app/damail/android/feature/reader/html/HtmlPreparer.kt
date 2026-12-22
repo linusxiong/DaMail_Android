@@ -134,10 +134,11 @@ object HtmlPreparer {
     /**
      * Reading defaults; the sender's own CSS follows and wins. No `style` on `<body>` so its attributes merge in. No
      * background either: the page color shows through, so mail that paints none has no visible edge (in the dark theme a
-     * darkened white would be a grey box on the black page).
+     * darkened white would be a grey box on the black page). At least 1 px high: a view of 0 px is one that has not been
+     * laid out yet (`BodyHeight`).
      */
     private const val BASE_CSS =
-        "html{color:#000}" +
+        "html{color:#000;min-height:1px}" +
             "body{margin:0;font:16px/1.5 sans-serif;word-break:break-word;overflow-wrap:anywhere;" +
             "-webkit-text-size-adjust:100%}" +
             "img{max-width:100%;height:auto}a{color:#007aff}pre{white-space:pre-wrap}" +

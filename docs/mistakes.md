@@ -182,6 +182,8 @@
 - **给 `loadDataWithBaseURL` 传 http(s) 地址，wrap-content 的 WebView 要空白半秒才出正文。** 真机 trace 里 6 次「创建 → 第一次绘制」都是 564–575 ms，与邮件大小无关：
   Chromium 对地址是 http(s) 的文档推迟提交第一帧，直到画出内容或满 500 ms（paint holding，`LocalFrameView`）；而高度为 0 的视图什么也画不出，高度又要等第一帧提交才报上来。
   规则：用 `null`（`about:blank`）加载，相对地址用文档里的 `<base>` 解决；时间总是同一个整数附近时先怀疑有定时器，不要先去优化内容。
+- **页面重建后滚动位置回到顶部，因为正文是异步的。** 页面被两层以上的页面盖住、旋转、切换深色都会重建；`ScrollState` 恢复了位置，但第一次测量时 WebView 还是 0 高，
+  位置被夹到 `maxValue`，内容回来后也不会再滚回去。规则：高度异步得出的内容，把上次的高度存进 `rememberSaveable` 并先占住（`BodyHeight`），不要只恢复滚动位置。
 - **WebView 的算法变暗不会把 `#fff` 变成纯黑，而是 `#121212`。** 发件人只要写了一句 `background:#fff`，深色下邮件就是黑页面上的一个灰盒子；
   自己的基础 CSS 写白底也一样。规则：基础 CSS 不写背景，只有白底的邮件由 `HtmlPreparer` 让背景透明；深色效果用截图取像素核对，肉眼分不出 #000 和 #121212。
 - **`Row(horizontalArrangement = spacedBy(n))` 里的空 `FlowRow`（没有任何子项）仍占一个间距**，行尾的邮箱名因此缩进 8dp。

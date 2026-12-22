@@ -33,6 +33,8 @@
   这样 App 内强制深色而系统是浅色时也一致。
 - 渲染进程崩溃（`onRenderProcessGone`）时重建 WebView，不让进程崩溃。
 
+- WebView 等页面停稳再建，会话里远处的等滚到附近再建，正文未排版时由外层占住高度（2026-12-21，规则见 [performance.md](../spec/performance.md)）。
+
 **链接**：`mailto:` → `Route.Compose(to)`；http(s) → Custom Tab；链接在 `security.links` 里带风险标记，或整封邮件是 `dangerous` 时，
 先弹确认框，显示真实目标（高亮主域名）、重定向目标和原因；其他 scheme 忽略；指向占位主机的链接忽略。
 

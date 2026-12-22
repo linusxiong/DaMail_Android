@@ -1,6 +1,5 @@
 package app.damail.android.feature.reader.ui
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -119,16 +118,14 @@ private fun SummarizeLabel(text: String) = Text(
 @Composable
 private fun Spinner() = InfiniteProgressIndicator(size = IconSize, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
 
-/** A tap opens what had to be cut. */
+/** A tap opens what had to be cut; the block it stands in animates its height (`MessageItem`). */
 @Composable
 private fun SummaryText(summary: String, messageId: Long, modifier: Modifier) {
     var open by rememberSaveable(messageId) { mutableStateOf(false) }
     var cut by remember(messageId) { mutableStateOf(false) }
     Text(
         summary,
-        modifier
-            .animateContentSize()
-            .then(if (cut || open) Modifier.clickable { open = !open } else Modifier),
+        modifier.then(if (cut || open) Modifier.clickable { open = !open } else Modifier),
         fontSize = 15.sp,
         lineHeight = 21.sp,
         maxLines = if (open) Int.MAX_VALUE else CLOSED_LINES,

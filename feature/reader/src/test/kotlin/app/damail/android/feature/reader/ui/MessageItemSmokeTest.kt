@@ -51,7 +51,9 @@ class MessageItemSmokeTest {
         screen: ScreenActions,
         expanded: Boolean = true,
         subject: String? = null,
-    ) = MessageItem(message, expanded, subject == null, subject, false, false, false, false, true, emptySet(), vm, screen)
+    ) = MessageItem(message, expanded, subject == null, subject, false, false, false, false, true, emptySet(), vm, screen, arrived = {
+        true
+    })
 
     @Test fun `a message with every card composes`() {
         val vm = ThreadViewModel(FakeReader(), FakeFiles(), MutableSharedFlow(), MutableStateFlow(false), "t1")
