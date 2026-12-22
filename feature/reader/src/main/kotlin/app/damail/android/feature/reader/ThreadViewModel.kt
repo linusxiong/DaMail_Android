@@ -95,6 +95,11 @@ class ThreadViewModel(
             }
     }
 
+    /** Gets another conversation ready to be opened; ends with this page. */
+    fun prefetch(threadId: String) {
+        viewModelScope.launch { repo.prefetch(threadId) }
+    }
+
     private fun onRefreshFailed(e: DamailException, quiet: Boolean) {
         val gone = e is DamailException.Http && e.status == NOT_FOUND
         _state.update { s ->
@@ -455,32 +460,31 @@ class ThreadViewModel(
 
     // ---- pickers ----
 
-    /** Loads the folders of one mailbox for "move to" (once per visit). */
-    fun loadFolders(accountId: Long) {
-        if (accountId in _state.value.folders) return
-        viewModelScope.launch {
-            try {
-                val folders = repo.folders(accountId).sortedForMoving()
-                _state.update { it.copy(folders = it.folders + (accountId to folders)) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: DamailException) {
-                _state.update { it.copy(notice = notice(error = e)) }
-            }
-        }
-    }
+    /** The folders of one mailbox for "move to": the cached ones at once, then the server's (once per visit). */
+    fun loadFolders(accountId: Long) = loadPicker(
+        key = "folders:$accountId",
+        cached = { repo.cachedFolders(accountId) },
+        fresh = { repo.folders(accountId) },
+    ) { folders -> _state.update { it.copy(folders = it.folders + (accountId to folders.sortedForMoving())) } }
 
-    /** Loads every label for the label picker (once per visit). */
-    fun loadLabels() {
-        if (_state.value.labels != null) return
+    /** Every label for the label picker, in the same way. */
+    fun loadLabels() = loadPicker("labels", repo::cachedLabels, repo::labels) { labels -> _state.update { it.copy(labels = labels) } }
+
+    private val loadedPickers = HashSet<String>()
+
+    private fun <T> loadPicker(key: String, cached: suspend () -> List<T>?, fresh: suspend () -> List<T>, show: (List<T>) -> Unit) {
+        if (!loadedPickers.add(key)) return
         viewModelScope.launch {
+            val known = cached()
+            if (known != null) show(known)
             try {
-                val labels = repo.labels()
-                _state.update { it.copy(labels = labels) }
+                show(fresh())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DamailException) {
-                _state.update { it.copy(notice = notice(error = e)) }
+                loadedPickers -= key
+                // With something to pick from there is nothing to report.
+                if (known == null) _state.update { it.copy(notice = notice(error = e)) }
             }
         }
     }

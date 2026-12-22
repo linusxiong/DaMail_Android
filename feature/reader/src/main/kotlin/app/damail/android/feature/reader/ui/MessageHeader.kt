@@ -1,5 +1,8 @@
 package app.damail.android.feature.reader.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -144,7 +147,15 @@ internal fun MessageHeader(message: MessageDetail, expanded: Boolean, foldable: 
                 }
             }
         }
-        if (expanded && details) Details(message, screen)
+        if (expanded) {
+            AnimatedVisibility(
+                details,
+                enter = expandVertically(expandFrom = Alignment.Top),
+                exit = shrinkVertically(shrinkTowards = Alignment.Top),
+            ) {
+                Details(message, screen)
+            }
+        }
     }
 }
 

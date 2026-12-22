@@ -42,7 +42,7 @@
      顶部的页面色足够浓，标题行读起来不受影响。若以后要真正的变半径，在 `GradientBar` 里换实现即可，调用方不变。
    - 带的高度随栏测量（`Layout` 里取栏高），大标题折叠时跟着变，不读任何滚动状态；不挂嵌套滚动（嵌套滚动不变量不变）。
 9. **标签页切换：`HorizontalPager`，只响应点按**。`MainScreen` 用 `HorizontalPager(userScrollEnabled = false, overscrollEffect = null)`，
-   一个标签一页，`beyondViewportPageCount` 在首帧之后每 150ms 加一（最多 3），所以四个标签始终存活，各自的状态和滚动位置保留
+   一个标签一页，`beyondViewportPageCount` 从 0 加到 3，屏幕一秒没有被触摸才加一（`QuietTime`），所以四个标签始终存活，各自的状态和滚动位置保留
    （原来靠 `SaveableStateHolder`）。不允许滑动换页：邮件列表的行用横滑。切换用 miuix 的 `springAnimateToPage`（KernelSU 同款弹簧）。
    - `Navigator.tab` 仍是唯一事实来源：`FollowSelectedTab` 在它变化时让 pager 跟随；深链接、通知调用 `selectTab` 照旧生效。
      标签栏直接读 `navigator.tab`，所以点按的一瞬间就是选中态，不等动画结束。新的选择会取消正在跑的动画（效应重启），从当前位置继续，不排队。

@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +71,40 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as UiR
 
 /**
+ * The part of the state the page around the rows draws. Compared by value: the list itself changes with every page and
+ * refresh, also in the middle of a fling, and must not take the bars, the menu and the toolbar along.
+ */
+private data class ListPage(
+    val filter: MailFilter,
+    val unreadOnly: Boolean,
+    val tab: InboxTab,
+    val hasRows: Boolean,
+    val selecting: Boolean,
+    val selected: Int,
+    val allSelected: Boolean,
+    val nav: MailNav,
+    val context: ListContext,
+    val syncing: Boolean,
+    val tabs: InboxTabs?,
+    val canHaveTabs: Boolean,
+)
+
+private fun MailListUiState.page() = ListPage(
+    filter = list.filter,
+    unreadOnly = list.unreadOnly,
+    tab = list.tab,
+    hasRows = list.items.isNotEmpty(),
+    selecting = list.selecting,
+    selected = list.selected.size,
+    allSelected = list.items.isNotEmpty() && list.selected.size == list.items.size,
+    nav = nav,
+    context = context,
+    syncing = syncing,
+    tabs = tabs,
+    canHaveTabs = canHaveTabs,
+)
+
+/**
  * A list of conversations: an inbox (with its category tabs), a view, folder, category or label. Filter, search and
  * compose float over its bottom edge; "Select" turns the page into multi-select. Layout as in Apple's Mail (ADR 0028).
  */
@@ -86,12 +121,10 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
             )
         }
     val uiState = vm.state.collectAsStateWithLifecycle()
-    val ui = uiState.value
-    val list = ui.list
+    val ui by remember(uiState) { derivedStateOf(structuralEqualityPolicy()) { uiState.value.page() } }
     val navigator = LocalNavigator.current
     val haptics = LocalHapticFeedback.current
-    val selection = remember(uiState) { derivedStateOf { uiState.value.list.selected } }
-    val selecting = list.selecting
+    val selecting = ui.selecting
 
     var confirmMarkRead by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -124,12 +157,11 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
             )
         }
 
-    val title = listTitle(list.filter, ui.nav)
-    val unread = unreadCount(list.filter, ui.nav)
-    val allSelected = list.items.isNotEmpty() && list.selected.size == list.items.size
+    val title = listTitle(ui.filter, ui.nav)
+    val unread = unreadCount(ui.filter, ui.nav)
 
     PageScaffold(
-        title = if (selecting) pluralStringResource(R.plurals.mail_selected, list.selected.size, list.selected.size) else title,
+        title = if (selecting) pluralStringResource(R.plurals.mail_selected, ui.selected, ui.selected) else title,
         subtitle = listSubtitle(ui, unread),
         onBack = onBack,
         style = PageStyle.Plain,
@@ -137,8 +169,8 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
         navigationIcon =
         if (selecting) {
             {
-                BarText(stringResource(if (allSelected) R.string.mail_select_none else R.string.mail_select_all)) {
-                    if (allSelected) vm.selectNone() else vm.selectAll()
+                BarText(stringResource(if (ui.allSelected) R.string.mail_select_none else R.string.mail_select_all)) {
+                    if (ui.allSelected) vm.selectNone() else vm.selectAll()
                 }
             }
         } else {
@@ -149,7 +181,7 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
             if (selecting) {
                 GlassIconButton(DamailIcons.Check, stringResource(UiR.string.common_done), onClick = vm::clearSelection, prominent = true)
             } else {
-                GlassTextButton(stringResource(R.string.mail_select), onClick = vm::startSelecting, enabled = list.items.isNotEmpty())
+                GlassTextButton(stringResource(R.string.mail_select), onClick = vm::startSelecting, enabled = ui.hasRows)
                 ListMenu(ui, unread, onCategories = vm::showCategories, onMarkRead = { confirmMarkRead = true }, onSync = vm::sync)
             }
         },
@@ -159,6 +191,7 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
         },
         bottomToolbar = {
             if (selecting) {
+                val list = uiState.value.list
                 val facts = remember(list.items, list.selected) { SelectionFacts(list.items.filter { it.threadId in list.selected }) }
                 SelectionBar(
                     facts = facts,
@@ -172,20 +205,20 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
                 )
             } else {
                 ListToolbar(
-                    unreadOnly = list.unreadOnly,
+                    unreadOnly = ui.unreadOnly,
                     canFilter = ui.context.canFilterUnread,
-                    onFilter = { vm.setUnreadOnly(!list.unreadOnly) },
-                    onSearch = { navigator.push(Route.Search(list.filter.copy(title = null))) },
+                    onFilter = { vm.setUnreadOnly(!ui.unreadOnly) },
+                    onSearch = { navigator.push(Route.Search(ui.filter.copy(title = null))) },
                     onCompose = { navigator.push(Route.Compose()) },
                 )
             }
         },
     ) { padding ->
+        val state = uiState.value
         ThreadListView(
-            state = list,
-            context = ui.context,
-            nav = ui.nav,
-            selection = selection,
+            state = state.list,
+            context = state.context,
+            nav = state.nav,
             contentPadding = padding,
             rowCallbacks = rowCallbacks,
             onRefresh = vm::refresh,
@@ -198,7 +231,7 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
     MoveSheet(
         show = moving,
         threads = toMove,
-        filter = list.filter,
+        filter = ui.filter,
         nav = ui.nav,
         texts = rememberRowTexts(),
         onMove = { vm.move(it, toMove.mapTo(HashSet()) { t -> t.threadId }) },
@@ -206,8 +239,8 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
         onDismiss = { moving = false },
     )
     // The counters say how much an inbox holds, not how much of it is in one tab.
-    val whole = ui.tabs == null || list.tab == InboxTab.All
-    val scope = if (whole) title else stringResource(list.tab.titleRes)
+    val whole = ui.tabs == null || ui.tab == InboxTab.All
+    val scope = if (whole) title else stringResource(ui.tab.titleRes)
     ConfirmDialog(
         show = confirmMarkRead,
         title =
@@ -222,7 +255,7 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
     )
     ConfirmDialog(
         show = confirmDelete,
-        title = pluralStringResource(R.plurals.mail_delete_forever_title, list.selected.size, list.selected.size),
+        title = pluralStringResource(R.plurals.mail_delete_forever_title, ui.selected, ui.selected),
         confirmText = stringResource(R.string.mail_action_delete_forever),
         destructive = true,
         onConfirm = { vm.act(RowAction.Delete) },
@@ -232,14 +265,14 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
 
 /** "Work · Updated just now · 12 unread". */
 @Composable
-private fun listSubtitle(ui: MailListUiState, unread: Int?): String = listOfNotNull(
-    listMailbox(ui.list.filter, ui.nav),
+private fun listSubtitle(ui: ListPage, unread: Int?): String = listOfNotNull(
+    listMailbox(ui.filter, ui.nav),
     updatedText(ui.nav, ui.syncing, ui.context.syncAccountId).takeIf { it.isNotEmpty() },
     unread?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.mail_unread_n, it, it) },
 ).joinToString(" · ")
 
 @Composable
-private fun ListMenu(ui: MailListUiState, unread: Int?, onCategories: (Boolean) -> Unit, onMarkRead: () -> Unit, onSync: () -> Unit) {
+private fun ListMenu(ui: ListPage, unread: Int?, onCategories: (Boolean) -> Unit, onMarkRead: () -> Unit, onSync: () -> Unit) {
     val layout =
         if (ui.canHaveTabs) {
             listOf(
@@ -251,7 +284,7 @@ private fun ListMenu(ui: MailListUiState, unread: Int?, onCategories: (Boolean) 
         }
     val actions =
         buildList {
-            if (canMarkAllRead(ui.list.filter, ui.nav) && unread != 0) {
+            if (canMarkAllRead(ui.filter, ui.nav) && unread != 0) {
                 add(DropdownItem(stringResource(R.string.mail_menu_mark_all_read), onClick = onMarkRead))
             }
             if (ui.context.canSync) {

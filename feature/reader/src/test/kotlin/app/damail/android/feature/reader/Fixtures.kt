@@ -107,7 +107,10 @@ internal class FakeReader : ReaderRepository {
     val remindCalls = mutableListOf<Pair<Long, String>>()
     var unsubscribeResult = UnsubscribeResult("one-click", "done", "Unsubscribed")
     var foldersResult: List<Folder> = emptyList()
+    var foldersCached: List<Folder>? = null
     var labelsResult: List<Label> = emptyList()
+    var labelsCached: List<Label>? = null
+    var pickersError: DamailException? = null
 
     override fun observe(threadId: String): Flow<MailThread?> = cache
 
@@ -117,6 +120,12 @@ internal class FakeReader : ReaderRepository {
         val fresh = network ?: throw DamailException.Network(java.io.IOException("offline"))
         cache.value = fresh
         return fresh
+    }
+
+    val prefetched = mutableListOf<String>()
+
+    override suspend fun prefetch(threadId: String) {
+        prefetched += threadId
     }
 
     override suspend fun store(thread: MailThread) {
@@ -155,9 +164,13 @@ internal class FakeReader : ReaderRepository {
 
     override suspend fun unsubscribe(messageId: Long) = unsubscribeResult
 
-    override suspend fun folders(accountId: Long) = foldersResult
+    override suspend fun folders(accountId: Long) = pickersError?.let { throw it } ?: foldersResult
 
-    override suspend fun labels() = labelsResult
+    override suspend fun cachedFolders(accountId: Long) = foldersCached
+
+    override suspend fun labels() = pickersError?.let { throw it } ?: labelsResult
+
+    override suspend fun cachedLabels() = labelsCached
 }
 
 internal class FakeFiles : AttachmentRepository {

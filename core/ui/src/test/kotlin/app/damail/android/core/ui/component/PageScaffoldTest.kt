@@ -1,7 +1,9 @@
 package app.damail.android.core.ui.component
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,7 +13,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -108,11 +113,11 @@ class PageScaffoldTest {
     @Test
     fun `dragging down at the top of a pull-to-refresh list opens the collapsed title again`() {
         lateinit var state: LazyListState
-        var top = 0.dp
         show(blur = false) {
             state = rememberLazyListState()
-            PageScaffold(title = "Mail", onBack = null) { padding ->
-                top = padding.calculateTopPadding()
+            PageScaffold(title = "Mail", onBack = null, barContent = {
+                Box(Modifier.fillMaxWidth().height(20.dp).testTag("bar end"))
+            }) { padding ->
                 PullRefresh(onRefresh = {}, contentPadding = padding) {
                     LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = padding) {
                         items(60) { Text("Row $it", Modifier.height(48.dp)) }
@@ -121,15 +126,17 @@ class PageScaffoldTest {
             }
         }
         compose.waitForIdle()
-        val expanded = top
+
+        fun barHeight() = compose.onNodeWithTag("bar end", useUnmergedTree = true).getUnclippedBoundsInRoot().bottom
+        val expanded = barHeight()
         compose.onRoot().performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f, durationMillis = 600) }
         compose.waitForIdle()
-        assertTrue("title did not collapse: $top of $expanded", top < expanded)
+        assertTrue("title did not collapse: ${barHeight()} of $expanded", barHeight() < expanded)
         repeat(2) {
             compose.onRoot().performTouchInput { swipeDown(startY = centerY, endY = centerY + 500f, durationMillis = 600) }
             compose.waitForIdle()
         }
         assertEquals(0, state.firstVisibleItemIndex)
-        assertEquals(expanded, top)
+        assertEquals(expanded, barHeight())
     }
 }

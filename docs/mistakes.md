@@ -168,7 +168,9 @@
   它的作用域被取消，上传的结果被丢弃，报告停在「未发送」，没有任何报错（模拟器上第一次发送就这样「失败」，日志里没有请求）。
   规则：上传、写入这类动作放在应用作用域（`graph.appScope`），状态记录用 `NonCancellable`（`CrashReporter.upload`，有测试）；弹窗回调不依赖弹窗自己的组合作用域。
 - **`LazyColumn` 里先存在的项会成为滚动锚点。** 详情页数据没到时只有末尾间距项（key `end`），数据到了在它前面插入内容，列表为保持该项位置，页面一打开就滚到最底。
-  规则：依赖数据的页面，末尾间距项和内容同在 `if (data != null)` 里；`StateFlow` 的初始值尽量从内存里已有的数据算出，别先给空。
+  搜索页也中过：快捷筛选先在，「最近搜索」从数据库读到后插在它上面，键盘弹出时整组被顶到屏幕外，看起来像没有历史。
+  规则：依赖数据的页面，末尾间距项和内容同在 `if (data != null)` 里；`StateFlow` 的初始值尽量从内存里已有的数据算出，别先给空。「还没读到」用 `null` 和「没有」分开，
+  没读到时一组都不放（`SearchUiState.history`，测试 `SearchScreenTest`）。
 - **`PageScaffold(largeTitle = false)` 曾经把整页的上滑吞掉。** 内容容器无条件挂了 `nestedScroll(MiuixScrollBehavior().nestedScrollConnection)`，
   但 `SmallTopAppBar` 没有拿到这个 behavior，它的 `heightOffsetLimit` 一直是默认的 `-Float.MAX_VALUE`：`onPreScroll` 把每次上滑都当成
   「折叠标题栏」消费掉，内容拿到 0。阅读页（纯文本邮件也不能向下滚）、邮件源码、写信等所有 `largeTitle = false` 的可滚动页面都中招。
@@ -181,6 +183,11 @@
 - **别改 Chromium 给 WebView 量出来的高度，哪怕 1 px。** 让邮件 WebView 的 `onMeasure` 结果与 Chromium 自己的不同，它就退出 wrap-content 模式，
   按新高度重新排版，文档随之变高，再量再变高（实测 38 335 → 88 813 → 120 000 px）。规则：只在 `onDraw` 里比较 `contentHeight * scale` 与已量高度，
   差超过容差再 `requestLayout()`，由 Chromium 重新量；`computeVerticalScrollRange()` 在视图被改高后会跟着涨，不能当内容高度。
+- **给 `loadDataWithBaseURL` 传 http(s) 地址，wrap-content 的 WebView 要空白半秒才出正文。** 真机 trace 里 6 次「创建 → 第一次绘制」都是 564–575 ms，与邮件大小无关：
+  Chromium 对地址是 http(s) 的文档推迟提交第一帧，直到画出内容或满 500 ms（paint holding，`LocalFrameView`）；而高度为 0 的视图什么也画不出，高度又要等第一帧提交才报上来。
+  规则：用 `null`（`about:blank`）加载，相对地址用文档里的 `<base>` 解决；时间总是同一个整数附近时先怀疑有定时器，不要先去优化内容。
+- **页面重建后滚动位置回到顶部，因为正文是异步的。** 页面被两层以上的页面盖住、旋转、切换深色都会重建；`ScrollState` 恢复了位置，但第一次测量时 WebView 还是 0 高，
+  位置被夹到 `maxValue`，内容回来后也不会再滚回去。规则：高度异步得出的内容，把上次的高度存进 `rememberSaveable` 并先占住（`BodyHeight`），不要只恢复滚动位置。
 - **WebView 的算法变暗不会把 `#fff` 变成纯黑，而是 `#121212`。** 发件人只要写了一句 `background:#fff`，深色下邮件就是黑页面上的一个灰盒子；
   自己的基础 CSS 写白底也一样。规则：基础 CSS 不写背景，只有白底的邮件由 `HtmlPreparer` 让背景透明；深色效果用截图取像素核对，肉眼分不出 #000 和 #121212。
 - **`Row(horizontalArrangement = spacedBy(n))` 里的空 `FlowRow`（没有任何子项）仍占一个间距**，行尾的邮箱名因此缩进 8dp。
@@ -363,3 +370,10 @@
 - **检验「第一帧就在末尾」的测试，最后一行必须比屏幕高、并记录哪些行被组合过。** 最后一行比屏幕矮时，从「最后一行、偏移 0」开始也会被列表夹到末尾，
   把初始偏移改成 0 测试照样通过。规则：滚动类测试写完后故意弄坏实现（偏移 0、关掉跟随、去掉最小高度）确认会红；
   「从没显示过开头」用组合记录（`SideEffect` 里记 key）断言，不要只看最后的位置（后续效果会把位置纠正过来）。
+- **数「重画了几次」的测试用 `view.draw(Canvas(bitmap))`，次数永远偏多。** 位图画布没有 RenderNode，每一层每次都从头执行绘制代码，改没改都是红的。
+  规则：录进 `RenderNode("window").beginRecording()`，和真实窗口一样只重录失效的层（`GlassRedrawTest`）。Robolectric 的原生渲染编译不了玻璃和圆角的 AGSL
+  （`cannot swizzle value of type 'shader'`、`'color' is not a valid layout qualifier`），这类测试加 `sdk = [32]`，走没有 RuntimeShader 的分支。
+- **`mainClock.autoAdvance = false` 时，`runOnUiThread { 改状态 }` 之后直接推进时钟，界面不会变。** 快照的变更通知还在主线程队列里。
+  规则：改完先 `waitForIdle()`（时钟不会走），再 `advanceTimeBy`。
+- **从 trace 推断「哪个页面重组了」时，只看时间先后会认错页面。** 返回后 700 ms 的 41 ms 长帧先被当成收件箱列表重组，其实是首页：它在返回动画的最后一帧才重新进入组合。
+  规则：对照帧里的线索（`compose:pager`、`insertMovableContent`、`onForgotten`），再用一个只记录进入和离开组合的小测试跑一遍同样的导航。

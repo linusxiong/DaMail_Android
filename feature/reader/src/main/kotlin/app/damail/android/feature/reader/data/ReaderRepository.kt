@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
 
 /** What the thread view needs from the server and the cache; a fake stands in for it in ViewModel tests. */
 interface ReaderRepository {
@@ -32,6 +33,12 @@ interface ReaderRepository {
 
     /** Fetches the thread and stores it; the observer emits the stored copy. Throws [DamailException]. */
     suspend fun refresh(threadId: String): MailThread
+
+    /**
+     * Puts a thread into the cache if it is not there yet, so that opening it does not wait for the network. A failure is
+     * nobody's business: opening it asks again.
+     */
+    suspend fun prefetch(threadId: String)
 
     /** Writes a locally patched thread to the cache after a change the server confirmed. */
     suspend fun store(thread: MailThread)
@@ -56,7 +63,12 @@ interface ReaderRepository {
     /** Folders of one mailbox, for "move to". */
     suspend fun folders(accountId: Long): List<Folder>
 
+    /** What [folders] would answer according to the cache the mail list fills; null when it has none. */
+    suspend fun cachedFolders(accountId: Long): List<Folder>?
+
     suspend fun labels(): List<Label>
+
+    suspend fun cachedLabels(): List<Label>?
 }
 
 /**
@@ -87,6 +99,15 @@ class NetworkReaderRepository(
             }
         store(thread)
         return thread
+    }
+
+    override suspend fun prefetch(threadId: String) {
+        if (withContext(background) { cache.get(key(threadId), MailThread.serializer()) } != null) return
+        try {
+            refresh(threadId)
+        } catch (_: DamailException) {
+            // Offline, or the thread is gone: opening it will tell.
+        }
     }
 
     override suspend fun store(thread: MailThread) {
@@ -120,10 +141,22 @@ class NetworkReaderRepository(
     /** Folders of one mailbox, for "move to". */
     override suspend fun folders(accountId: Long): List<Folder> = apiCall { mail.folders() }.filter { it.accountId == accountId }
 
+    override suspend fun cachedFolders(accountId: Long): List<Folder>? = withContext(background) {
+        cache.get(KEY_FOLDERS, ListSerializer(Folder.serializer()))?.filter { it.accountId == accountId }?.takeIf { it.isNotEmpty() }
+    }
+
     override suspend fun labels(): List<Label> = apiCall { mail.labels() }
+
+    override suspend fun cachedLabels(): List<Label>? = withContext(background) {
+        cache.get(KEY_LABELS, ListSerializer(Label.serializer()))
+    }
 
     companion object {
         private const val NOT_FOUND = 404
+
+        /** Written by the mail list and only read here (docs/spec/architecture.md). */
+        private const val KEY_FOLDERS = "folders"
+        private const val KEY_LABELS = "labels"
 
         fun key(threadId: String) = "thread:$threadId"
     }

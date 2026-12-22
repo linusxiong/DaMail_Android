@@ -17,9 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -80,10 +81,26 @@ class RowCallbacks(
     val onMove: ((String, Long) -> Unit)? = null,
 )
 
-/** Everything the rows of one list share. Stable while the list stays the same, so rows are skipped. */
+/** A name from the navigation data with its color. */
+internal data class NamedColor(val name: String, val color: Color)
+
+/**
+ * What rows show of the navigation data, compared by value: its counters and sync times change with every event, and
+ * rows that got the data itself were all drawn anew each time.
+ */
+internal data class RowNames(val mailboxes: Map<Long, NamedColor>, val categories: Map<String, NamedColor>) {
+    fun category(key: String): NamedColor = categories[key] ?: NamedColor(key, ServerColors.parse(null))
+}
+
+internal fun rowNames(nav: MailNav) = RowNames(
+    mailboxes = nav.accountById.mapValues { (id, a) -> NamedColor(a.name.ifBlank { a.email }, ServerColors.forAccount(id, a.color)) },
+    categories = nav.categories.associate { it.key to NamedColor(nav.categoryName(it.key), ServerColors.parse(it.color)) },
+)
+
+/** Everything the rows of one list share. The same instance while the list stays the same, so rows are skipped. */
 internal class RowStyle(
     val texts: RowTexts,
-    val nav: MailNav,
+    val names: RowNames,
     /** Name the mailbox of each row: the list holds mail of several. */
     val showSource: Boolean,
     /** Categories the list is about, not repeated on its rows. */
@@ -91,7 +108,16 @@ internal class RowStyle(
     val swipe: SwipeSpec,
     /** What the outermost button of the end side does; null where rows cannot be swiped away. */
     val swipeAway: RowAction?,
+    /** One for all rows: every painter of its own rasterizes the glyph again. */
+    val chevron: Painter,
 )
+
+/** Multi-select as the rows see it. [on] turns at once, [progress] goes from 0 to 1 while the check circles slide in. */
+@Stable
+internal class SelectMode(val on: State<Boolean>, val progress: State<Float>) {
+    /** Something of the circles is visible. */
+    val circles: State<Boolean> = derivedStateOf { progress.value > 0f }
+}
 
 // Metrics, from the start edge: state marks, avatar, text.
 private val StateColumn = 28.dp
@@ -114,16 +140,15 @@ private val LineStyle = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightSt
  * sender and date, subject, and two lines of preview (or who an answer is awaited from). A row with labels or a mailbox
  * to name gives them its fourth line, so rows keep one height.
  *
- * Selection is read through [selected] and [selecting] so toggling one row recomposes only that row; [selectProgress]
- * (0 to 1, the check circles sliding in) is read in layout and draw only.
+ * [selected] is a plain value: a state that all rows read, even through `derivedStateOf`, runs all of them whenever the
+ * list around them is composed in the same pass (docs/spec/performance.md).
  */
 @Composable
 internal fun ThreadRow(
     thread: ThreadSummary,
     style: RowStyle,
-    selected: State<Set<String>>,
-    selecting: State<Boolean>,
-    selectProgress: State<Float>,
+    selected: Boolean,
+    select: SelectMode,
     swipes: SwipeGroup,
     callbacks: RowCallbacks,
     onMore: (ThreadSummary) -> Unit,
@@ -131,15 +156,13 @@ internal fun ThreadRow(
 ) {
     val id = thread.threadId
     val texts = style.texts
-    val isSelected by remember(id, selected) { derivedStateOf { id in selected.value } }
-    val showsCheck by remember(selectProgress) { derivedStateOf { selectProgress.value > 0f } }
     val swipe = remember(swipes) { swipes.row() }
     val read = if (thread.unread) RowAction.Read else RowAction.Unread
     val flag = if (thread.flagged) RowAction.Unstar else RowAction.Star
     SwipeableRow(
         swipe = swipe,
         spec = style.swipe,
-        enabled = !selecting.value,
+        enabled = !select.on.value,
         startButton = {
             SwipeButton(
                 if (thread.unread) DamailIcons.MarkRead else DamailIcons.MarkUnread,
@@ -180,54 +203,74 @@ internal fun ThreadRow(
         Box(
             Modifier
                 .fillMaxWidth()
-                .drawBehind { drawRowBackground(swipe.offset, page, swiped, if (isSelected) tint else Color.Transparent) }
+                .drawBehind { drawRowBackground(swipe.offset, page, swiped, if (selected) tint else Color.Transparent) }
                 .combinedClickable(
                     onClick = {
                         when {
                             swipes.close() -> Unit
-                            selecting.value -> callbacks.onToggle(id)
+                            select.on.value -> callbacks.onToggle(id)
                             else -> callbacks.onOpen(thread)
                         }
                     },
                     onLongClick = { if (!swipes.close()) callbacks.onLongPress(id) },
                 ).semantics {
-                    if (selecting.value) this.selected = isSelected
+                    if (select.on.value) this.selected = selected
                     customActions = rowActions(texts, thread, style.swipeAway, read, flag, callbacks, onMore)
                 }.drawBehind {
                     if (swipe.offset == 0f) {
                         val y = size.height - 0.25.dp.toPx()
-                        val start = (TextStart + CheckShift * selectProgress.value).toPx()
+                        val start = (TextStart + CheckShift * select.progress.value).toPx()
                         drawLine(divider, Offset(start, y), Offset(size.width - PageMargin.toPx(), y), strokeWidth = 0.5.dp.toPx())
                     }
                 },
         ) {
-            if (showsCheck) SelectionMark(isSelected, selectProgress, Modifier.align(Alignment.CenterStart))
-            Row(
-                Modifier
-                    .layout { measurable, constraints ->
-                        val shift = (CheckShift.toPx() * selectProgress.value).roundToInt()
-                        val width = (constraints.maxWidth - shift).coerceAtLeast(0)
-                        val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-                        layout(placeable.width + shift, placeable.height) { placeable.placeRelative(shift, 0) }
-                    }.padding(start = StateStart, end = PageMargin, top = 10.dp, bottom = 10.dp),
-            ) {
-                StateMarks(thread, texts)
-                SenderAvatar(
-                    name = thread.from.name,
-                    address = thread.from.address,
-                    size = AvatarSize,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-                Spacer(Modifier.width(TextGap))
-                Column(Modifier.weight(1f)) {
-                    Header(thread, texts)
-                    Subject(thread, texts)
-                    val tags = rowTags(thread, style)
-                    Preview(thread, texts, lines = if (tags == null) 2 else 1)
-                    if (tags != null) Tags(tags, thread.labels, texts)
-                }
-            }
+            SelectionMark(selected, select, Modifier.align(Alignment.CenterStart))
+            RowContent(thread, style, select)
         }
+    }
+}
+
+@Composable
+private fun RowContent(thread: ThreadSummary, style: RowStyle, select: SelectMode) {
+    val texts = style.texts
+    Row(Modifier.besideCheck(select).padding(start = StateStart, end = PageMargin, top = 10.dp, bottom = 10.dp)) {
+        StateMarks(thread, texts)
+        SenderAvatar(
+            name = thread.from.name,
+            address = thread.from.address,
+            size = AvatarSize,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+        Spacer(Modifier.width(TextGap))
+        Column(Modifier.weight(1f)) {
+            Header(thread, style, select)
+            Subject(thread, texts, select)
+            val tags = rowTags(thread, style)
+            Preview(thread, texts, lines = if (tags == null) 2 else 1)
+            if (tags != null) Tags(tags, thread.labels, texts)
+        }
+    }
+}
+
+/**
+ * Moves the row aside for the check circle. Only the place follows the animation. The width changes once, when a circle
+ * begins to show or is gone: every other width lays out all texts of all rows again, and their lines break differently.
+ */
+private fun Modifier.besideCheck(select: SelectMode) = layout { measurable, constraints ->
+    val room = if (select.circles.value) CheckShift.roundToPx() else 0
+    val width = (constraints.maxWidth - room).coerceAtLeast(0)
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, placeable.height) {
+        placeable.placeRelative((CheckShift.toPx() * select.progress.value).roundToInt(), 0)
+    }
+}
+
+/** Keeps what is aligned to the end of the row there while [besideCheck] moves everything else. */
+private fun Modifier.staysAtEnd(select: SelectMode) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height) {
+        val x = if (select.circles.value) CheckShift.toPx() * (1f - select.progress.value) else 0f
+        placeable.placeRelative(x.roundToInt(), 0)
     }
 }
 
@@ -269,13 +312,14 @@ private fun DrawScope.drawRowBackground(offset: Float, page: Color, swiped: Colo
 }
 
 @Composable
-private fun SelectionMark(checked: Boolean, progress: State<Float>, modifier: Modifier = Modifier) {
+private fun SelectionMark(checked: Boolean, select: SelectMode, modifier: Modifier = Modifier) {
+    if (!select.circles.value) return
     Icon(
         if (checked) DamailIcons.CheckCircleFilled else DamailIcons.Circle,
         contentDescription = null,
         modifier =
         modifier.padding(start = PageMargin - 2.dp).size(CheckSize + 2.dp).graphicsLayer {
-            val p = progress.value
+            val p = select.progress.value
             alpha = p
             translationX = -(1f - p) * (CheckShift + PageMargin).toPx()
         },
@@ -312,7 +356,8 @@ private val ThreadSummary.wantsReply: Boolean get() = hasNeedsReply || insight?.
 private val ThreadSummary.replyMarkHidden: Boolean get() = unread || flagged
 
 @Composable
-private fun Header(thread: ThreadSummary, texts: RowTexts) {
+private fun Header(thread: ThreadSummary, style: RowStyle, select: SelectMode) {
+    val texts = style.texts
     val date = remember(thread.lastDate, texts) { listDate(thread.lastDate, texts.yesterday) }
     val secondary = MiuixTheme.colorScheme.onSurfaceVariantSummary
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -322,28 +367,29 @@ private fun Header(thread: ThreadSummary, texts: RowTexts) {
                 Line(thread.messageCount.toString(), 13.sp, 22.sp, Modifier.padding(start = 5.dp), color = secondary)
             }
         }
-        Line(date, 15.sp, 22.sp, Modifier.padding(start = 8.dp), color = secondary)
+        Line(date, 15.sp, 22.sp, Modifier.staysAtEnd(select).padding(start = 8.dp), color = secondary)
         Icon(
-            DamailIcons.ChevronRight,
+            style.chevron,
             contentDescription = null,
             // The glyph sits in the middle of its box: pull it out so its tip, not the box, ends at the margin.
-            modifier = Modifier.padding(start = 2.dp).size(16.dp).graphicsLayer { translationX = 4.dp.toPx() },
+            modifier = Modifier.staysAtEnd(select).padding(start = 2.dp).size(16.dp).graphicsLayer { translationX = 4.dp.toPx() },
             tint = MiuixTheme.colorScheme.onSurfaceVariantActions.copy(alpha = 0.65f),
         )
     }
 }
 
 @Composable
-private fun Subject(thread: ThreadSummary, texts: RowTexts) {
+private fun Subject(thread: ThreadSummary, texts: RowTexts, select: SelectMode) {
+    val icon = Modifier.staysAtEnd(select).size(16.dp)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Line(thread.subject.ifBlank { texts.noSubject }, 15.sp, 20.sp, Modifier.weight(1f))
         when (thread.risk) {
-            Risk.Dangerous -> Icon(DamailIcons.Warning, texts.riskDangerous, Modifier.size(16.dp), tint = MiuixTheme.colorScheme.error)
-            Risk.Suspicious -> Icon(DamailIcons.Warning, texts.riskSuspicious, Modifier.size(16.dp), tint = AppleColors.Orange)
+            Risk.Dangerous -> Icon(DamailIcons.Warning, texts.riskDangerous, icon, tint = MiuixTheme.colorScheme.error)
+            Risk.Suspicious -> Icon(DamailIcons.Warning, texts.riskSuspicious, icon, tint = AppleColors.Orange)
             else -> Unit
         }
         if (thread.hasAttachments) {
-            Icon(DamailIcons.Attach, texts.attachment, Modifier.size(16.dp), tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+            Icon(DamailIcons.Attach, texts.attachment, icon, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
         }
     }
 }
@@ -378,22 +424,21 @@ private class RowTags(val words: List<Pair<String, Color?>>, val source: String?
 @Composable
 private fun rowTags(thread: ThreadSummary, style: RowStyle): RowTags? {
     val texts = style.texts
-    val nav = style.nav
-    val sources = if (style.showSource) thread.accountIds.distinct().mapNotNull { nav.accountById[it] } else emptyList()
+    val sources = if (style.showSource) thread.accountIds.distinct().mapNotNull { style.names.mailboxes[it] } else emptyList()
     val category = thread.insight?.category?.takeIf { it.isNotBlank() && it !in QuietCategories && it !in style.hiddenCategories }
     val words =
         buildList {
             if (thread.waiting?.followUp?.status == FollowUpStatus.Due) add(texts.reminderDue to MiuixTheme.colorScheme.error)
             if (thread.insight?.priority == Priority.High) add(texts.tagImportant to MiuixTheme.colorScheme.error)
             if (thread.wantsReply && thread.replyMarkHidden) add(texts.tagNeedsReply to AppleColors.Orange)
-            if (category != null) add(nav.categoryName(category) to ServerColors.parse(nav.categoryColor(category)))
+            if (category != null) style.names.category(category).let { add(it.name to it.color) }
         }
     if (words.isEmpty() && thread.labels.isEmpty() && sources.isEmpty()) return null
     val first = sources.firstOrNull()
     return RowTags(
         words,
-        first?.let { it.name.ifBlank { it.email } },
-        first?.let { ServerColors.forAccount(it.id, it.color) } ?: Color.Unspecified,
+        first?.name,
+        first?.color ?: Color.Unspecified,
         sources.size - 1,
     )
 }

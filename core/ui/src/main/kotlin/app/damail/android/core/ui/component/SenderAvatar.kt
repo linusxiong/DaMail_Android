@@ -40,6 +40,12 @@ private val AvatarColors =
 private val missingIcons: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
 /**
+ * Domains whose icon was shown before. Their avatars start without the letter: it would be composed and measured only to be
+ * dropped in the next frame, for every row that scrolls in, even with the icon in the memory cache.
+ */
+private val shownIcons: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+/**
  * Sender initial on a stable color; the sender's domain icon (served and cached by the instance at
  * /api/admin/icons/<domain>) replaces it once loaded.
  */
@@ -49,7 +55,7 @@ fun SenderAvatar(name: String?, address: String?, modifier: Modifier = Modifier,
     val initial = label.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "?"
     val color = AvatarColors[((address ?: label).lowercase().hashCode() and 0x7fffffff) % AvatarColors.size]
     val domain = address?.substringAfter('@', "")?.lowercase()?.takeIf { it.contains('.') }
-    var iconLoaded by remember(domain) { mutableStateOf(false) }
+    var iconLoaded by remember(domain) { mutableStateOf(domain != null && domain in shownIcons) }
     Box(
         modifier.size(size).clip(CircleShape).background(if (iconLoaded) Color.White else color),
         contentAlignment = Alignment.Center,
@@ -61,9 +67,13 @@ fun SenderAvatar(name: String?, address: String?, modifier: Modifier = Modifier,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(size),
-                onSuccess = { iconLoaded = true },
+                onSuccess = {
+                    iconLoaded = true
+                    shownIcons += domain
+                },
                 onError = { state ->
                     iconLoaded = false
+                    shownIcons -= domain
                     // Only a definite "no icon" is remembered; network errors may succeed later.
                     if ((state.result.throwable as? coil3.network.HttpException)?.response?.code == 404) missingIcons += domain
                 },

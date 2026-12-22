@@ -20,11 +20,13 @@
 ## 邮件 HTML 渲染（feature:reader）
 - 系统 WebView：`javaScriptEnabled=false`、`allowFileAccess=false`、`allowContentAccess=false`、
   `domStorageEnabled=false`、`setGeolocationEnabled(false)`、禁止表单自动填充与保存密码。
-- 默认拦截所有远程资源（`shouldInterceptRequest` 对 http/https 返回 403）；用户点「显示图片」后仅放行本封邮件的图片（CSP 与拦截两层）。
+- 默认拦截所有远程资源（`shouldInterceptRequest` 对 http/https 返回 403）；用户点「显示图片」后仅放行本封邮件的 https 图片（CSP 与拦截两层），明文 http 永远不加载。
   `cid:` 图片改写为占位主机上的附件地址（`https://damail.invalid/api/v1/messages/<id>/attachments/<n>?inline=1`），
   只放行本邮件、HTML 里引用过的序号，用带 Cookie 的客户端拉取后交给 WebView，类型必须是白名单图片（不含 SVG）。见 ADR 0017。
-- 注入 CSP：`default-src 'none'; img-src data: cid: https://damail.invalid <允许时 https: http:>; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'`；
-  同时去掉 `meta refresh`、`<base>`、`<link>`；预处理用的正则全部有长度上限。
+- 注入 CSP：`default-src 'none'; img-src data: cid: https://damail.invalid <允许时 https:>; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri https://damail.invalid`；
+  同时去掉 `meta refresh`、发件人的 `<base>`、`<link>`；预处理用的正则全部有长度上限。
+- 文档没有自己的地址（`loadDataWithBaseURL(null, …)`，即 `about:blank`，不透明源）；相对地址由我们自己的 `<base href="https://damail.invalid/">` 指向占位主机，到不了任何真实地方。
+  没有地址的文档没有混合内容检查，所以明文 http 由 CSP 和 `ResourcePolicy` 自己拦。
 - 所有导航（`shouldOverrideUrlLoading`）都拦下：`mailto:` 打开写信，http(s) 链接交给 Custom Tab；
   链接在 `security.links` 中带风险标记时，先弹确认框显示真实目标地址。其他 scheme 一律忽略。
 - 深色模式下用 `WebSettingsCompat` 的算法变暗（支持时）。

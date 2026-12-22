@@ -7,7 +7,8 @@
   允许分析（`profileable`），可以和其他版本同时安装。`tools/gradlew-locked :app:assemblePerf`。
 - 帧时间用 `tools/perf/frames.py`（按脚本滑动、点按，读 `dumpsys gfxinfo`，给出各百分位和错过期限的帧数）。改前改后各量一次，数字写进提交说明；
   需要看卡在哪里时用 `perfetto` 抓取（`sched gfx view` 加 `--app`）。
-- 计划：为冷启动和收件箱滚动生成 Baseline Profile（需要设备/模拟器，见 [release.md](release.md)）。
+- 预编译的效果要单独量：安装后代码只解释执行加 JIT。`adb shell cmd package compile -m speed-profile -f <包名>` 模拟系统空闲时按配置文件的编译，
+  `cmd package compile --reset <包名>` 回到刚安装的状态。改前改后用同一种状态比较。Baseline Profile 的生成见 [release.md](release.md)。
 - `-PcomposeReports=true` 生成 Compose 编译报告，用于排查。
 
 ## 状态与稳定性
@@ -32,8 +33,34 @@
 ## 列表
 - `LazyColumn` 的每个 item 必须给原始类型的 `key` 和 `contentType`。
 - 不在 item 里读 `CompositionLocal`、不在 item 里收集 Flow、不在 item 里 `LaunchedEffect`。
-- 多选状态用 `Set` 放在一个 `State` 里，item 通过 `() -> Boolean` 读取。
+- 行要的东西按值传：是否选中传 `Boolean`；导航数据（账户、计数、同步时间）每个事件都是新实例，只把行里用到的名字和颜色取成
+  `data class` 再传。
+- 行里不读「由父级状态算出来的 `derivedStateOf`」：派生值没变，但只要它的来源在同一次重组里变了，读它的作用域就被标记为失效，父级再调用到它时
+  不会跳过（Compose 1.13 的 `addRecomposeScope`），结果每次翻页、选中一行，所有可见行都重组。传值，或用 `rememberUpdatedState`。
+- 页面顶层不整个读列表状态：翻页、刷新只该重组列表，顶栏和工具栏用按值比较的那一小部分（`MailListScreen` 的 `ListPage`）。
+- 行的位移动画只改放置位置。逐帧改宽度会让每行的全部文字逐帧重新排版；宽度只在动画的一端换一次。
+- 所有行都有的图标共用一个 `Painter`：每个 `Icon(ImageVector)` 会各自栅格化一张位图。
+- 换到一个没看过的列表时，手里已有的行先用上（只看未读：已加载的行里筛；「主要」：整个收件箱里筛），服务器的回答再合并进来。
+  没有行时先问本机缓存，问过了还没有才画加载圈（`ThreadListState.lookedUp`）：几毫秒的等待不值得闪一下。
+- 重组次数用 `Recompositions`（`feature/mail` 测试，读 Compose 编译器的 trace 标记）固定，见 `MailListRecompositionTest`。
 - 日期格式化器等重对象 `remember` 或放在顶层。
+
+## 页面外壳
+- 大标题折叠时每帧只布局，不重组。`PageScaffold` 给内容的 `padding` 恒为**标题展开时**的高度，折叠靠内容容器整体上移并等量变高（`followTitle`）；
+  标题与内容在同一次布局里读同一个 `ScrollBehavior.titleOffset()`。不要在组合里读 miuix `Scaffold` 传来的 `PaddingValues`：它每折叠 1 px 就变，
+  整页跟着重组，内容还比标题晚一帧（`PageCollapseTest`）。
+- 被盖住的页面保留组合、不绘制（`PageTransition`）：栈顶下面最多三层保持组合，完全盖住的那几层透明度为 0，不占全屏缓冲。
+  miuix 默认只保留一层：从收件箱打开会话时首页就被丢弃，返回动画的最后一帧要把它从零组合（Pixel 9a 上 41 ms），之后每个预组合的标签页再来一帧 22–32 ms。
+- 没有人在等的组合（首页垫在收件箱下面时、还没点过的标签页）放到 `QuietTime.await()` 之后：屏幕一秒没有被触摸才做，一次只做一件。不要用固定的 `delay`，它会落在滑动中间。
+- 系统启动画面一直保留到会话和设置都读到、首屏组合完成。首屏需要的存储值放进 `DamailApplication.settings` 这样的 `StateFlow`，
+  不要在界面里用「默认值先顶着」的写法：用户会先看到一帧默认主题，然后整棵树重组。
+
+## 玻璃与背景录制
+- 页面内容用 `rememberPageBackdrop()` 加 `Modifier.recordPage()` 录制，玻璃从它取样。Kyant 的玻璃只知道自己在屏幕上的位置，每次定位都重画并重新模糊；
+  `GlassSource` 只在玻璃相对**所在页面**移动时才重画。转场、切标签时玻璃和页面一起动，画面不变，一次都不用重画（`GlassRedrawTest`）。
+- 直接用 `rememberGlassBackdrop()` 加库自带的 `layerBackdrop` 仍然能用，但没有这层保护。
+- `drawBackdrop(...)` 的 Modifier 要 `remember`：它的元素从不相等，控件每重组一次就重建一次模糊和折射效果。
+- 真机验证看每帧重画了几层：抓 atrace（`gfx view`），数 RenderThread 上每个 `DrawFrames` 里的 `drawLayer`；每片玻璃占一到两层。
 
 ## 线程
 - 主线程不做 I/O、JSON 解析、HTML 处理；仓库内部 `withContext(Dispatchers.IO/Default)`。
@@ -45,5 +72,15 @@
 - 图片（头像、内嵌图）走 Coil，带内存与磁盘缓存。
 
 ## WebView
-- 邮件正文 WebView 不在列表里创建；同一时刻只存在当前展开邮件的 WebView。
+- 邮件正文 WebView 不在列表里创建；只有展开的邮件才有，会话里离窗口底部超过两屏的等滚到附近再建（只推迟**下方**的，上方的高度不能再变）。
 - 正文高度自适应，避免嵌套滚动冲突。
+- **正文占多高由 `BodyHeight` 决定**：还没排版（WebView 高度 0）时沿用上次的高度，第一次打开留一屏，加载中只增不减；已知高度进 `rememberSaveable`。
+  只改外面占的位置，不改 WebView 自己量出的高度（ADR 0019）。
+- **页面移动时不创建 WebView**：创建占主线程 6–11 ms，头两帧占 RenderThread 14–19 ms（Pixel 9a）。阅读页等转场或翻页动画只差 1% 时才建（`Arriving` 的 `arrived`），
+  正文的预处理照常提前做。判断转场用 `LocalNavTransitionScope.relativeDepth`，只在 lambda 里读。
+- 移除 WebView 时 RenderThread 要 11–28 ms 释放（发生在离开窗口时，不是 `destroy()` 时，推迟 `destroy()` 没有用）；返回时它已经在转场结束之后。
+- trace 里的段名：`MailBody.prepare`、`MailWebView.create`、`MailWebView.load`。
+
+## 高度变化
+- 内容到达、展开、折叠引起的高度变化用高度动画（`animateContentSize`、`AnimatedVisibility` 的 `expandVertically`），一处变化只由一个容器做动画；
+  里面有 WebView 时不能加淡入淡出。

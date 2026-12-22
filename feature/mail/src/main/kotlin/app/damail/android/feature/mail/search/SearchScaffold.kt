@@ -23,7 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -31,9 +30,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.damail.android.core.ui.component.glass.GradientBar
 import app.damail.android.core.ui.component.glass.LocalPageBackdrop
-import app.damail.android.core.ui.component.glass.rememberGlassBackdrop
+import app.damail.android.core.ui.component.glass.recordPage
+import app.damail.android.core.ui.component.glass.rememberPageBackdrop
 import app.damail.android.core.ui.theme.LocalPageColor
-import com.kyant.backdrop.backdrops.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Space the bars take, written while they are measured: the content follows the keyboard without recomposing. */
@@ -67,7 +66,7 @@ internal fun SearchScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val pageColor = MiuixTheme.colorScheme.background
-    val backdrop = rememberGlassBackdrop(pageColor)
+    val backdrop = rememberPageBackdrop(pageColor)
     val padding = remember { BarPadding() }
     val sides = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     val topInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
@@ -76,7 +75,7 @@ internal fun SearchScaffold(
         listOf(
             {
                 // The empty graphicsLayer: see PageScaffold (recording and screen share one render node).
-                Box(Modifier.fillMaxSize().then(if (backdrop != null) Modifier.layerBackdrop(backdrop).graphicsLayer { } else Modifier)) {
+                Box(Modifier.fillMaxSize().recordPage(backdrop)) {
                     CompositionLocalProvider(LocalPageColor provides pageColor) { content(padding) }
                 }
             },

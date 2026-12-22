@@ -109,16 +109,23 @@ class ThreadListController(
             parked[cur.tab to cur.unreadOnly] =
                 cur.copy(refreshing = false, loadingMore = false, loadMoreFailed = false, selected = emptySet(), selectMode = false)
         }
-        _state.value = parked.remove(tab to unreadOnly) ?: strippedFromAll(tab, unreadOnly) ?: ThreadListState(filter, unreadOnly, tab)
+        _state.value = parked.remove(tab to unreadOnly) ?: fromParked(tab, unreadOnly) ?: ThreadListState(filter, unreadOnly, tab)
         load()
     }
 
-    /** "Primary" is the whole inbox minus some rows: when that has been read already, start from it. */
-    private fun strippedFromAll(tab: InboxTab, unreadOnly: Boolean): ThreadListState? {
-        if (tab.without.isEmpty()) return null
-        val all = parked[InboxTab.All to unreadOnly] ?: return null
-        val stripped = all.copy(tab = tab)
-        return stripped.copy(items = all.items.filter(stripped.query::accepts))
+    /** What a list that has been read already says about a part of it that has not. */
+    private fun fromParked(tab: InboxTab, unreadOnly: Boolean): ThreadListState? {
+        // "Primary" is the whole inbox minus some rows.
+        if (tab.without.isNotEmpty()) {
+            parked[InboxTab.All to unreadOnly]?.let { all ->
+                val stripped = all.copy(tab = tab)
+                return stripped.copy(items = all.items.filter(stripped.query::accepts))
+            }
+        }
+        // The unread rows among those read so far. There may be more, and where they go on only the server knows.
+        val read = parked[tab to false]?.takeIf { unreadOnly } ?: return null
+        val unread = read.items.filter { it.unread }.ifEmpty { return null }
+        return ThreadListState(read.filter, unreadOnly = true, tab = tab, items = unread, phase = ListPhase.Ready)
     }
 
     private fun load() {
@@ -129,7 +136,9 @@ class ThreadListController(
                 if (_state.value.phase != ListPhase.Ready) {
                     val cached = runCatchingNonCancel { source.cachedPage(q) }
                     if (gen != generation) return@launch
-                    if (cached != null) {
+                    if (cached == null) {
+                        _state.update { it.copy(lookedUp = true) }
+                    } else {
                         change {
                             it.copy(
                                 items = cached.items.filter(q::accepts).distinctBy { t -> t.threadId },

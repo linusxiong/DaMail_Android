@@ -24,9 +24,9 @@ class HtmlPreparerTest {
         assertTrue(doc.startsWith("<!doctype html>"))
         assertTrue("default-src 'none'" in doc)
         assertTrue("img-src data: cid: https://damail.invalid;" in doc)
-        assertFalse("https: http:" in doc)
+        assertFalse(" https:;" in doc)
         assertTrue("form-action 'none'" in doc)
-        assertTrue("base-uri 'none'" in doc)
+        assertTrue("base-uri https://damail.invalid\"" in doc)
     }
 
     @Test
@@ -48,11 +48,22 @@ class HtmlPreparerTest {
     @Test
     fun `allowing remote images only widens img-src`() {
         val csp = HtmlPreparer.contentSecurityPolicy(allowRemoteImages = true)
-        assertTrue("img-src data: cid: https://damail.invalid https: http:;" in csp)
+        assertTrue("img-src data: cid: https://damail.invalid https:;" in csp)
         assertTrue("style-src 'unsafe-inline'" in csp)
         assertTrue("font-src data:" in csp)
         assertTrue("default-src 'none'" in csp)
         assertFalse("script" in csp)
+    }
+
+    @Test
+    fun `relative addresses lead to the placeholder host, whatever base the mail wants`() {
+        val mail = """<base href="https://example.com/"><p>hi</p><img src="//cdn.example.com/a.png">"""
+        val doc = HtmlPreparer.prepare(mail, 7, emptyList(), allowRemoteImages = true).document
+        assertEquals(1, Regex("<base").findAll(doc).count())
+        // Behind the policy, before anything it applies to.
+        val base = doc.indexOf("""<base href="https://damail.invalid/">""")
+        assertTrue(base > doc.indexOf("Content-Security-Policy"))
+        assertTrue(base < doc.indexOf("<img"))
     }
 
     @Test

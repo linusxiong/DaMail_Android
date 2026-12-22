@@ -34,6 +34,7 @@ import app.damail.android.feature.settings.settingsEntries
 import app.damail.android.feature.settings.update.UpdatePrompt
 import kotlinx.coroutines.flow.MutableStateFlow
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 
@@ -77,9 +78,13 @@ private fun SignedInApp(pendingRoute: MutableStateFlow<Route?>) {
         CrashReportPrompt()
         // Daily check for a new app version while in front, and the one-time "new version" dialog (ADR 0027).
         UpdatePrompt()
-        NavDisplay(backStack = backStack, onBack = navigator::pop) {
+        val quiet = remember { QuietTime() }
+        NavDisplay(backStack = backStack, modifier = quiet.modifier, onBack = navigator::pop, transition = PageTransition) {
             // Back is the system gesture (predictive back), handled by NavDisplay.
-            entry<Route.Main> { MainScreen() }
+            entry<Route.Main> {
+                val transition = LocalNavTransitionScope.current
+                DeferredTabs(revealed = { transition.relativeDepth < 1f }, quiet) { MainScreen(quiet) }
+            }
             mailEntries()
             readerEntries()
             composeEntries()

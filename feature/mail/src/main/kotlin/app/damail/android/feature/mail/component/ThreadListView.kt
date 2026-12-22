@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -37,6 +37,7 @@ import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.LocalPageScrollBehavior
 import app.damail.android.core.ui.component.pullRefreshTexts
 import app.damail.android.core.ui.navigation.ScrollToTopOnTabReselect
+import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.userMessage
 import app.damail.android.feature.mail.R
 import app.damail.android.feature.mail.data.MailNav
@@ -57,21 +58,22 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as UiR
 
-/** How many rows before the end the next page is requested. */
-private const val LOAD_AHEAD = 8
+/**
+ * How many rows before the end the next page is requested. A fling passes ten rows in the time of one request; with less
+ * than this it runs into the end of the list and stops dead.
+ */
+private const val LOAD_AHEAD = 20
 
 /**
  * The scrolling list of conversations with pull-to-refresh, paging and the empty/loading/error
  * states (shown as a list item so the list stays pull-able). Rows are keyed by thread id and share
- * one content type; selection reaches the rows through [selection] only. The action sheet behind "More" of a swiped row
- * lives here too, so every page with such a list has it.
+ * one content type. The action sheet behind "More" of a swiped row lives here too, so every page with such a list has it.
  */
 @Composable
 internal fun ThreadListView(
     state: ThreadListState,
     context: ListContext,
     nav: MailNav,
-    selection: State<Set<String>>,
     contentPadding: PaddingValues,
     rowCallbacks: RowCallbacks,
     onRefresh: () -> Unit,
@@ -83,9 +85,7 @@ internal fun ThreadListView(
     val texts = rememberRowTexts()
     val style = rememberRowStyle(state, context, nav, texts)
     val current = rememberUpdatedState(state)
-    val selecting = remember { derivedStateOf { current.value.selecting } }
-    val selectProgress =
-        animateFloatAsState(if (state.selecting) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 500f), label = "select")
+    val select = rememberSelectMode(state.selecting)
     val swipes = rememberSwipeGroup()
     var sheetFor by remember { mutableStateOf<ThreadSummary?>(null) }
     LaunchedEffect(state.selecting) { if (state.selecting) swipes.close() }
@@ -117,9 +117,8 @@ internal fun ThreadListView(
                             ThreadRow(
                                 thread = thread,
                                 style = style,
-                                selected = selection,
-                                selecting = selecting,
-                                selectProgress = selectProgress,
+                                selected = thread.threadId in state.selected,
+                                select = select,
                                 swipes = swipes,
                                 callbacks = rowCallbacks,
                                 onMore = { sheetFor = it },
@@ -157,7 +156,7 @@ private const val FADE_OUT_MILLIS = 140
 @Composable
 private fun EmptyList(state: ThreadListState, onRetry: () -> Unit, onLoadMore: () -> Unit, onRetryMore: () -> Unit) {
     when {
-        state.phase == ListPhase.Loading -> LoadingState()
+        state.phase == ListPhase.Loading -> if (state.lookedUp) LoadingState()
 
         state.phase == ListPhase.Failed -> ErrorState(
             state.error?.userMessage() ?: stringResource(UiR.string.common_error_unknown),
@@ -188,14 +187,23 @@ private fun EmptyList(state: ThreadListState, onRetry: () -> Unit, onLoadMore: (
 }
 
 @Composable
+private fun rememberSelectMode(selecting: Boolean): SelectMode {
+    val on = rememberUpdatedState(selecting)
+    val progress = animateFloatAsState(if (selecting) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 500f), label = "select")
+    return remember(on, progress) { SelectMode(on, progress) }
+}
+
+@Composable
 private fun rememberRowStyle(state: ThreadListState, context: ListContext, nav: MailNav, texts: RowTexts): RowStyle {
     val showSource = nav.multiAccount && !context.scopedToSingle
     val filter = state.filter
     val tab = state.tab
-    return remember(texts, nav, showSource, filter.query, tab, context) {
+    val names = remember(nav) { rowNames(nav) }
+    val chevron = rememberVectorPainter(DamailIcons.ChevronRight)
+    return remember(texts, names, chevron, showSource, filter.query, tab, context) {
         RowStyle(
             texts = texts,
-            nav = nav,
+            names = names,
             showSource = showSource,
             hiddenCategories = tab.categories + listOfNotNull(categoryOfQuery(filter.query)),
             swipe = SwipeSpec(hasStart = true, endCount = if (context.inTrash) 2 else 3, endCommits = !context.inTrash),
@@ -206,6 +214,7 @@ private fun rememberRowStyle(state: ThreadListState, context: ListContext, nav: 
                 context.canArchive -> RowAction.Archive
                 else -> RowAction.Trash
             },
+            chevron = chevron,
         )
     }
 }

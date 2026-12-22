@@ -41,10 +41,12 @@ internal class InteractiveHighlight(
 
     private var startPosition = Offset.Zero
 
-    private val shader =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            RuntimeShader(
-                """
+    /** Compiled on the first press: the tab bar is part of the app's first frames, a press is not. */
+    private val lazyShader =
+        lazy(LazyThreadSafetyMode.NONE) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                RuntimeShader(
+                    """
 uniform float2 size;
 layout(color) uniform half4 color;
 uniform float radius;
@@ -55,15 +57,17 @@ half4 main(float2 coord) {
     float intensity = smoothstep(radius, radius * 0.5, dist);
     return color * intensity;
 }""",
-            )
-        } else {
-            null
+                )
+            } else {
+                null
+            }
         }
 
     val modifier: Modifier =
         Modifier.drawWithContent {
             val progress = pressProgressAnimation.value
             if (progress > 0f) {
+                val shader = lazyShader.value
                 if (shader != null) {
                     drawRect(Color.White.copy(0.08f * progress), blendMode = BlendMode.Plus)
                     shader.apply {

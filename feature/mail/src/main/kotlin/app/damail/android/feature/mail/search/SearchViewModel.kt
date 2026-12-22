@@ -44,7 +44,8 @@ data class SearchUiState(
     /** Submitted query in English syntax; empty until the user searched. */
     val submitted: String = "",
     val ai: AiState = AiState.Off,
-    val history: List<String> = emptyList(),
+    /** Null until it has been read: suggestions shown before would keep their place, and push the recent searches out of sight. */
+    val history: List<String>? = null,
     val list: ThreadListState,
     val nav: MailNav,
     val context: ListContext,
@@ -74,7 +75,7 @@ class SearchViewModel(private val repo: MailRepository, initialScope: MailFilter
         val everywhere: Boolean = false,
         val submitted: String = "",
         val ai: AiState = AiState.Off,
-        val history: List<String> = emptyList(),
+        val history: List<String>? = null,
     )
 
     private val local =
