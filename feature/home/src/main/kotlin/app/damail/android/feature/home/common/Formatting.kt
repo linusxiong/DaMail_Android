@@ -2,7 +2,6 @@ package app.damail.android.feature.home.common
 
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -31,11 +30,13 @@ internal fun shortDay(day: String, locale: Locale = Locale.getDefault()): String
     return date.format(DateTimeFormatter.ofPattern(pattern, locale))
 }
 
-/** Localized medium date for a `YYYY-MM-DD` day, or the input when it does not parse. */
-internal fun mediumDay(day: String, locale: Locale = Locale.getDefault()): String {
-    val date = runCatching { LocalDate.parse(day.take(10)) }.getOrNull() ?: return day
-    return date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
-}
+private fun dayOf(day: String?): LocalDate? = day?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
+
+/** The `YYYY-MM-DD` day [due] is over; unknown days are not. */
+internal fun isPast(due: String?, today: LocalDate): Boolean = dayOf(due)?.isBefore(today) == true
+
+/** Due within the next two days, or overdue. */
+internal fun isSoon(due: String?, today: LocalDate): Boolean = dayOf(due)?.isBefore(today.plusDays(3)) == true
 
 /** Change of a count against the previous period. */
 internal sealed interface Delta {

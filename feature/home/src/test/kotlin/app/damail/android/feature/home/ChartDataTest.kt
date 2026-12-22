@@ -92,4 +92,9 @@ class ChartDataTest {
         assertEquals("Mon", ChartData.weekdayName(ChartData.weekdayOfRow(0), Locale.US))
         assertEquals("Sun", ChartData.weekdayName(ChartData.weekdayOfRow(6), Locale.US))
     }
+
+    @Test
+    fun `the value axis ends on a round multiple of four that holds the highest value`() {
+        assertEquals(listOf(4, 4, 8, 20, 40, 80, 80, 200, 4000), listOf(0, 4, 5, 9, 21, 63, 80, 81, 2001).map(ChartData::axisMax))
+    }
 }

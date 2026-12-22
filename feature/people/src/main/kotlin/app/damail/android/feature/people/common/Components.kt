@@ -1,50 +1,52 @@
 package app.damail.android.feature.people.common
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.damail.android.core.ui.component.PageMargin
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.feature.people.R
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as UiR
 
-/** Horizontal page margin shared by the cards of every screen in this module. */
-internal val PageMargin = 12.dp
-
 /** List padding: the scaffold's insets plus a little air above the first and below the last item. */
-internal fun PaddingValues.listPadding(direction: LayoutDirection, top: Dp = 8.dp, bottom: Dp = 16.dp) = PaddingValues(
+internal fun PaddingValues.listPadding(direction: LayoutDirection, top: Dp = 0.dp, bottom: Dp = 16.dp) = PaddingValues(
     start = calculateStartPadding(direction),
     top = calculateTopPadding() + top,
     end = calculateEndPadding(direction),
@@ -97,6 +99,32 @@ internal fun InlineError(message: String, onRetry: () -> Unit, modifier: Modifie
     ) {
         Text(message, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, textAlign = TextAlign.Center)
         TextButton(text = stringResource(UiR.string.common_retry), onClick = onRetry)
+    }
+}
+
+/** A failed refresh behind rows that are already on screen: one line and a retry. */
+@Composable
+internal fun ErrorLine(message: String, onRetry: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = PageMargin, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(message, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 20.sp, color = MiuixTheme.colorScheme.error)
+        Text(
+            stringResource(UiR.string.common_retry),
+            Modifier.clickable(role = Role.Button, onClick = onRetry).padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+            fontSize = 16.sp,
+            color = MiuixTheme.colorScheme.primary,
+        )
+    }
+}
+
+/** Loads the next page when the last rows come into view. */
+@Composable
+internal fun LoadMoreAtEnd(listState: LazyListState, hasMore: Boolean, onLoadMore: () -> Unit) {
+    LaunchedEffect(listState, hasMore) {
+        if (!hasMore) return@LaunchedEffect
+        snapshotFlow { listState.layoutInfo.let { info -> (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 6 } }
+            .distinctUntilChanged()
+            .filter { it }
+            .collect { onLoadMore() }
     }
 }
 
