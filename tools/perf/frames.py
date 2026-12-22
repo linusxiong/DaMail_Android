@@ -42,18 +42,21 @@ def in_front(package):
     return app == package and package in focus
 
 
-def script(steps):
+def script(package, steps):
+    """One shell script for the device: over Wi-Fi a separate adb call per step would add its own pauses. Each input first
+    looks whether the package still is in front, so nothing lands in an app its owner has just switched to."""
+    ours = f"dumpsys window | grep mCurrentFocus | grep -q ' {package}/' || exit 3"
     out = []
     for step in steps:
         name, _, rest = step.partition(":")
         if name == "fling":
             spec, _, times = rest.partition("*")
             swipe = "input swipe " + spec.replace(",", " ")
-            out += [swipe, "sleep 0.35"] * int(times or 1)
+            out += [ours, swipe, "sleep 0.3"] * int(times or 1)
         elif name == "tap":
-            out.append("input tap " + rest.replace(",", " "))
+            out += [ours, "input tap " + rest.replace(",", " ")]
         elif name == "back":
-            out.append("input keyevent 4")
+            out += [ours, "input keyevent 4"]
         elif name == "wait":
             out.append(f"sleep {int(rest) / 1000}")
         else:
@@ -68,13 +71,14 @@ def main():
     p.add_argument("package")
     p.add_argument("steps", nargs="+")
     a = p.parse_args()
-    todo = script(a.steps)
+    todo = script(a.package, a.steps)
     rows = []
     for n in range(a.runs):
         if not in_front(a.package):
             sys.exit(f"{a.package} is not in front")
         shell(f"dumpsys gfxinfo {a.package} reset")
-        shell(todo)
+        if subprocess.run(["adb", "shell", todo], capture_output=True, check=False).returncode == 3:
+            sys.exit(f"{a.package} went to the back, stopped")
         text = shell(f"dumpsys gfxinfo {a.package}")
         row = {k: int((re.search(r, text) or [0, 0])[1]) for k, r in FIELDS.items()}
         rows.append(row)
