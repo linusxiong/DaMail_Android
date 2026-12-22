@@ -79,7 +79,10 @@ android {
     }
 
     // The perf build is a release build: its sources too.
-    sourceSets.getByName("perf").kotlin.directories.add("src/release/kotlin")
+    sourceSets
+        .getByName("perf")
+        .kotlin.directories
+        .add("src/release/kotlin")
 
     buildFeatures { buildConfig = true }
 

@@ -7,9 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -77,7 +78,7 @@ internal fun MessageSummary(
             }
 
         working ->
-            Row(modifier.heightIn(min = ButtonHeight), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Row(modifier.height(ButtonHeight), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Spinner()
                 SummarizeLabel(stringResource(R.string.reader_summarizing))
             }
@@ -86,13 +87,14 @@ internal fun MessageSummary(
             Row(
                 // The icon stays in line with the text above and below, the area to touch goes on around it.
                 modifier
+                    .height(ButtonHeight)
+                    .requiredHeight(44.dp)
                     .offset(x = -TouchMargin)
                     .clip(CircleShape)
                     .clickable(role = Role.Button) {
                         actions.show(true)
                         if (summary.isEmpty()) actions.analyze()
-                    }.heightIn(min = ButtonHeight)
-                    .padding(horizontal = TouchMargin),
+                    }.padding(horizontal = TouchMargin),
                 Arrangement.spacedBy(8.dp),
                 Alignment.CenterVertically,
             ) {
@@ -183,6 +185,6 @@ private fun SummaryMenu(summary: String, actions: SummaryActions) {
 private val IconSize = 17.dp
 private val LineHeight = 21.dp
 private val MenuSize = 24.dp
-private val ButtonHeight = 40.dp
+private val ButtonHeight = 26.dp
 private val TouchMargin = 10.dp
 private const val CLOSED_LINES = 6
