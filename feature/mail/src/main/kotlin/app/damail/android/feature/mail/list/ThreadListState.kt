@@ -60,6 +60,22 @@ data class ThreadListState(
         get() = phase == ListPhase.Ready && settled && nextCursor != null && !loadingMore && !loadMoreFailed && !paused
 
     internal val query: ThreadQuery get() = filter.toQuery(unreadOnly, tab)
+
+    /** Tells the lists of one mailbox apart. */
+    internal val key: Pair<InboxTab, Boolean> get() = tab to unreadOnly
+}
+
+/** [items] with [rows] as they were before they were changed to [changed]; what has come from the server since then stands. */
+internal fun undo(items: List<ThreadSummary>, rows: List<ThreadSummary>, changed: List<ThreadSummary>): List<ThreadSummary> {
+    val old = rows.associateBy { it.threadId }
+    val wrong = changed.associateBy { it.threadId }
+    val result = items.mapTo(ArrayList()) { row -> old[row.threadId]?.takeIf { wrong[row.threadId] == row } ?: row }
+    val here = items.mapTo(HashSet()) { it.threadId }
+    rows.filter { it.threadId !in here && it.threadId !in wrong }.forEach { row ->
+        val at = result.indexOfFirst { it.position < row.position }
+        result.add(if (at < 0) result.size else at, row)
+    }
+    return result
 }
 
 /**

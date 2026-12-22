@@ -15,13 +15,16 @@ import kotlinx.serialization.json.Json
 class SortedPage(
     /** Every row the server has for the stretch, newest first. */
     val items: List<ThreadSummary> = emptyList(),
-    /** Conversations among [items] that another tab shows. */
+    /** Conversations that do not belong to the list, though they may be among [items]: another tab shows them. */
     val elsewhere: Set<String> = emptySet(),
     val nextCursor: String? = null,
     val end: RowPosition? = items.lastOrNull()?.position,
 ) {
     /** What belongs to the list. */
     val rows: List<ThreadSummary> get() = if (elsewhere.isEmpty()) items else items.filter { it.threadId !in elsewhere }
+
+    /** The same stretch without the conversations [ids]. */
+    fun without(ids: Set<String>): SortedPage = if (ids.isEmpty()) this else SortedPage(items, elsewhere + ids, nextCursor, end)
 }
 
 /** One request for a list: [search] is one of the query's searches, or one that belongs to its rules. */

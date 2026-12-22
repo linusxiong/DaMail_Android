@@ -15,13 +15,16 @@ import app.damail.android.core.ui.navigation.MailFilter
 import app.damail.android.feature.mail.FakeInbox
 import app.damail.android.feature.mail.FakeMail
 import app.damail.android.feature.mail.FakeThreadSource
+import app.damail.android.feature.mail.data.MailNav
 import app.damail.android.feature.mail.data.PAGE_SIZE
 import app.damail.android.feature.mail.threads
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -506,5 +509,157 @@ class ThreadListTabsTest {
         c.setTabs(none, none.first())
         advanceUntilIdle()
         assertEquals(ids(400L downTo 351L) { true }, c.ids.take(PAGE_SIZE))
+    }
+
+    // ---- actions on a list of several searches ----
+
+    /**
+     * "talk" is found by its category at the top and by its label on the second page: an older mail of it has the label. The
+     * searches of the tab find it twice, so it could come back where it is older.
+     */
+    private fun talk() = inbox().apply {
+        val older = FakeMail(199, "talk", category = "work", labels = setOf(5))
+        mails = mails.filterNot { it.id == older.id } + older + FakeMail(500, "talk", category = "shipping")
+    }
+
+    private fun FakeInbox.archive(thread: String) {
+        mails = mails.filterNot { it.thread == thread }
+    }
+
+    private suspend fun TestScope.trips(pages: Int = 1): ThreadListController {
+        val c = ThreadListController(source, this, MailFilter(), autoLoad = false, reconcileDelayMillis = 100)
+        c.start(withTrips.tab("trips"))
+        advanceUntilIdle()
+        repeat(pages - 1) {
+            c.loadMore()
+            advanceUntilIdle()
+        }
+        return c
+    }
+
+    @Test
+    fun `a page read before the server has archived a conversation does not bring it back`() = runTest {
+        val inbox = talk()
+        val c = trips()
+        assertEquals("talk", c.ids.first())
+        val done = CompletableDeferred<Unit>().also { source.actionDelivery = it }
+        c.act(RowAction.Archive, setOf("talk"))
+        c.loadMore()
+        c.refresh(userInitiated = false)
+        advanceUntilIdle()
+        assertTrue(c.ids.size > PAGE_SIZE)
+        assertFalse("talk" in c.ids)
+        inbox.archive("talk")
+        done.complete(Unit)
+        advanceUntilIdle()
+        assertFalse("talk" in c.ids)
+        // Moved back into the inbox elsewhere: from now on the server knows better.
+        inbox.mails += FakeMail(501, "talk", category = "shipping")
+        c.refresh(userInitiated = false)
+        advanceUntilIdle()
+        assertEquals("talk", c.ids.first())
+    }
+
+    @Test
+    fun `nor does a page that was on its way before the action and comes after it`() = runTest {
+        val inbox = talk()
+        val c = trips()
+        val arrived = CompletableDeferred<Unit>().also { source.pageDelivery = it }
+        c.loadMore()
+        runCurrent()
+        source.pageDelivery = null
+        c.act(RowAction.Archive, setOf("talk"))
+        inbox.archive("talk")
+        advanceUntilIdle()
+        arrived.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(c.ids.size > PAGE_SIZE)
+        assertFalse("talk" in c.ids)
+    }
+
+    @Test
+    fun `an action the server refuses is undone far down as well, whatever came in meanwhile`() = runTest {
+        val inbox = inbox()
+        val c = trips(pages = 3)
+        val before = c.ids
+        val target = before[before.size - 3]
+        val done = CompletableDeferred<Unit>().also { source.actionDelivery = it }
+        source.batchFailure = DamailException.Http(409, "conflict")
+        c.act(RowAction.Trash, setOf(target))
+        inbox.mails += FakeMail(500, category = "shipping")
+        c.refresh(userInitiated = false)
+        advanceUntilIdle()
+        assertEquals(listOf("t500") + (before - target), c.ids)
+        done.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf("t500") + before, c.ids)
+    }
+
+    @Test
+    fun `it is undone in the tab that was opened meanwhile`() = runTest {
+        inbox()
+        val c = trips()
+        c.setTab(InboxTab.All)
+        advanceUntilIdle()
+        repeat(3) {
+            c.loadMore()
+            advanceUntilIdle()
+        }
+        val all = c.ids
+        c.setTab(withTrips.tab("trips"))
+        advanceUntilIdle()
+        val target = c.ids[40]
+        assertTrue("not on the first page of the whole inbox", all.indexOf(target) >= PAGE_SIZE)
+        val done = CompletableDeferred<Unit>().also { source.actionDelivery = it }
+        source.batchFailure = DamailException.Http(409, "conflict")
+        c.act(RowAction.Trash, setOf(target))
+        c.setTab(InboxTab.All)
+        advanceUntilIdle()
+        assertEquals(all - target, c.ids)
+        done.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(all, c.ids)
+    }
+
+    @Test
+    fun `a flag the server refuses is taken back far down as well`() = runTest {
+        val inbox = inbox()
+        val c = trips(pages = 3)
+        val target = c.ids[c.ids.size - 3]
+        val done = CompletableDeferred<Unit>().also { source.actionDelivery = it }
+        source.batchFailure = DamailException.Http(409, "conflict")
+        c.act(RowAction.Star, setOf(target))
+        inbox.mails += FakeMail(500, category = "shipping")
+        c.refresh(userInitiated = false)
+        advanceUntilIdle()
+        assertTrue(c.state.value.items.single { it.threadId == target }.flagged)
+        done.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(c.state.value.items.none { it.flagged })
+    }
+
+    /** The question before a deletion: while it is open the mail may get another category. */
+    @Test
+    fun `mail that went to another tab during the question is deleted there too`() = runTest {
+        val inbox = inbox()
+        val c = trips()
+        val changes = RowChanges(c) { MailNav() }
+        c.setTab(withTrips.first())
+        advanceUntilIdle()
+        c.setTab(withTrips.tab("trips"))
+        advanceUntilIdle()
+        changes.act(RowAction.Trash, setOf("t399"))
+        inbox.mails = inbox.mails.map { if (it.id == 399L) it.copy(category = "work") else it }
+        c.refresh(userInitiated = false)
+        advanceUntilIdle()
+        assertFalse("t399" in c.ids)
+        changes.confirm()
+        inbox.archive("t399")
+        advanceUntilIdle()
+        assertEquals(listOf(listOf("t399") to ThreadAction.Trash), source.batches)
+        c.setTab(withTrips.first())
+        assertFalse("t399" in c.ids)
+        advanceUntilIdle()
+        assertFalse("t399" in c.ids)
     }
 }

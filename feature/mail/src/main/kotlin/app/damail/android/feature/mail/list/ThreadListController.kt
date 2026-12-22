@@ -4,6 +4,7 @@ import app.damail.android.core.model.ThreadPage
 import app.damail.android.core.model.ThreadSummary
 import app.damail.android.core.ui.navigation.MailFilter
 import app.damail.android.feature.mail.data.PAGE_SIZE
+import app.damail.android.feature.mail.data.SortedPage
 import app.damail.android.feature.mail.data.ThreadQuery
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -68,6 +69,13 @@ class ThreadListController(
 
     /** The same mailbox's other tabs (and unread-only variants) as they were left. */
     private val parked = HashMap<Pair<InboxTab, Boolean>, ThreadListState>()
+
+    /**
+     * Conversations an action has taken out of the lists, with the number of the last request for a page that may have been
+     * answered before it. In a list of several searches a conversation can come up again further down, where it is older.
+     */
+    private val leaving = HashMap<String, Int>()
+    private var requests = 0
 
     init {
         if (autoLoad) load()
@@ -185,9 +193,15 @@ class ThreadListController(
             }
     }
 
+    private suspend fun readPage(q: ThreadQuery, cursor: String?): SortedPage {
+        val number = ++requests
+        val page = source.page(q, cursor)
+        return page.without(leaving.filterValues { number <= it }.keys)
+    }
+
     /** Fetches and merges the first page. Returns the failure, or null on success (or when superseded). */
     private suspend fun fetchFirst(gen: Int, q: ThreadQuery): Throwable? = try {
-        val page = source.page(q, null)
+        val page = readPage(q, null)
         if (gen == generation) change { mergePage(it, page, first = true) }
         null
     } catch (e: CancellationException) {
@@ -264,7 +278,7 @@ class ThreadListController(
                 try {
                     while (true) {
                         val cursor = _state.value.nextCursor ?: break
-                        val page = source.page(q, cursor)
+                        val page = readPage(q, cursor)
                         if (gen != generation) return@launch
                         // A refresh moved the place to continue meanwhile: this page is not the next one any more.
                         if (_state.value.nextCursor != cursor) {
@@ -348,6 +362,7 @@ class ThreadListController(
         // another category. The answer was about the mail, so it counts all the same.
         val targets = here + asked.filter { a -> here.none { it.threadId == a.threadId } }
         if (targets.isEmpty()) return
+        val lists = parked + (before.key to before)
         change { it.copy(items = effect(it.items, ids), selected = emptySet(), selectMode = false) }
         // The other tabs hold the same threads.
         parked.entries.forEach { it.setValue(it.value.copy(items = effect(it.value.items, ids))) }
@@ -356,6 +371,8 @@ class ThreadListController(
         val q = query()
         // Merged copies (same mail in several mailboxes) are handled together with their representative.
         val threadIds = targets.flatMap { listOf(it.threadId) + it.copyThreadIds }.distinct()
+        val leaves = effect(targets, ids).isEmpty()
+        if (leaves) threadIds.forEach { leaving[it] = Int.MAX_VALUE }
         scope.launch {
             val failure =
                 try {
@@ -366,12 +383,18 @@ class ThreadListController(
                 } catch (e: Exception) {
                     e
                 }
+            if (leaves) threadIds.forEach { if (failure == null) leaving[it] = requests else leaving.remove(it) }
             if (failure != null) {
                 parked.clear()
                 // Only restore the snapshot when nothing else changed the rows meanwhile; otherwise resync.
                 if (version == mine) {
                     change { it.copy(items = before.items, nextCursor = before.nextCursor, readTo = before.readTo) }
                 } else {
+                    // A refresh reads the top of the list only: further down the rows are put back from what they were.
+                    lists[_state.value.key]?.takeIf { it.filter == _state.value.filter }?.let { list ->
+                        val rows = list.items.filter { it.threadId in ids }
+                        change { it.copy(items = undo(it.items, rows, effect(rows, ids))) }
+                    }
                     refresh(userInitiated = false)
                 }
                 _events.trySend(ListEvent.Failed(failure))
