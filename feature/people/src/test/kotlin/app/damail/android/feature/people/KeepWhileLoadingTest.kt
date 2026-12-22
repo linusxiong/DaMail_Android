@@ -21,7 +21,10 @@ class KeepWhileLoadingTest {
 
     private fun TestScope.collect() {
         backgroundScope.launch {
-            source.keepWhileLoading({ it.rows == null }, { state, before -> state.copy(rows = before.rows) }, millis = 400).collect { seen += it }
+            source.keepWhileLoading({ it.rows == null }, { state, before -> state.copy(rows = before.rows) }, millis = 400).collect {
+                seen +=
+                    it
+            }
         }
         runCurrent()
     }

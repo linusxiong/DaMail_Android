@@ -124,7 +124,11 @@ class ComposeFormSmokeTest {
 
     @Test
     fun `a page that comes back is where it was`() {
-        val (vm, _) = viewModel(draft { copy(subject = "Hello", bodyHtml = List(60) { "<p>Line $it</p>" }.joinToString(""), quoteText = "The end") })
+        val (vm, _) = viewModel(
+            draft {
+                copy(subject = "Hello", bodyHtml = List(60) { "<p>Line $it</p>" }.joinToString(""), quoteText = "The end")
+            },
+        )
         val restoring = StateRestorationTester(rule)
         restoring.setContent { Page(vm) }
         rule.onNodeWithText("The end").performScrollTo()

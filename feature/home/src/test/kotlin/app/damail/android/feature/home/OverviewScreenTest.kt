@@ -95,7 +95,9 @@ class OverviewScreenTest {
     @Test
     @Config(qualifiers = "w411dp-h600dp-xxhdpi")
     fun `a refresh that fails says so above the numbers`() {
-        var state by mutableStateOf(OverviewUiState(stats = stats().copy(accounts = emptyList()), overview = overview(), refreshing = false))
+        var state by mutableStateOf(
+            OverviewUiState(stats = stats().copy(accounts = emptyList()), overview = overview(), refreshing = false),
+        )
         compose.setContent {
             CompositionLocalProvider(LocalNavigator provides Navigator(NavBackStack().also { it.add(Route.Main) })) {
                 DamailTheme { Scaffold { OverviewScreen(state, bottomInset = 0.dp, onRefresh = {}, onRetry = {}, onOpen = {}) } }
