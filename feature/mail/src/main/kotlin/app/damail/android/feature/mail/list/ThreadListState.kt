@@ -37,6 +37,8 @@ data class ThreadListState(
      */
     val readTo: RowPosition? = null,
     val phase: ListPhase = ListPhase.Loading,
+    /** The device has been asked for a copy. Until then, a few milliseconds, a list without rows is not worth a spinner. */
+    val lookedUp: Boolean = false,
     /** The first request has been answered (or failed), so [nextCursor] is worth following. */
     val settled: Boolean = false,
     /** A pull-to-refresh is running (drives the indicator). */

@@ -166,7 +166,9 @@
   它的作用域被取消，上传的结果被丢弃，报告停在「未发送」，没有任何报错（模拟器上第一次发送就这样「失败」，日志里没有请求）。
   规则：上传、写入这类动作放在应用作用域（`graph.appScope`），状态记录用 `NonCancellable`（`CrashReporter.upload`，有测试）；弹窗回调不依赖弹窗自己的组合作用域。
 - **`LazyColumn` 里先存在的项会成为滚动锚点。** 详情页数据没到时只有末尾间距项（key `end`），数据到了在它前面插入内容，列表为保持该项位置，页面一打开就滚到最底。
-  规则：依赖数据的页面，末尾间距项和内容同在 `if (data != null)` 里；`StateFlow` 的初始值尽量从内存里已有的数据算出，别先给空。
+  搜索页也中过：快捷筛选先在，「最近搜索」从数据库读到后插在它上面，键盘弹出时整组被顶到屏幕外，看起来像没有历史。
+  规则：依赖数据的页面，末尾间距项和内容同在 `if (data != null)` 里；`StateFlow` 的初始值尽量从内存里已有的数据算出，别先给空。「还没读到」用 `null` 和「没有」分开，
+  没读到时一组都不放（`SearchUiState.history`，测试 `SearchScreenTest`）。
 - **`PageScaffold(largeTitle = false)` 曾经把整页的上滑吞掉。** 内容容器无条件挂了 `nestedScroll(MiuixScrollBehavior().nestedScrollConnection)`，
   但 `SmallTopAppBar` 没有拿到这个 behavior，它的 `heightOffsetLimit` 一直是默认的 `-Float.MAX_VALUE`：`onPreScroll` 把每次上滑都当成
   「折叠标题栏」消费掉，内容拿到 0。阅读页（纯文本邮件也不能向下滚）、邮件源码、写信等所有 `largeTitle = false` 的可滚动页面都中招。

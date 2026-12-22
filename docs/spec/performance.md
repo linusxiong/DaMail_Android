@@ -19,7 +19,16 @@
 ## 列表
 - `LazyColumn` 的每个 item 必须给原始类型的 `key` 和 `contentType`。
 - 不在 item 里读 `CompositionLocal`、不在 item 里收集 Flow、不在 item 里 `LaunchedEffect`。
-- 多选状态用 `Set` 放在一个 `State` 里，item 通过 `() -> Boolean` 读取。
+- 行要的东西按值传：是否选中传 `Boolean`；导航数据（账户、计数、同步时间）每个事件都是新实例，只把行里用到的名字和颜色取成
+  `data class` 再传。
+- 行里不读「由父级状态算出来的 `derivedStateOf`」：派生值没变，但只要它的来源在同一次重组里变了，读它的作用域就被标记为失效，父级再调用到它时
+  不会跳过（Compose 1.13 的 `addRecomposeScope`），结果每次翻页、选中一行，所有可见行都重组。传值，或用 `rememberUpdatedState`。
+- 页面顶层不整个读列表状态：翻页、刷新只该重组列表，顶栏和工具栏用按值比较的那一小部分（`MailListScreen` 的 `ListPage`）。
+- 行的位移动画只改放置位置。逐帧改宽度会让每行的全部文字逐帧重新排版；宽度只在动画的一端换一次。
+- 所有行都有的图标共用一个 `Painter`：每个 `Icon(ImageVector)` 会各自栅格化一张位图。
+- 换到一个没看过的列表时，手里已有的行先用上（只看未读：已加载的行里筛；「主要」：整个收件箱里筛），服务器的回答再合并进来。
+  没有行时先问本机缓存，问过了还没有才画加载圈（`ThreadListState.lookedUp`）：几毫秒的等待不值得闪一下。
+- 重组次数用 `Recompositions`（`feature/mail` 测试，读 Compose 编译器的 trace 标记）固定，见 `MailListRecompositionTest`。
 - 日期格式化器等重对象 `remember` 或放在顶层。
 
 ## 线程
