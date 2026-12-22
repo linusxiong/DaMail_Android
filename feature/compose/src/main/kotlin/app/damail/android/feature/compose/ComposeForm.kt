@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -102,6 +103,8 @@ internal fun ComposeForm(
         Column(
             Modifier
                 .fillMaxSize()
+                // A field that got the cursor before [FirstFocus] ran keeps it.
+                .onFocusChanged { if (it.hasFocus) onFocusTaken() }
                 .imePadding()
                 .verticalScroll(scroll)
                 .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()),

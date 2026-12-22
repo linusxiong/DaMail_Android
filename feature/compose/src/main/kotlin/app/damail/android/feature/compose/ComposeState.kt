@@ -102,6 +102,9 @@ internal sealed interface ComposeUiState {
     ) : ComposeUiState {
         val editable: Boolean get() = status.editable && send is SendPhase.Idle
         val uploading: Boolean get() = uploads.any { it.error == null }
+
+        /** A blank mail, as the "new mail" button makes it: not a reply or forward, and to nobody yet. */
+        val startsEmpty: Boolean get() = mode == ComposeMode.New && to.isEmpty()
         val signature: String? get() = signatures[accountId]
 
         fun recipients(field: RecipientField): List<Address> = when (field) {

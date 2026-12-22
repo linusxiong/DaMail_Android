@@ -2,6 +2,8 @@ package app.damail.android.feature.compose
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -65,6 +67,9 @@ import java.time.ZoneId
 import app.damail.android.core.ui.R as CoreR
 
 private const val ADDRESS_BOOK_PAGE = 100
+
+/** miuix's bottom sheet takes 450 ms to close. */
+private const val SHEET_CLOSES_MS = 500
 
 private const val STAGE_HEADER = 0
 private const val STAGE_TEXT = 1
@@ -131,6 +136,13 @@ internal fun ComposePage(
     // A mail started here opens with the cursor in it, as in Mail; an existing draft opens for reading. Only once: the form is
     // rebuilt when the server's copy is loaded again (after an undo), and that must not raise the keyboard.
     var focusTaken by rememberSaveable { mutableStateOf(false) }
+    // A reply, a forward and a contact's "write" come from a sheet that is still closing here, and miuix puts the keyboard
+    // away once a sheet is gone, whoever raised it: the first field has to wait for that. Timed in frames, like the sheet.
+    var sheetClosed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        animate(0f, 1f, animationSpec = tween(SHEET_CLOSES_MS)) { _, _ -> }
+        sheetClosed = true
+    }
     var overlay by rememberSaveable { mutableStateOf<Overlay?>(null) }
     var picking by rememberSaveable { mutableStateOf<RecipientField?>(null) }
     val focus = LocalFocusManager.current
@@ -194,7 +206,7 @@ internal fun ComposePage(
                         form = form,
                         padding = padding,
                         complete = stage >= STAGE_TEXT,
-                        takeFocus = !focusTaken && vm.startedHere,
+                        takeFocus = !focusTaken && vm.startedHere && (sheetClosed || state.startsEmpty),
                         onFocusTaken = { focusTaken = true },
                         onOpenThread = onOpenThread,
                         onPickFrom = { show(Overlay.From) },
