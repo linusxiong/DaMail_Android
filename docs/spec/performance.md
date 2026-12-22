@@ -7,7 +7,8 @@
   允许分析（`profileable`），可以和其他版本同时安装。`tools/gradlew-locked :app:assemblePerf`。
 - 帧时间用 `tools/perf/frames.py`（按脚本滑动、点按，读 `dumpsys gfxinfo`，给出各百分位和错过期限的帧数）。改前改后各量一次，数字写进提交说明；
   需要看卡在哪里时用 `perfetto` 抓取（`sched gfx view` 加 `--app`）。
-- 计划：为冷启动和收件箱滚动生成 Baseline Profile（需要设备/模拟器，见 [release.md](release.md)）。
+- 预编译的效果要单独量：安装后代码只解释执行加 JIT。`adb shell cmd package compile -m speed-profile -f <包名>` 模拟系统空闲时按配置文件的编译，
+  `cmd package compile --reset <包名>` 回到刚安装的状态。改前改后用同一种状态比较。Baseline Profile 的生成见 [release.md](release.md)。
 - `-PcomposeReports=true` 生成 Compose 编译报告，用于排查。
 
 ## 状态与稳定性
