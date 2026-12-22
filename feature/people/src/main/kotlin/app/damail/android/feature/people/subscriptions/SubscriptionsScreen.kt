@@ -166,8 +166,10 @@ internal fun SubscriptionsContent(
                         }
 
                         else -> {
-                            if (failure != null) {
-                                item(key = "refresh-error", contentType = "error-line") { ErrorLine(failure.userMessage(), onRetry) }
+                            // Always there, empty or not: a list keeps its first row in place, so a row added above it would be
+                            // behind the title.
+                            item(key = "refresh-error", contentType = "error-line") {
+                                failure?.let { ErrorLine(it.userMessage(), onRetry) }
                             }
                             if (items.isEmpty()) {
                                 item(key = "empty", contentType = "empty") {

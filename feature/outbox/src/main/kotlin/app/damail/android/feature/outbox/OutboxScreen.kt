@@ -134,8 +134,9 @@ internal fun OutboxList(state: OutboxUiState, padding: PaddingValues, calls: Row
         state = list,
         contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp),
     ) {
-        state.actionError?.let { error ->
-            item(key = ERROR_KEY, contentType = HEADER_TYPE) {
+        // Always there, empty or not: a list keeps its first row in place, so a row added above it would be behind the title.
+        item(key = ERROR_KEY, contentType = HEADER_TYPE) {
+            state.actionError?.let { error ->
                 Text(
                     error.userMessage(),
                     color = MiuixTheme.colorScheme.error,

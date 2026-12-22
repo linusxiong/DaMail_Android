@@ -171,8 +171,10 @@ internal fun ContactsContent(
                         }
 
                         else -> {
-                            if (state.error != null) {
-                                item(key = "refresh-error", contentType = "error-line") { ErrorLine(state.error.userMessage(), onRetry) }
+                            // Always there, empty or not: a list keeps its first row in place, so a row added above it would be
+                            // behind the title.
+                            item(key = "refresh-error", contentType = "error-line") {
+                                state.error?.let { ErrorLine(it.userMessage(), onRetry) }
                             }
                             if (contacts.isEmpty()) {
                                 item(key = "empty", contentType = "empty") { InlineEmpty(stringResource(emptyText(state))) }

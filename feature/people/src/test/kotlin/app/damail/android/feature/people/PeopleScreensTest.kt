@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -39,6 +40,7 @@ import app.damail.android.feature.people.subscriptions.SubscriptionsUiState
 import app.damail.android.feature.people.subscriptions.openRate
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -108,6 +110,16 @@ class PeopleScreensTest {
         compose.onNodeWithText("p00").assertDoesNotExist()
         state = page(people.reversed(), ContactQuery(sort = ContactSort.Recent))
         compose.onNodeWithText("p59").assertIsDisplayed()
+    }
+
+    @Test fun `a refresh that fails says so above the rows`() {
+        val rows = Array(60) { Fixtures.contact("p$it@example.com", if (it == 0) "Ann" else null) }
+        val page = DamailJson.decodeFromString(ContactPage.serializer(), Fixtures.contacts(rows.size, *rows))
+        var state by mutableStateOf(ContactsUiState(ContactQuery(), page.items, page.total, refreshing = false))
+        show { ContactsContent(state, emptyFlow(), {}, { _, _ -> }, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}) }
+        val before = compose.onNodeWithText("Ann").getUnclippedBoundsInRoot().top
+        state = state.copy(error = IllegalStateException("down"))
+        assertTrue(compose.onNodeWithText("Ann").getUnclippedBoundsInRoot().top > before)
     }
 
     @Test fun `the sort menu keeps the not-analyzed filter while the order changes`() {

@@ -1,6 +1,9 @@
 package app.damail.android.feature.home
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -87,6 +90,22 @@ class OverviewScreenTest {
         val half = compose.onNodeWithText("Inbox unread").onTile()
         val full = compose.onNodeWithText("Risky unread").onTile()
         assertTrue("half $half full $full", full > half * 2)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h600dp-xxhdpi")
+    fun `a refresh that fails says so above the numbers`() {
+        var state by mutableStateOf(OverviewUiState(stats = stats().copy(accounts = emptyList()), overview = overview(), refreshing = false))
+        compose.setContent {
+            CompositionLocalProvider(LocalNavigator provides Navigator(NavBackStack().also { it.add(Route.Main) })) {
+                DamailTheme { Scaffold { OverviewScreen(state, bottomInset = 0.dp, onRefresh = {}, onRetry = {}, onOpen = {}) } }
+            }
+        }
+        compose.onNodeWithText("Retry").assertDoesNotExist()
+        val before = compose.onNodeWithText("Inbox unread").getUnclippedBoundsInRoot().top
+        state = state.copy(error = IllegalStateException("down"))
+        // The list keeps its first row where it is when another one is put above it: the message would be behind the title.
+        assertTrue(compose.onNodeWithText("Inbox unread").getUnclippedBoundsInRoot().top > before)
     }
 
     /** Width of the clickable tile a label belongs to (tiles merge their texts into one node). */

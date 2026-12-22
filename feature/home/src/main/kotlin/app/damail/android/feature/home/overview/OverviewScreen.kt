@@ -133,8 +133,9 @@ private fun OverviewList(state: OverviewUiState, today: LocalDate, padding: Padd
     val listState = rememberLazyListState()
     ScrollToTopOnTabReselect(listState)
     LazyColumn(state = listState, contentPadding = padding) {
-        if (state.error != null || broken.isNotEmpty()) {
-            item(key = "alerts", contentType = "alerts") { Alerts(state.error?.userMessage(), broken, onRetry, onOpen) }
+        // Always there, empty or not: a list keeps its first row in place, so a row added above it would be behind the title.
+        item(key = "alerts", contentType = "alerts") {
+            if (state.error != null || broken.isNotEmpty()) Alerts(state.error?.userMessage(), broken, onRetry, onOpen)
         }
         item(key = "tiles", contentType = "tiles") { TileGrid(tiles) }
         if (report?.summary != null) {
