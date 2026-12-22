@@ -10,6 +10,9 @@
 
 不为 Activity、纯布局、DI 配置写单元测试。依赖 Android 框架或网络的类先抽接口、在测试里用 Fake。
 
+没有设备时也能看到页面：临时写一个 Robolectric 测试，加 `@GraphicsMode(GraphicsMode.Mode.NATIVE)` 和 `@Config(sdk = [32], qualifiers = "zh-rCN-w411dp-h891dp-xhdpi", fontScale = …)`，
+`compose.onRoot().captureToImage()` 存成 PNG（深浅色、中英文、大字体、拖到一半都行，不画模糊）。文字宽度也是真的，默认的 LEGACY 模式里几乎为 0。看完删掉，不提交；动画、震动、玻璃仍要在真机上看。
+
 ## 测试数据
 - **只用合成数据**。fixture 里的地址用 `example.com` / `local.test`，主题和正文自拟。
 - 禁止把真实实例返回的任何内容（主题、地址、正文、ID 对应关系）写进仓库。
