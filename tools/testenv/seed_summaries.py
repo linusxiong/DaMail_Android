@@ -47,9 +47,10 @@ def text(value):
     return "'" + value.replace("'", "''") + "'"
 
 
-def main():
+def write(mails):
+    """Categories, facts and summaries for [mails] (same shape as MAILS) into the database."""
     empty = {"codes": [], "amounts": [], "dueDate": None, "trackingNumbers": [], "actionItems": []}
-    for subject, (category, facts, summaries) in MAILS.items():
+    for subject, (category, facts, summaries) in mails.items():
         ids = psql(
             f"select id from messages where thread_id = (select thread_id from messages where subject = {text(subject)} "
             "order by date desc limit 1) order by date, id"
@@ -59,10 +60,11 @@ def main():
             psql(
                 "insert into message_insights (message_id, category, priority, summary, needs_reply, extracted, model) values "
                 f"({int(mid)}, '{category}', 'normal', {text(summary)}, false, {extracted}::jsonb, 'test') "
-                "on conflict (message_id) do update set summary = excluded.summary, extracted = excluded.extracted"
+                "on conflict (message_id) do update set category = excluded.category, summary = excluded.summary, "
+                "extracted = excluded.extracted"
             )
         print(subject, "->", len(ids), "messages")
 
 
 if __name__ == "__main__":
-    main()
+    write(MAILS)

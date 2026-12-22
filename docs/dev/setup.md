@@ -15,6 +15,7 @@ python3 tools/testenv/seed_reader.py   # 阅读页测试邮件：附件、内嵌
 python3 tools/testenv/seed_drawer.py   # 邮件页抽屉：二十多个标签（含长名）、分类计数、多个邮箱（含一个失败的）、自定义文件夹；可只跑 --accounts/--folders/--labels/--categories
 python3 tools/testenv/seed_outbox.py   # 发件箱每种状态各一封（草稿带附件、待审批、定时、失败、已拒绝、已发送）和 alice 的签名；失败的那封需要先跑 seed_drawer.py --accounts
 python3 tools/testenv/seed_summaries.py   # 给几封邮件写入 AI 摘要和提取的信息（直接写库，测试实例没有 AI）；先跑 seed_reader.py 并同步
+python3 tools/testenv/seed_showcase.py     # 商店和 README 截图用的邮件；同步后加 --insights 再跑一次，写入分类和摘要
 docker compose -f tools/testenv/docker-compose.yml down -v   # 清空
 ```
 | 项 | 值 |

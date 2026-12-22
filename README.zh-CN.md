@@ -6,21 +6,21 @@
 
 <p>
   <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/1.png" width="30%" alt="收件箱">
-  <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/2.png" width="30%" alt="侧边栏">
+  <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/2.png" width="30%" alt="邮箱">
   <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/3.png" width="30%" alt="阅读">
   <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/4.png" width="30%" alt="AI 助手">
   <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/5.png" width="30%" alt="概览">
-  <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/6.png" width="30%" alt="深色模式">
+  <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/6.png" width="30%" alt="深色模式下的收件箱分类">
 </p>
 
 ## 功能
 
-- 统一收件箱，Gmail 式侧边栏切换视图、分类、标签和邮箱
+- 统一收件箱，分类标签可以用 AI 分类和标签自己组合；返回一步就是邮箱、视图和文件夹
 - AI 摘要、翻译、钓鱼提醒、AI 助手
 - 富文本写信、附件、定时发送、撤销发送
 - 概览、统计、日报周报、订阅管理
 - 支持 Cloudflare Access 等访问网关
-- miuix 界面、液态玻璃底栏、深色模式
+- 参照 Apple 邮件的界面，用 miuix 实现：液态玻璃工具栏，浅色与深色
 
 ## 下载
 

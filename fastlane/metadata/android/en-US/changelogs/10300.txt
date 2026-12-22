@@ -1,0 +1,1 @@
+New design modelled on Apple's Mail on every screen: full-width reading, mailboxes page, swipe buttons. Compose your own inbox categories from AI categories and labels. The app asks before deleting and other important actions. Mail text appears sooner and pages open more smoothly.

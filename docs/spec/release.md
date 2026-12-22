@@ -19,6 +19,8 @@ PR 与推送到 main/dev 时：格式检查（spotless）→ Android Lint → �
 CI 和发布流程都在 `assembleRelease` 之后运行 `tools/check-release-signatures.py <apk> <mapping.txt>`：逐个检查 Retrofit 方法的
 泛型签名，R8 把其中的类型改成 `Object` 就失败（这类问题只在 release 包出现，单元测试和调试版都发现不了）。
 
+界面有变化时重拍截图：模拟器（1216×2640）、release 包、`seed_showcase.py` 的合成邮件、演示模式状态栏，中英文各 6 张，放进 `fastlane/metadata/android/*/images/phoneScreenshots/`（README 也用它们）。
+
 发版前手动检查：release 包装到模拟器（本地测试实例），走一遍登录、列表批量操作（已读、加星、归档）、阅读页操作、概览、设置。
 
 需要的仓库 Secrets：

@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-22
+
 - New design, modelled on Apple's Mail (ADR 0028). Every screen follows it, in light and dark:
   - **Reading**: the mail takes the full width of the screen, without a card or side margins around it. Previous and next are at the top,
     delete, archive, move and reply in a floating toolbar at the bottom; "Reply" opens a sheet with everything else.

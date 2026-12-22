@@ -6,21 +6,21 @@ Native Android client for [DaMail](https://github.com/gopkg-dev/damail), the sel
 
 <p>
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="30%" alt="Inbox">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="30%" alt="Sidebar">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="30%" alt="Mailboxes">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="30%" alt="Reading">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="30%" alt="AI assistant">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="30%" alt="Overview">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="30%" alt="Dark mode">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="30%" alt="Inbox categories in dark mode">
 </p>
 
 ## Features
 
-- Unified inbox with a Gmail-style sidebar for views, categories, labels and mailboxes
+- Unified inbox with category tabs you compose yourself from AI categories and labels; mailboxes, views and folders one step back
 - AI summaries, translation, phishing warnings and an AI assistant
 - Rich-text compose, attachments, scheduled send and undo send
 - Overview, analytics, daily and weekly reports, subscription management
 - Works behind access gateways such as Cloudflare Access
-- miuix design, liquid-glass tab bar, dark mode
+- Design modelled on Apple Mail, built with miuix: liquid-glass bars, light and dark
 
 ## Download
 
