@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.damail.android.core.model.AssistantEffort
+import app.damail.android.core.ui.component.glass.GlassDefaults
 import app.damail.android.core.ui.theme.DamailIcons
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -101,12 +102,19 @@ internal fun ModelMenu(
         modifier = modifier,
         maxHeight = MENU_MAX_HEIGHT,
         collapseOnSelection = true,
+        cornerRadius = BUTTON_HEIGHT / 2,
+        minHeight = BUTTON_HEIGHT,
+        minWidth = BUTTON_WIDTH,
     ) {
         Icon(DamailIcons.Tune, contentDescription = stringResource(R.string.assistant_model))
     }
 }
 
 private val MENU_MAX_HEIGHT = 420.dp
+
+/** Both menus sit in one glass capsule of the top bar; the size of its icons elsewhere. */
+private val BUTTON_WIDTH = 48.dp
+private val BUTTON_HEIGHT = GlassDefaults.BarButton
 
 /** Top bar action of an existing conversation: rename and delete, same wording as the list's long-press menu. */
 @Composable
@@ -117,7 +125,14 @@ internal fun ChatMenu(onRename: () -> Unit, onDelete: () -> Unit, modifier: Modi
         remember(rename, delete, onRename, onDelete) {
             listOf(DropdownEntry(listOf(DropdownItem(rename, onClick = onRename), DropdownItem(delete, onClick = onDelete))))
         }
-    OverlayIconDropdownMenu(entries = entries, modifier = modifier, collapseOnSelection = true) {
+    OverlayIconDropdownMenu(
+        entries = entries,
+        modifier = modifier,
+        collapseOnSelection = true,
+        cornerRadius = BUTTON_HEIGHT / 2,
+        minHeight = BUTTON_HEIGHT,
+        minWidth = BUTTON_WIDTH,
+    ) {
         Icon(DamailIcons.More, contentDescription = stringResource(app.damail.android.core.ui.R.string.common_more))
     }
 }
