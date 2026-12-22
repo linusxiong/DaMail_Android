@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -34,11 +33,11 @@ import app.damail.android.core.ui.R
 import app.damail.android.core.ui.component.glass.GlassDefaults
 import app.damail.android.core.ui.component.glass.GradientBar
 import app.damail.android.core.ui.component.glass.LocalPageBackdrop
-import app.damail.android.core.ui.component.glass.rememberGlassBackdrop
+import app.damail.android.core.ui.component.glass.recordPage
+import app.damail.android.core.ui.component.glass.rememberPageBackdrop
 import app.damail.android.core.ui.navigation.LocalTabReselect
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.theme.LocalPageColor
-import com.kyant.backdrop.backdrops.layerBackdrop
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -125,7 +124,7 @@ fun PageScaffold(
         }
     }
     val pageColor = if (style == PageStyle.Plain) MiuixTheme.colorScheme.background else MiuixTheme.colorScheme.surface
-    val backdrop = if (blurBar) rememberGlassBackdrop(pageColor) else null
+    val backdrop = if (blurBar) rememberPageBackdrop(pageColor) else null
     Scaffold(
         modifier = modifier,
         containerColor = pageColor,
@@ -175,10 +174,7 @@ fun PageScaffold(
                     Modifier
                         .fillMaxSize()
                         .then(if (largeTitle) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier)
-                        // The empty graphicsLayer gives the content its own render node: layerBackdrop draws its content
-                        // twice (to the screen and into the recording), and with a layer in between each of those is a
-                        // cheap reference instead of running the content's draw code again.
-                        .then(if (backdrop != null) Modifier.layerBackdrop(backdrop).graphicsLayer { } else Modifier),
+                        .recordPage(backdrop),
                 ) {
                     content(padding)
                 }

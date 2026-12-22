@@ -22,6 +22,13 @@
 - 多选状态用 `Set` 放在一个 `State` 里，item 通过 `() -> Boolean` 读取。
 - 日期格式化器等重对象 `remember` 或放在顶层。
 
+## 玻璃与背景录制
+- 页面内容用 `rememberPageBackdrop()` 加 `Modifier.recordPage()` 录制，玻璃从它取样。Kyant 的玻璃只知道自己在屏幕上的位置，每次定位都重画并重新模糊；
+  `GlassSource` 只在玻璃相对**所在页面**移动时才重画。转场、切标签时玻璃和页面一起动，画面不变，一次都不用重画（`GlassRedrawTest`）。
+- 直接用 `rememberGlassBackdrop()` 加库自带的 `layerBackdrop` 仍然能用，但没有这层保护。
+- `drawBackdrop(...)` 的 Modifier 要 `remember`：它的元素从不相等，控件每重组一次就重建一次模糊和折射效果。
+- 真机验证看每帧重画了几层：抓 atrace（`gfx view`），数 RenderThread 上每个 `DrawFrames` 里的 `drawLayer`；每片玻璃占一到两层。
+
 ## 线程
 - 主线程不做 I/O、JSON 解析、HTML 处理；仓库内部 `withContext(Dispatchers.IO/Default)`。
 - Debug 构建开启 StrictMode（日志惩罚），新代码不得引入违规。

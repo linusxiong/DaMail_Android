@@ -17,7 +17,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -27,7 +26,8 @@ import app.damail.android.core.ui.component.glass.GlassTab
 import app.damail.android.core.ui.component.glass.GlassTabBar
 import app.damail.android.core.ui.component.glass.GlassTabBarDefaults
 import app.damail.android.core.ui.component.glass.LocalPageBackdrop
-import app.damail.android.core.ui.component.glass.rememberGlassBackdrop
+import app.damail.android.core.ui.component.glass.recordPage
+import app.damail.android.core.ui.component.glass.rememberPageBackdrop
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.LocalTabReselect
 import app.damail.android.core.ui.navigation.MainTab
@@ -37,7 +37,6 @@ import app.damail.android.feature.assistant.AssistantTab
 import app.damail.android.feature.home.HomeTab
 import app.damail.android.feature.mail.MailTab
 import app.damail.android.feature.settings.SettingsTab
-import com.kyant.backdrop.backdrops.layerBackdrop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import top.yukonga.miuix.kmp.basic.Icon
@@ -63,18 +62,13 @@ fun MainScreen() {
     val pagerState = rememberPagerState(initialPage = navigator.tab.ordinal) { tabs.size }
     FollowSelectedTab(pagerState, navigator.tab)
     val preloaded = rememberPreloadedPages(tabs.size - 1)
-    val backdrop = rememberGlassBackdrop()
+    val backdrop = rememberPageBackdrop()
     val navigationBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val inset = GlassTabBarDefaults.occupied(navigationBarInset)
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(
             state = pagerState,
-            modifier =
-            Modifier
-                .fillMaxSize()
-                // The empty graphicsLayer gives the pages one render node that the recording references
-                // instead of drawing them a second time.
-                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop).graphicsLayer { } else Modifier),
+            modifier = Modifier.fillMaxSize().recordPage(backdrop),
             beyondViewportPageCount = preloaded,
             userScrollEnabled = false,
             overscrollEffect = null,
