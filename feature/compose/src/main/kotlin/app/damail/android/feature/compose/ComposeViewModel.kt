@@ -487,7 +487,10 @@ internal class ComposeViewModel(
     }
 
     private fun edited() {
-        if (ready()?.editable != true) return
+        val ready = ready()
+        if (ready?.editable != true) return
+        // Writing something answers "subject and body are empty". Other messages stay: typing says nothing about them.
+        if (ready.message == ComposeMessage.EmptyMail && refusal(ready) == null) dismissMessage()
         touched = true
         saver.markDirty()
     }

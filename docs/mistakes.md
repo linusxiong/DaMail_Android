@@ -221,6 +221,10 @@
   最后一个发布的赢，滑动中两页错开时也只有一页的画面。规则：标签栏用对整个 pager 的一份录制；页面各自的录制只给自己的顶栏。
 - **`ThreadScreen` 的回复按钮在每封邮件的正文里，长邮件要滚到底才能点。** 改成悬浮工具条（`PageScaffold(bottomToolbar=)`）之后，Snackbar 也要抬到条的上方（用 `content` 收到的底部 padding）；
   这一页有 WebView，条**不能取样**（`blurBar = false` 时玻璃只画色、高光、阴影）。
+- **玻璃的颜色要在绘制时从状态读，不能只靠换一个新的修饰符。** `Modifier.glass` 把颜色放进 `remember` 的键，颜色一变就换新修饰符；
+  高版本系统上 Kyant 的玻璃更新后不会自己重画（API 35 测得重画 0 次，API 32 是 1 次），发送、筛选、完成这些按钮生效后一直是灰的。以前每次定位都重画，
+  把这个问题盖住了，省掉多余的重画后才露出来。规则：`rememberUpdatedState(color)`，在 `onDrawSurface` 里读 `.value`；减少重画之后，
+  逐一检查**原地变样**的控件；玻璃的重画测试在 API 32 和 35 上各跑一遍（`GlassRedrawTest`）。
 - **玻璃效果的取样源只录页面内容，不能包含画它的栏。** 把 `layerBackdrop` 套在整页（含顶栏）上，栏会取样到自己上一帧的画面。
   规则：`layerBackdrop` 只加在内容容器上，栏是它的兄弟；多个栏共用一份录制（`GlassBackdropHost`），不要各录一份。
 

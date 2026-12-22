@@ -127,8 +127,9 @@ fun GlassTabBar(
     val colors = MiuixTheme.colorScheme
     val accentColor = colors.primary
     val tabColor = colors.onSurface
-    val containerColor = if (glass) colors.surfaceContainer.copy(alpha = 0.4f) else colors.surfaceContainer
-    val indicatorColor = if (dark) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.1f)
+    // Read while drawing: a new modifier alone does not draw the glass again (docs/mistakes.md).
+    val containerColor by rememberUpdatedState(if (glass) colors.surfaceContainer.copy(alpha = 0.4f) else colors.surfaceContainer)
+    val indicatorColor by rememberUpdatedState(if (dark) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.1f))
 
     val tabsBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current

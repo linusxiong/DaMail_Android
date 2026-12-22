@@ -1,10 +1,11 @@
 package app.damail.android.core.ui.component.glass
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -65,11 +66,13 @@ private fun List<Pair<Float, Float>>.vertical(color: Color): Brush =
 @Composable
 fun GradientBar(backdrop: Backdrop?, surface: Color, modifier: Modifier = Modifier, bar: @Composable () -> Unit) {
     val source = if (backdrop != null) rememberGlassSource(backdrop) else null
+    val stops = if (source != null) GradientBarStops.BlurScrim else GradientBarStops.Flat
+    // Read while drawing: a new modifier alone does not draw the glass again (docs/mistakes.md).
+    val scrim = rememberUpdatedState(remember(stops, surface) { stops.vertical(surface) })
     val bandModifier =
-        remember(source, surface) {
+        remember(source) {
             if (source != null) {
                 val mask = GradientBarStops.BlurMask.vertical(Color.Black)
-                val scrim = GradientBarStops.BlurScrim.vertical(surface)
                 Modifier
                     .drawPlainBackdrop(
                         backdrop = source,
@@ -78,11 +81,11 @@ fun GradientBar(backdrop: Backdrop?, surface: Color, modifier: Modifier = Modifi
                         onDrawSurface = {
                             // The bar's layer is offscreen: DstIn fades what is drawn so far (the blurred copy).
                             drawRect(mask, blendMode = BlendMode.DstIn)
-                            drawRect(scrim)
+                            drawRect(scrim.value)
                         },
                     ).then(source.tracker)
             } else {
-                Modifier.background(GradientBarStops.Flat.vertical(surface))
+                Modifier.drawBehind { drawRect(scrim.value) }
             }
         }
     Layout(

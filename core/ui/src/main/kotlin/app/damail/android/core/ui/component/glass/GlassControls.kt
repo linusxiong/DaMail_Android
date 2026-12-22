@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -106,8 +107,10 @@ fun Modifier.glass(
     val source = rememberGlassSource(backdrop ?: emptyBackdrop())
     // The whole modifier is remembered: its elements never compare equal (the library wraps [shape] in a new object every
     // time), so building it again would build the blur and lens effects again with every recomposition of the control.
+    // The color is read while drawing: a new modifier alone does not draw the glass again (docs/mistakes.md).
+    val surface = rememberUpdatedState(container)
     val glass =
-        remember(source, shape, sampled, rim, container) {
+        remember(source, shape, sampled, rim) {
             Modifier
                 .drawBackdrop(
                     backdrop = source,
@@ -121,7 +124,7 @@ fun Modifier.glass(
                     },
                     highlight = if (rim) ({ Highlight.Default }) else null,
                     shadow = { PageShadow },
-                    onDrawSurface = { drawRect(container) },
+                    onDrawSurface = { drawRect(surface.value) },
                 ).then(source.tracker)
         }
     return this.then(glass)

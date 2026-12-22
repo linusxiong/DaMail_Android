@@ -261,6 +261,8 @@ class ComposeViewModelTest {
         advanceUntilIdle()
         assertEquals(ComposeMessage.EmptyMail, f.ready.message)
         assertTrue(api.sendRequests.isEmpty())
+        f.vm.onBody("Hi", "<p>Hi</p>")
+        assertNull(f.ready.message)
     }
 
     @Test
