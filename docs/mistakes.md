@@ -357,3 +357,10 @@
 - **检验「第一帧就在末尾」的测试，最后一行必须比屏幕高、并记录哪些行被组合过。** 最后一行比屏幕矮时，从「最后一行、偏移 0」开始也会被列表夹到末尾，
   把初始偏移改成 0 测试照样通过。规则：滚动类测试写完后故意弄坏实现（偏移 0、关掉跟随、去掉最小高度）确认会红；
   「从没显示过开头」用组合记录（`SideEffect` 里记 key）断言，不要只看最后的位置（后续效果会把位置纠正过来）。
+- **数「重画了几次」的测试用 `view.draw(Canvas(bitmap))`，次数永远偏多。** 位图画布没有 RenderNode，每一层每次都从头执行绘制代码，改没改都是红的。
+  规则：录进 `RenderNode("window").beginRecording()`，和真实窗口一样只重录失效的层（`GlassRedrawTest`）。Robolectric 的原生渲染编译不了玻璃和圆角的 AGSL
+  （`cannot swizzle value of type 'shader'`、`'color' is not a valid layout qualifier`），这类测试加 `sdk = [32]`，走没有 RuntimeShader 的分支。
+- **`mainClock.autoAdvance = false` 时，`runOnUiThread { 改状态 }` 之后直接推进时钟，界面不会变。** 快照的变更通知还在主线程队列里。
+  规则：改完先 `waitForIdle()`（时钟不会走），再 `advanceTimeBy`。
+- **从 trace 推断「哪个页面重组了」时，只看时间先后会认错页面。** 返回后 700 ms 的 41 ms 长帧先被当成收件箱列表重组，其实是首页：它在返回动画的最后一帧才重新进入组合。
+  规则：对照帧里的线索（`compose:pager`、`insertMovableContent`、`onForgotten`），再用一个只记录进入和离开组合的小测试跑一遍同样的导航。
