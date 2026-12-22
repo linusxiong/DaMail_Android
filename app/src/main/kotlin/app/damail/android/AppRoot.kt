@@ -14,7 +14,14 @@ import app.damail.android.core.data.session.SessionState
 import app.damail.android.core.ui.LocalAppGraph
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.MailFilter
+import app.damail.android.core.ui.navigation.MainTab
 import app.damail.android.core.ui.navigation.Navigator
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
+import app.damail.android.feature.settings.diagnostics.CrashReportPrompt
+import app.damail.android.feature.settings.notifications.NotificationPermissionPrompt
+import app.damail.android.feature.settings.update.UpdatePrompt
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.feature.assistant.assistantEntries
 import app.damail.android.feature.auth.AuthHost
@@ -45,7 +52,10 @@ fun AppRoot(pendingRoute: MutableStateFlow<Route?>) {
 private fun SignedInApp(pendingRoute: MutableStateFlow<Route?>) {
     // Like Mail on iOS: the app opens in the inbox, and going back from it leads to the mailbox list (the tabs).
     val backStack = rememberNavBackStack<Route>(Route.Main, Route.Mailbox(MailFilter()))
-    val navigator = remember(backStack) { Navigator(backStack) }
+    // Kept across activity recreation (dark mode, rotation, font size), like the back stack itself.
+    val savedTab = rememberSaveable { mutableStateOf(MainTab.Mail) }
+    val navigator = remember(backStack) { Navigator(backStack, savedTab.value) }
+    LaunchedEffect(navigator) { snapshotFlow { navigator.tab }.collect { savedTab.value = it } }
     val pending by pendingRoute.collectAsStateWithLifecycle()
     LaunchedEffect(pending) {
         pending?.let {
@@ -54,6 +64,12 @@ private fun SignedInApp(pendingRoute: MutableStateFlow<Route?>) {
         }
     }
     CompositionLocalProvider(LocalNavigator provides navigator) {
+        // Launch prompts live beside the pages, not on one of them: the app opens on the inbox, above the tabs (ADR 0028).
+        // Inside AuthHost, so never during the setup wizard.
+        NotificationPermissionPrompt()
+        CrashReportPrompt()
+        // Daily check for a new app version while in front, and the one-time "new version" dialog (ADR 0027).
+        UpdatePrompt()
         NavDisplay(backStack = backStack, onBack = navigator::pop) {
             // Back is the system gesture (predictive back), handled by NavDisplay.
             entry<Route.Main> { MainScreen() }

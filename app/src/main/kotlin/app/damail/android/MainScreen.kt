@@ -37,9 +37,6 @@ import app.damail.android.feature.assistant.AssistantTab
 import app.damail.android.feature.home.HomeTab
 import app.damail.android.feature.mail.MailTab
 import app.damail.android.feature.settings.SettingsTab
-import app.damail.android.feature.settings.diagnostics.CrashReportPrompt
-import app.damail.android.feature.settings.notifications.NotificationPermissionPrompt
-import app.damail.android.feature.settings.update.UpdatePrompt
 import com.kyant.backdrop.backdrops.layerBackdrop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -69,12 +66,6 @@ fun MainScreen() {
     val backdrop = rememberGlassBackdrop()
     val navigationBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val inset = GlassTabBarDefaults.occupied(navigationBarInset)
-    // One-time notification permission request after sign-in (Android 13+).
-    NotificationPermissionPrompt()
-    // After a crash: asks once whether to send the report (here, so never during the setup wizard).
-    CrashReportPrompt()
-    // Daily check for a new app version while in front, and the one-time "new version" dialog (ADR 0027).
-    UpdatePrompt()
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(
             state = pagerState,
