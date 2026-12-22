@@ -11,7 +11,6 @@
     <string name="people_write">Write</string>
     <string name="people_their_mail">Their mail</string>
     <string name="people_alias">Nickname</string>
-    <string name="people_alias_clear">Remove</string>
     <string name="people_ignored_added">Ignoring %1$s</string>
     <string name="people_ignored_added_removed">Ignoring %1$s. AI analyses removed: %2$d</string>
     <string name="people_ignored_removed">New mail from %1$s will be analyzed again</string>
@@ -41,7 +40,7 @@
     <string name="people_confirm_title">Unsubscribe from %1$s?</string>
     <string name="people_will_open">Opens %1$s</string>
     <string name="people_open_page">Open unsubscribe page</string>
-    <string name="people_outbox">Outbox</string>
+    <string name="people_outbox">View</string>
     <string name="people_search_clear">Clear</string>
     <string name="people_sort">Sort</string>
     <string name="people_filter">Filter</string>

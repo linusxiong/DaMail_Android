@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+- New design, modelled on Apple's Mail (ADR 0028). Every screen follows it, in light and dark:
+  - **Reading**: the mail takes the full width of the screen, without a card or side margins around it. Previous and next are at the top,
+    delete, archive, move and reply in a floating toolbar at the bottom; "Reply" opens a sheet with everything else.
+  - **Mailboxes**: the Mail tab starts with a page of inboxes, views and folders instead of the drawer. The app still opens on your inbox;
+    going back from it leads here. "Edit" hides the rows you do not need.
+  - **Message list**: category tabs (Primary, Transactions, Updates, Promotions, All Mail), an unread filter, search and compose at the
+    bottom, round swipe buttons (more, flag, archive) with a full swipe to archive, and "Select" for several mails at once.
+  - Search, composer, overview, reports, contacts, subscriptions, outbox, assistant, settings and sign-in share the same bars, lists,
+    sheets and dialogs. Settings has its own page for the language.
+- New: move mails to a folder from the list and the search results too, one or several at once; so far only the reader could.
+- Changed: tapping a sender's picture opens the mail; to select, use "Select" or a long press. Unread mails have a blue dot instead of
+  bold text. Starred is now called Flagged. After deleting or archiving in the reader the next mail opens.
+- Fixed: a recipient typed quickly could be cut off in the composer, and the last words typed right before sending could be missing.
+- Fixed: the ignore list of the contacts page could briefly show an old state after a change.
+- Fixed: pulling down on a list with a collapsed title refreshed it instead of opening the title.
+
 ## [1.2.1] - 2026-12-15
 
 - Fixed: assistant conversations asked on the web did not show up on the phone (the conversation list was fetched only once per launch).

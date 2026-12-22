@@ -40,7 +40,7 @@ import app.damail.android.core.model.MailView
 import app.damail.android.core.model.SubscriptionFilter
 import app.damail.android.core.model.SubscriptionMethod
 import app.damail.android.core.model.SubscriptionRow
-import app.damail.android.core.ui.component.AppDialog
+import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.core.ui.component.PageMargin
 import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.component.PageStyle
@@ -368,28 +368,20 @@ private fun ConfirmDialog(row: SubscriptionRow?, labels: MethodLabels, onDismiss
     if (row != null) shown[0] = row
     val current = row ?: shown[0]
     val isLink = current?.method == SubscriptionMethod.Link
-    AppDialog(
+    AppAlert(
         show = row != null,
         title = stringResource(R.string.people_confirm_title, current?.let { it.name.ifBlank { it.address.orEmpty() } }.orEmpty()),
         // How it is done, and for a web unsubscribe where it goes, before opening it.
-        summary =
+        message =
         listOfNotNull(
             current?.let(labels::of),
             current?.url?.takeIf { isLink }?.let(::hostOf)?.let { stringResource(R.string.people_will_open, it) },
         ).joinToString(" · "),
+        confirmText = stringResource(if (isLink) R.string.people_open_page else R.string.people_unsubscribe),
+        onConfirm = onConfirm,
         onDismissRequest = onDismiss,
-    ) {
-        Row {
-            TextButton(stringResource(UiR.string.common_cancel), onDismiss, Modifier.weight(1f))
-            Spacer(Modifier.width(12.dp))
-            TextButton(
-                stringResource(if (isLink) R.string.people_open_page else R.string.people_unsubscribe),
-                onConfirm,
-                Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(color = MiuixTheme.colorScheme.error),
-            )
-        }
-    }
+        destructive = true,
+    )
 }
 
 internal fun hostOf(url: String): String? = runCatching { URI(url).host }.getOrNull()?.takeIf { it.isNotBlank() }

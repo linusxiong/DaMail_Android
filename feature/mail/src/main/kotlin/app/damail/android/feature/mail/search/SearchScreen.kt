@@ -252,6 +252,7 @@ internal fun SearchScreen(scope: MailFilter) {
         show = confirmDelete,
         title = pluralStringResource(R.plurals.mail_delete_forever_title, list.selected.size, list.selected.size),
         confirmText = stringResource(R.string.mail_action_delete_forever),
+        destructive = true,
         onConfirm = { vm.act(RowAction.Delete) },
         onDismiss = { confirmDelete = false },
     )

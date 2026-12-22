@@ -154,7 +154,7 @@
   而单元测试因为自己套了 `Scaffold` 没发现（三次）。**已根治**：`AppRoot` 加了不占 inset 的根 `Scaffold`。
   规则：Robolectric 测试里对话框外面也只套一层 `Scaffold`（`DiagnosticsScreensTest` 的「清除全部」没套时对话框在测试里不出现）；真机/模拟器上把每个对话框点出来看一眼。
 - **miuix `OverlayDialog` 的默认底色是页面背景（`background`）**，深色下是纯黑，叠在纯黑页面上看不出边界（备注名对话框真机截图才发现，浅色下看不出问题）。
-  规则：对话框传 `backgroundColor = groupColor()`；凡是盖在页面上的东西，浅色、深色各看一眼。
+  规则：对话框一律用 `core:ui` 的 `AppAlert`，不直接用 `OverlayDialog`；凡是盖在页面上的东西，浅色、深色各看一眼。
 - **Vico 折线图右边缘没有留白时，最后一个点被裁掉一半，纵轴用数据最大值会出现 63/47/32/16 这种刻度。**
   规则：`layerPadding` 给右侧留 10 dp；纵轴顶端用 `ChartData.axisMax` 取整。
 - **`DamailIcons.X` 是 `@Composable` getter，不能在 `remember { }`、`DropdownItem` 的 lambda 等非 Composable
@@ -179,7 +179,6 @@
 - **别改 Chromium 给 WebView 量出来的高度，哪怕 1 px。** 让邮件 WebView 的 `onMeasure` 结果与 Chromium 自己的不同，它就退出 wrap-content 模式，
   按新高度重新排版，文档随之变高，再量再变高（实测 38 335 → 88 813 → 120 000 px）。规则：只在 `onDraw` 里比较 `contentHeight * scale` 与已量高度，
   差超过容差再 `requestLayout()`，由 Chromium 重新量；`computeVerticalScrollRange()` 在视图被改高后会跟着涨，不能当内容高度。
-- **miuix `OverlayDialog` 的默认底色在深色下是纯黑**，压在变暗的纯黑页面上看不出边。规则：传 `backgroundColor = MiuixTheme.colorScheme.surfaceContainer`（浅色仍是白，深色 1C1C1E，与底部弹层一致）。
 - **WebView 的算法变暗不会把 `#fff` 变成纯黑，而是 `#121212`。** 发件人只要写了一句 `background:#fff`，深色下邮件就是黑页面上的一个灰盒子；
   自己的基础 CSS 写白底也一样。规则：基础 CSS 不写背景，只有白底的邮件由 `HtmlPreparer` 让背景透明；深色效果用截图取像素核对，肉眼分不出 #000 和 #121212。
 - **`Row(horizontalArrangement = spacedBy(n))` 里的空 `FlowRow`（没有任何子项）仍占一个间距**，行尾的邮箱名因此缩进 8dp。

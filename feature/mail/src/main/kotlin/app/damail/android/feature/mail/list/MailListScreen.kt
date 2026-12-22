@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.model.ThreadSummary
+import app.damail.android.core.ui.component.ActionMenuGroups
 import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.component.PageStyle
 import app.damail.android.core.ui.component.glass.GlassDefaults
@@ -49,7 +50,6 @@ import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.Dates
 import app.damail.android.feature.mail.R
-import app.damail.android.feature.mail.component.ActionMenuGroups
 import app.damail.android.feature.mail.component.ConfirmDialog
 import app.damail.android.feature.mail.component.EventToasts
 import app.damail.android.feature.mail.component.MoveSheet
@@ -224,6 +224,7 @@ internal fun MailListScreen(initialFilter: MailFilter, bottomInset: Dp, onBack: 
         show = confirmDelete,
         title = pluralStringResource(R.plurals.mail_delete_forever_title, list.selected.size, list.selected.size),
         confirmText = stringResource(R.string.mail_action_delete_forever),
+        destructive = true,
         onConfirm = { vm.act(RowAction.Delete) },
         onDismiss = { confirmDelete = false },
     )

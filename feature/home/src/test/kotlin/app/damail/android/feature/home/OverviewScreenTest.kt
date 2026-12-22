@@ -74,7 +74,7 @@ class OverviewScreenTest {
         assertEquals(Route.Reports, open("Reports"))
         assertEquals(Route.Subscriptions, open("Subscriptions"))
         assertEquals(Route.Contacts, open("Contacts"))
-        assertEquals(Route.Outbox, open("Outbox"))
+        assertEquals(Route.Outbox, open("Drafts & Outbox"))
         opened.clear()
         compose.onAllNodesWithText("All")[0].performClick()
         compose.waitForIdle()

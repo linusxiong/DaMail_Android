@@ -2,7 +2,10 @@ package app.damail.android.feature.people
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -105,8 +108,12 @@ class PeopleScreensTest {
         assertEquals("from:ann@example.com", (calls.last() as Route.Search).filter.query)
         tap("Ann")
         tap("Nickname")
+        // Nothing changed yet, so there is nothing to save.
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        // The other field is the search of the page behind.
+        compose.onAllNodes(hasSetTextAction()).onLast().performTextInput("Aunt")
         tap("Save")
-        assertEquals("ann@example.com=", calls.last())
+        assertEquals("ann@example.com=Aunt", calls.last())
     }
 
     @Test fun `subscriptions filter and sort from the toolbar and unsubscribe from the row`() {

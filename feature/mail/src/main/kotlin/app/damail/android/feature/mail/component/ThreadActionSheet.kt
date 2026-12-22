@@ -134,6 +134,7 @@ internal fun ThreadActionSheet(
         show = confirming,
         title = pluralStringResource(R.plurals.mail_delete_forever_title, 1, 1),
         confirmText = stringResource(R.string.mail_action_delete_forever),
+        destructive = true,
         onConfirm = { callbacks.onSwipe(RowAction.Delete, id) },
         onDismiss = { confirming = false },
     )

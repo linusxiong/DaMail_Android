@@ -32,7 +32,7 @@ import app.damail.android.core.model.Address
 import app.damail.android.core.model.DraftStatus
 import app.damail.android.core.network.api.PeopleApi
 import app.damail.android.core.network.apiCall
-import app.damail.android.core.ui.component.AppDialog
+import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.PageScaffold
@@ -362,48 +362,42 @@ internal fun isScheduled(sendAt: String?): Boolean {
 }
 
 @Composable
-private fun DeleteDialog(show: Boolean, sent: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AppDialog(
-        show = show,
-        title = stringResource(if (sent) R.string.compose_delete_sent_title else R.string.compose_delete_title),
-        summary = if (sent) stringResource(R.string.compose_delete_sent_message) else null,
-        onDismissRequest = onDismiss,
-    ) {
-        DialogButtons(stringResource(CoreR.string.common_delete), onDismiss, onConfirm)
-    }
-}
+private fun DeleteDialog(show: Boolean, sent: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) = AppAlert(
+    show = show,
+    title = stringResource(if (sent) R.string.compose_delete_sent_title else R.string.compose_delete_title),
+    message = if (sent) stringResource(R.string.compose_delete_sent_message) else null,
+    confirmText = stringResource(CoreR.string.common_delete),
+    onConfirm = onConfirm,
+    onDismissRequest = onDismiss,
+    destructive = true,
+)
 
 @Composable
 private fun RejectDialog(show: Boolean, onDismiss: () -> Unit, onConfirm: (String?) -> Unit) {
     var note by rememberSaveable { mutableStateOf("") }
-    AppDialog(show = show, title = stringResource(R.string.compose_reject_title), onDismissRequest = onDismiss) {
+    AppAlert(
+        show = show,
+        title = stringResource(R.string.compose_reject_title),
+        confirmText = stringResource(R.string.compose_reject),
+        onConfirm = { onConfirm(note.takeIf { it.isNotBlank() }) },
+        onDismissRequest = onDismiss,
+        destructive = true,
+    ) {
         TextField(
             value = note,
             onValueChange = { note = it },
             label = stringResource(R.string.compose_reject_note),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         )
-        DialogButtons(stringResource(R.string.compose_reject), onDismiss, onConfirm = { onConfirm(note.takeIf { it.isNotBlank() }) })
     }
 }
 
 @Composable
-private fun SwitchToRichDialog(show: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AppDialog(
-        show = show,
-        title = stringResource(R.string.compose_switch_rich_title),
-        summary = stringResource(R.string.compose_switch_rich_message),
-        onDismissRequest = onDismiss,
-    ) {
-        DialogButtons(stringResource(CoreR.string.common_confirm), onDismiss, onConfirm)
-    }
-}
-
-@Composable
-private fun DialogButtons(confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        TextButton(text = stringResource(CoreR.string.common_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(20.dp))
-        TextButton(text = confirm, onClick = onConfirm, modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
-    }
-}
+private fun SwitchToRichDialog(show: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) = AppAlert(
+    show = show,
+    title = stringResource(R.string.compose_switch_rich_title),
+    message = stringResource(R.string.compose_switch_rich_message),
+    confirmText = stringResource(CoreR.string.common_confirm),
+    onConfirm = onConfirm,
+    onDismissRequest = onDismiss,
+)

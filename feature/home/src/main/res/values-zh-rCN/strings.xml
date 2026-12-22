@@ -25,7 +25,7 @@
     <string name="home_entry_reports">日报周报</string>
     <string name="home_entry_subscriptions">订阅</string>
     <string name="home_entry_contacts">通讯录</string>
-    <string name="home_entry_outbox">发件箱</string>
+    <string name="home_entry_outbox">草稿与待发送</string>
     <string name="home_flat">持平</string>
     <string name="home_generate">生成报告</string>
     <string name="home_generate_now">立即生成</string>

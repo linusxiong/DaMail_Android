@@ -40,8 +40,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.model.ContactRow
 import app.damail.android.core.model.MailView
+import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.core.ui.component.AppBottomSheet
-import app.damail.android.core.ui.component.AppDialog
 import app.damail.android.core.ui.component.GroupCard
 import app.damail.android.core.ui.component.GroupRow
 import app.damail.android.core.ui.component.GroupSwitchRow
@@ -373,37 +373,25 @@ private fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
+/** Saving an empty name removes the alias. */
 @Composable
 private fun AliasDialog(contact: ContactRow?, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by remember(contact?.address) { mutableStateOf(contact?.alias.orEmpty()) }
-    AppDialog(
+    AppAlert(
         show = contact != null,
         title = stringResource(R.string.people_alias),
+        confirmText = stringResource(UiR.string.common_save),
+        confirmEnabled = text.trim() != contact?.alias.orEmpty(),
+        onConfirm = { onSave(text) },
         onDismissRequest = onDismiss,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextField(
-                value = text,
-                onValueChange = { text = it.take(100) },
-                label = contact?.let { it.name ?: it.address }.orEmpty(),
-                useLabelAsPlaceholder = true,
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row {
-                TextButton(stringResource(UiR.string.common_cancel), onDismiss, Modifier.weight(1f))
-                Spacer(Modifier.width(12.dp))
-                if (contact?.alias != null) {
-                    TextButton(stringResource(R.string.people_alias_clear), { onSave("") }, Modifier.weight(1f))
-                    Spacer(Modifier.width(12.dp))
-                }
-                TextButton(
-                    stringResource(UiR.string.common_save),
-                    { onSave(text) },
-                    Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-            }
-        }
+        TextField(
+            value = text,
+            onValueChange = { text = it.take(100) },
+            label = contact?.let { it.name ?: it.address }.orEmpty(),
+            useLabelAsPlaceholder = true,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+        )
     }
 }

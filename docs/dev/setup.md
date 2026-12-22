@@ -42,7 +42,7 @@ curl http://localhost:18789/__stub/revoke-token      # 服务令牌失效；rest
 两个源用不同的主机名（`127.0.0.1` 与 `localhost`），Cookie 不会串。SSE 原样透传（分块转发，不缓冲）。用完 Ctrl-C，不要常驻。
 
 ## 模拟器
-所有改动先在模拟器上跑通，再装到真机。标准模拟器是 **Android 13（API 33）**：它是 RuntimeShader（液态玻璃折射）的最低版本，
+接着专用调试机时直接用真机（见下文「真机」），不开模拟器；没有真机、要测最低版本、要做商店截图时用模拟器。标准模拟器是 **Android 13（API 33）**：它是 RuntimeShader（液态玻璃折射）的最低版本，
 也是 minSdk 31 之上最接近低端的常见版本。屏幕尺寸和密度设成与参考真机一致。
 
 选型：twoyi 只能在安卓手机上运行；Redroid、Waydroid 这类容器方案需要宿主内核开启 binder，
@@ -65,7 +65,7 @@ adb exec-out screencap -p > screen.png
 多个 worktree 同时开发时用 `tools/gradlew-locked <tasks>`：通过 `flock` 让构建串行执行，并复用同一个 Gradle 守护进程。
 内存紧张的机器上不要同时起多个守护进程。
 
-多个 worktree 共用一台模拟器时：
+多个 worktree 共用一台设备（真机或模拟器）时：
 - 每个 worktree 装自己的包：`tools/gradlew-locked :app:assembleDebug -Pdamail.idSuffix=.<名字>`，
   包名变成 `app.damail.android.debug.<名字>`，各自的登录状态和缓存互不影响。
 - 操作屏幕前 `tools/emu-lock acquire <名字>`，截完图立刻 `tools/emu-lock release <名字>`。超过 20 分钟的锁视为失效。
@@ -74,6 +74,12 @@ adb exec-out screencap -p > screen.png
 - 无线调试走 Tailscale：`adb pair <手机 Tailscale IP>:<配对端口> <配对码>`，再 `adb connect <IP>:<连接端口>`。
 - 专用调试机连本地测试实例：`adb -s <设备> reverse tcp:18787 tcp:18787`，App 里填 `http://127.0.0.1:18787`（无线调试同样可用），
   合成数据随便写。登录真实账号的手机只做只读操作（切页面、滚动、截图），不打开未读邮件、不发信、不改服务器设置。
+- 调试机也是别人的手机，脚本操作屏幕时：
+  - 点击前确认前台是自己的测试包（`dumpsys window` 的 `mCurrentFocus`）且通知栏没有拉开，否则停下；不点状态栏和手势条区域。长按、下拉可能拉出通知栏。
+  - 不打开、不清除、不截图其他应用（包括用户自己装的 DaMail）；截图里带出通知内容的立即删除。真机截图不进仓库。
+  - 改过的系统设置当场恢复：深色模式（`cmd uimode night`）、字号（`settings put system font_scale`）、键盘布局。
+    界面语言只改自己的包：`cmd locale set-app-locales <包名> --locales en-US`。
+  - 中文键盘会把 `adb shell input text` 的内容变成全角或拼音，先切到英文布局；空格写成 `%s`。
 - 配对端口和连接端口都会变：手机重新打开无线调试后，对手机 IP 做一次 TCP 端口扫描（30000–65535）就能找到，
   不用让用户抄端口；两个端口里能 `adb pair` 成功的是配对端口，另一个用来 `adb connect`。
 - **USB 调试在 WSL 里看不到设备**：WSL 的 Linux adb 服务监听 127.0.0.1:5037，Windows 侧由 `wslrelay.exe` 占住同一端口，

@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.data.drafts.draftRepository
-import app.damail.android.core.ui.component.AppDialog
+import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.core.ui.component.EmptyState
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
@@ -186,45 +186,32 @@ private fun sectionTitle(kind: SectionKind): String = stringResource(
 )
 
 @Composable
-private fun DeleteDialog(id: Long?, sent: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AppDialog(
-        show = id != null,
-        title = stringResource(if (sent) R.string.outbox_delete_sent_title else R.string.outbox_delete_title),
-        summary = if (sent) stringResource(R.string.outbox_delete_sent_message) else null,
-        onDismissRequest = onDismiss,
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(text = stringResource(CoreR.string.common_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(20.dp))
-            TextButton(
-                text = stringResource(CoreR.string.common_delete),
-                onClick = onConfirm,
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
-    }
-}
+private fun DeleteDialog(id: Long?, sent: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) = AppAlert(
+    show = id != null,
+    title = stringResource(if (sent) R.string.outbox_delete_sent_title else R.string.outbox_delete_title),
+    message = if (sent) stringResource(R.string.outbox_delete_sent_message) else null,
+    confirmText = stringResource(CoreR.string.common_delete),
+    onConfirm = onConfirm,
+    onDismissRequest = onDismiss,
+    destructive = true,
+)
 
 @Composable
 private fun RejectDialog(id: Long?, onDismiss: () -> Unit, onConfirm: (String?) -> Unit) {
     var note by rememberSaveable(id) { mutableStateOf("") }
-    AppDialog(show = id != null, title = stringResource(R.string.outbox_reject_title), onDismissRequest = onDismiss) {
+    AppAlert(
+        show = id != null,
+        title = stringResource(R.string.outbox_reject_title),
+        confirmText = stringResource(R.string.outbox_reject),
+        onConfirm = { onConfirm(note.takeIf { it.isNotBlank() }) },
+        onDismissRequest = onDismiss,
+        destructive = true,
+    ) {
         TextField(
             value = note,
             onValueChange = { note = it },
             label = stringResource(R.string.outbox_reject_note),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            TextButton(text = stringResource(CoreR.string.common_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(20.dp))
-            TextButton(
-                text = stringResource(R.string.outbox_reject),
-                onClick = { onConfirm(note.takeIf { it.isNotBlank() }) },
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
     }
 }

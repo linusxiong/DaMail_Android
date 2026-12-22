@@ -24,7 +24,7 @@
 - 有输入框的页面：`Modifier.consumeWindowInsets(padding).imePadding()` 放在 `verticalScroll` 之前。
 - 分组卡片用 `GroupedList.kt`：`GroupCard`（或懒列表里的 `GroupItem(first, last)`）、`GroupHeader`、`GroupRow`、`GroupSwitchRow`。圆角 24 dp，行高至少 52 dp，标题 17 sp，值在右侧灰字；分隔线从文字起点开始，最后一行没有。
   列表行的底色用 `LocalPageColor.current`，卡片色用 `groupColor()`，不写死主题色。
-- 对话框不直接用 miuix 的 `OverlayDialog`（它用页面色，深色下黑底叠黑页面没有边界）：简单确认用 `AppAlert`，自带内容的用 `AppDialog`。弹出菜单用 `OverlayListPopup`；**底部弹层一律用 `AppBottomSheet`**（分组页底色、圆角 34 dp，里面放 `GroupCard`；它已补上导航栏高度，键盘弹出时不重复计算）。
+- 对话框不直接用 miuix 的 `OverlayDialog`（它用页面色，深色下黑底叠黑页面没有边界）：一律用 `AppAlert`（居中小卡片、标题居中、两个等宽胶囊；删除类传 `destructive = true`，输入框等内容放 `content`）。弹出菜单用 `OverlayListPopup`；**底部弹层一律用 `AppBottomSheet`**（分组页底色、圆角 34 dp，里面放 `GroupCard`；它已补上导航栏高度，键盘弹出时不重复计算）。
 
 ## 导航
 - 主线是 邮箱 → 列表 → 邮件，逐级推入。冷启动的返回栈是 `[Main, Mailbox(收件箱)]`：打开就是收件箱，返回到「邮件」标签的根，也就是邮箱页。
@@ -73,7 +73,7 @@ iOS「设置」的样子：`Grouped` 页面，`GroupCard` + `GroupRow`；值在�
 - **通知**：新邮件开关与「上次检查」（值在右侧）；UnifiedPush（见下）；系统通知设置。
 - **关于**：应用图标 84 dp、名称、版本号居中；应用更新卡（见下）；服务端卡（最新版本、上次检查、检查服务端更新）；GitHub、反馈问题；诊断报告、开源许可。
 - **确认框与提示框**一律用 `core:ui` 的 `AppAlert`：屏幕中央 320 dp 宽、圆角 34 dp，标题 17 sp 半粗与正文 15 sp 居中，两个等宽胶囊按钮；
-  取消是灰色，主操作是主色，危险操作是灰底红字。底层仍是 miuix `OverlayDialog`（点外面或返回即关闭）。
+  取消是灰色，主操作是主色，危险操作是灰底红字。点外面或返回即关闭。
 
 ## 登录向导与访问网关页（feature:auth）
 iPhone 首次设置的样子，每步只有图标、标题和控件（`SetupPage`）：
@@ -164,7 +164,7 @@ iPhone 首次设置的样子，每步只有图标、标题和控件（`SetupPage
 
 ## 概览、统计、报告（feature:home，ADR 0015、0028）
 - **概览**（`Grouped`，标签页根）从上到下：警示卡（刷新失败，点整行重试；同步出错的邮箱，点开邮箱管理；都没有就不出现）→ 数字卡 → 今日摘要卡（整张卡点开日报）→
-  「需要回复」「重要未读」（`GroupHeader` 右侧蓝色「全部」+ `GroupCard`）→ 待付账单 → 入口卡（统计、日报周报、订阅、通讯录、发件箱，彩色方块图标，发件箱右侧是草稿数）。
+  「需要回复」「重要未读」（`GroupHeader` 右侧蓝色「全部」+ `GroupCard`）→ 待付账单 → 入口卡（统计、日报周报、订阅、通讯录、草稿与待发送，彩色方块图标，最后一个右侧是草稿数）。
 - **数字卡**（`TileGrid`）：一行两张，同一行等高，圆角 24；奇数个时最后一张占满整行。上面是彩色小图标 + 灰色标签 14 sp，下面 28 sp 粗体数字，需要时加一行 13 sp 的变化量。
   「待审批草稿」「跟进到期」「风险未读」只在大于 0 时出现；待审批排第一，数字用主色。
 - **卡片里的邮件行**（`ThreadRows`）和邮件列表同一风格：未读蓝点画在左侧 18 dp 留白里，头像 36 dp，发件人 17 sp 半粗，日期加箭头，主题一行 15 sp，分隔线从文字起点开始。

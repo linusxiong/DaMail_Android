@@ -40,7 +40,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.damail.android.core.ui.component.AppDialog
+import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.core.ui.component.PageMargin
 import com.mohamedrejeb.richeditor.model.RichTextState
 import com.mohamedrejeb.richeditor.ui.BasicRichTextEditor
@@ -199,14 +199,36 @@ internal fun LinkDialog(show: Boolean, rich: RichTextState, onDismiss: () -> Uni
     var label by rememberSaveable(show) { mutableStateOf("") }
     val editing = show && rich.isLink
     val selecting = show && !rich.selection.collapsed
-    AppDialog(show = show, title = stringResource(R.string.compose_link_insert), onDismissRequest = onDismiss) {
+    AppAlert(
+        show = show,
+        title = stringResource(R.string.compose_link_insert),
+        confirmText = stringResource(CoreR.string.common_ok),
+        confirmEnabled = LinkUrls.normalize(url) != null,
+        onConfirm = {
+            val target = LinkUrls.normalize(url)
+            if (target != null) {
+                when {
+                    editing -> rich.updateLink(target)
+                    selecting -> rich.addLinkToSelection(target)
+                    else -> rich.addLink(text = label.ifBlank { url.trim() }, url = target)
+                }
+            }
+            onDismiss()
+        },
+        onDismissRequest = onDismiss,
+        dismissText = stringResource(if (editing) R.string.compose_link_remove else CoreR.string.common_cancel),
+        onDismiss = {
+            if (editing) rich.removeLink()
+            onDismiss()
+        },
+    ) {
         TextField(
             value = url,
             onValueChange = { url = it },
             label = stringResource(R.string.compose_link_url),
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         )
         if (!editing && !selecting) {
             TextField(
@@ -215,38 +237,6 @@ internal fun LinkDialog(show: Boolean, rich: RichTextState, onDismiss: () -> Uni
                 label = stringResource(R.string.compose_link_text),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            )
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            if (editing) {
-                TextButton(
-                    text = stringResource(R.string.compose_link_remove),
-                    onClick = {
-                        rich.removeLink()
-                        onDismiss()
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                TextButton(text = stringResource(CoreR.string.common_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
-            }
-            Spacer(Modifier.width(20.dp))
-            TextButton(
-                text = stringResource(CoreR.string.common_ok),
-                enabled = LinkUrls.normalize(url) != null,
-                onClick = {
-                    val target = LinkUrls.normalize(url)
-                    if (target != null) {
-                        when {
-                            editing -> rich.updateLink(target)
-                            selecting -> rich.addLinkToSelection(target)
-                            else -> rich.addLink(text = label.ifBlank { url.trim() }, url = target)
-                        }
-                    }
-                    onDismiss()
-                },
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
             )
         }
     }

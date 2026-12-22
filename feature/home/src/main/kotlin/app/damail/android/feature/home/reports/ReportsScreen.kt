@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.model.ReportKind
 import app.damail.android.core.model.ReportSummary
-import app.damail.android.core.ui.component.AppDialog
+import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.core.ui.component.PageMargin
 import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.component.PageStyle
@@ -215,12 +215,15 @@ private fun GenerateDialog(show: Boolean, generating: Boolean, onDismiss: () -> 
     var kind by remember { mutableIntStateOf(0) }
     var current by remember { mutableIntStateOf(0) }
     val daily = kind == 0
-    AppDialog(
+    AppAlert(
         show = show,
         title = stringResource(R.string.home_generate),
+        confirmText = stringResource(if (generating) R.string.home_generating else R.string.home_generate_ok),
+        confirmEnabled = !generating,
+        onConfirm = { onGenerate(if (daily) ReportKind.Daily else ReportKind.Weekly, current == 1) },
         onDismissRequest = { if (!generating) onDismiss() },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SegmentedControl(
                 options = listOf(stringResource(R.string.home_daily), stringResource(R.string.home_weekly)),
                 selected = kind,
@@ -236,17 +239,6 @@ private fun GenerateDialog(show: Boolean, generating: Boolean, onDismiss: () -> 
                 selected = current,
                 onSelect = { current = it },
             )
-            Row {
-                TextButton(stringResource(UiR.string.common_cancel), onDismiss, Modifier.weight(1f), enabled = !generating)
-                Spacer(Modifier.width(12.dp))
-                TextButton(
-                    text = stringResource(if (generating) R.string.home_generating else R.string.home_generate_ok),
-                    onClick = { onGenerate(if (daily) ReportKind.Daily else ReportKind.Weekly, current == 1) },
-                    modifier = Modifier.weight(1f),
-                    enabled = !generating,
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-            }
         }
     }
 }

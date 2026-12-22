@@ -26,7 +26,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * An iOS alert: a small card in the middle of the screen, centered title and message, two capsules of equal width.
  * [destructive]: the confirming button is grey with a red label instead of the primary color. [content] sits between the
- * message and the buttons. Tapping outside and the back gesture call [onDismissRequest].
+ * message and the buttons and keeps its own space above. Tapping outside and the back gesture call [onDismissRequest].
+ *
+ * Every dialog is one of these: miuix paints its own in the page color, black in the dark theme, so on a dimmed black page
+ * they would have no edge at all.
  */
 @Composable
 fun AppAlert(
@@ -40,6 +43,7 @@ fun AppAlert(
     dismissText: String = stringResource(R.string.common_cancel),
     onDismiss: () -> Unit = onDismissRequest,
     destructive: Boolean = false,
+    confirmEnabled: Boolean = true,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val colors = MiuixTheme.colorScheme
@@ -82,6 +86,7 @@ fun AppAlert(
                     confirmText,
                     onConfirm,
                     Modifier.weight(1f),
+                    enabled = confirmEnabled,
                     style = if (destructive) CapsuleStyle.Gray else CapsuleStyle.Filled,
                     height = 48.dp,
                     textColor = if (destructive) colors.error else Color.Unspecified,

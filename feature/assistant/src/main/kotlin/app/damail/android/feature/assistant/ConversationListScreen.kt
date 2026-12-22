@@ -46,7 +46,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import app.damail.android.core.model.AssistantConversationSummary
-import app.damail.android.core.ui.component.AppDialog
+import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.core.ui.component.EmptyState
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
@@ -370,50 +370,41 @@ private fun RowMenu(
 @Composable
 internal fun RenameDialog(show: Boolean, current: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var title by remember(current, show) { mutableStateOf(current) }
-    AppDialog(show = show, title = stringResource(R.string.assistant_rename_title), onDismissRequest = onDismiss) {
+    AppAlert(
+        show = show,
+        title = stringResource(R.string.assistant_rename_title),
+        confirmText = stringResource(CoreR.string.common_save),
+        confirmEnabled = title.isNotBlank() && title.trim() != current,
+        onConfirm = {
+            onConfirm(title)
+            onDismiss()
+        },
+        onDismissRequest = onDismiss,
+    ) {
         TextField(
             value = title,
             onValueChange = { title = it.take(MAX_TITLE) },
             label = stringResource(R.string.assistant_conversation_title),
             useLabelAsPlaceholder = true,
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         )
-        Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(text = stringResource(CoreR.string.common_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(20.dp))
-            TextButton(
-                text = stringResource(CoreR.string.common_save),
-                enabled = title.isNotBlank() && title.trim() != current,
-                onClick = {
-                    onConfirm(title)
-                    onDismiss()
-                },
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
     }
 }
 
 @Composable
-internal fun DeleteDialog(show: Boolean, title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AppDialog(show = show, title = stringResource(R.string.assistant_delete_title), summary = title, onDismissRequest = onDismiss) {
-        Row(horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(text = stringResource(CoreR.string.common_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(20.dp))
-            TextButton(
-                text = stringResource(CoreR.string.common_delete),
-                onClick = {
-                    onConfirm()
-                    onDismiss()
-                },
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
-    }
-}
+internal fun DeleteDialog(show: Boolean, title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) = AppAlert(
+    show = show,
+    title = stringResource(R.string.assistant_delete_title),
+    message = title,
+    confirmText = stringResource(CoreR.string.common_delete),
+    onConfirm = {
+        onConfirm()
+        onDismiss()
+    },
+    onDismissRequest = onDismiss,
+    destructive = true,
+)
 
 // The server caps titles at 60 characters.
 private const val MAX_TITLE = 60

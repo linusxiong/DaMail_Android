@@ -11,7 +11,6 @@
     <string name="people_write">写邮件</string>
     <string name="people_their_mail">来信</string>
     <string name="people_alias">备注名</string>
-    <string name="people_alias_clear">去掉备注</string>
     <string name="people_ignored_added">已忽略 %1$s</string>
     <string name="people_ignored_added_removed">已忽略 %1$s，删除了已有的 %2$d 条 AI 分析</string>
     <string name="people_ignored_removed">%1$s 的新邮件会恢复分析</string>
@@ -40,7 +39,7 @@
     <string name="people_confirm_title">退订 %1$s？</string>
     <string name="people_will_open">将打开 %1$s</string>
     <string name="people_open_page">打开退订网页</string>
-    <string name="people_outbox">发件箱</string>
+    <string name="people_outbox">查看</string>
     <string name="people_search_clear">清除</string>
     <string name="people_sort">排序</string>
     <string name="people_filter">筛选</string>

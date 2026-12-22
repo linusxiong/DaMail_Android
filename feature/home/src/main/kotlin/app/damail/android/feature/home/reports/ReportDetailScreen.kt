@@ -30,7 +30,7 @@ import app.damail.android.core.model.AnalyticsPoint
 import app.damail.android.core.model.MailView
 import app.damail.android.core.model.Report
 import app.damail.android.core.model.ReportKind
-import app.damail.android.core.ui.component.AppDialog
+import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.PageMargin
@@ -141,31 +141,18 @@ internal fun ReportDetailContent(
             }
         }
     }
-    AppDialog(
+    AppAlert(
         show = confirmDelete,
-        title = stringResource(
-            R.string.home_delete_title,
-        ),
-        onDismissRequest = {
-            confirmDelete =
-                false
+        title = stringResource(R.string.home_delete_title),
+        confirmText = stringResource(UiR.string.common_delete),
+        confirmEnabled = !state.deleting,
+        onConfirm = {
+            confirmDelete = false
+            onDelete()
         },
-    ) {
-        Row {
-            TextButton(stringResource(UiR.string.common_cancel), { confirmDelete = false }, Modifier.weight(1f))
-            Spacer(Modifier.width(12.dp))
-            TextButton(
-                text = stringResource(UiR.string.common_delete),
-                onClick = {
-                    confirmDelete = false
-                    onDelete()
-                },
-                modifier = Modifier.weight(1f),
-                enabled = !state.deleting,
-                colors = ButtonDefaults.textButtonColorsPrimary(color = MiuixTheme.colorScheme.error),
-            )
-        }
-    }
+        onDismissRequest = { confirmDelete = false },
+        destructive = true,
+    )
 }
 
 @Composable
