@@ -70,12 +70,38 @@ internal fun localizedName(names: Map<String, String>, fallback: String, locale:
     names[if (locale.language == "zh") "zh-CN" else "en"]?.takeIf { it.isNotBlank() } ?: fallback
 
 private val WHITESPACE = Regex("""\s+""")
-private val TAGS = Regex("""<[^>]*>""")
 
-/** One-line preview of a message for collapsed rows: the text part, or tag-stripped HTML when there is none. */
+/**
+ * One-line preview of a message for collapsed rows: the text part, or tag-stripped HTML when there is none. Only the
+ * beginning is looked at: this runs on the main thread, for every folded message of a conversation at once.
+ */
 internal fun snippetOf(text: String?, html: String?, max: Int = 160): String {
-    val source = text?.takeIf { it.isNotBlank() } ?: html?.take(HTML_SNIPPET_SOURCE)?.replace(TAGS, " ").orEmpty()
+    val start = text?.indexOfFirst { !it.isWhitespace() } ?: -1
+    val source = if (text != null &&
+        start >= 0
+    ) {
+        text.substring(start, minOf(text.length, start + SNIPPET_SOURCE))
+    } else {
+        withoutTags(html.orEmpty())
+    }
     return source.replace(WHITESPACE, " ").trim().take(max)
 }
 
-private const val HTML_SNIPPET_SOURCE = 4000
+/** A `<` that nothing closes is text, and nothing after it needs another look. */
+private fun withoutTags(html: String): String = buildString {
+    val end = minOf(html.length, SNIPPET_SOURCE)
+    var at = 0
+    while (at < end) {
+        val open = html.indexOf('<', at).takeIf { it in 0 until end } ?: end
+        append(html, at, open)
+        val close = if (open < end) html.indexOf('>', open) else -1
+        if (close !in 0 until end) {
+            append(html, open, end)
+            break
+        }
+        append(' ')
+        at = close + 1
+    }
+}
+
+private const val SNIPPET_SOURCE = 4000
