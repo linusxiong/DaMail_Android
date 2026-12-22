@@ -4,6 +4,7 @@
     <string name="settings_title">设置</string>
     <string name="settings_mailboxes">邮箱管理</string>
     <string name="settings_appearance">外观设置</string>
+    <string name="settings_mail_categories">收件箱分类</string>
     <string name="settings_language">语言设置</string>
     <string name="settings_notifications">通知</string>
     <string name="settings_about">关于 DaMail</string>

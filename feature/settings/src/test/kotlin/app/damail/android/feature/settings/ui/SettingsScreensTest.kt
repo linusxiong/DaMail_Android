@@ -8,6 +8,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.filter
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -111,12 +114,33 @@ class SettingsScreensTest {
         show(rootScaffold = true) { SettingsTab(bottomInset = Dp.Hairline) }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("alice").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("mail.example.com").assertIsDisplayed()
-        listOf("Mail accounts", "Appearance", "Language", "Notifications", "Open on web", "About DaMail", "Sign out").forEach {
+        listOf(
+            "Mail accounts",
+            "Appearance",
+            "Inbox categories",
+            "Language",
+            "Notifications",
+            "Open on web",
+            "About DaMail",
+            "Sign out",
+        ).forEach {
             compose.onNodeWithText(it).assertIsDisplayed()
         }
         compose.onNodeWithText("Appearance").performClick()
         compose.onNodeWithText("Open on web").performClick()
         assertEquals(listOf<Any>(Route.Main, Route.Appearance, Route.WebPages), backStack.toList())
+    }
+
+    @Test
+    fun `the inbox categories row says whether they are on and opens their page`() {
+        show(rootScaffold = true) { SettingsTab(bottomInset = Dp.Hairline) }
+        compose.onNodeWithText("Inbox categories").assertTextContains("On")
+        runBlocking(Dispatchers.Default) { graph.settingsStore.setMailCategories(false) }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Inbox categories").filter(hasText("Off")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Inbox categories").performClick()
+        assertEquals(Route.InboxTabs, backStack.last())
     }
 
     @Test
@@ -191,8 +215,6 @@ class SettingsScreensTest {
         awaitStored { it.keyColor == 0xFF2196F3.toInt() }
         compose.onNodeWithText("Blur").performClick()
         awaitStored { !it.blur }
-        compose.onNodeWithText("Inbox categories").performClick()
-        awaitStored { !it.mailCategories }
     }
 
     /** Polls the store, letting the UI thread idle between reads (the write lands on a background thread). */

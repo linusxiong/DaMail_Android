@@ -22,6 +22,8 @@ data class AccountInfo(val username: String, val host: String)
 data class SettingsUiState(
     val account: AccountInfo? = null,
     val themeMode: ThemeMode = ThemeMode.System,
+    /** The inbox is split into tabs. */
+    val mailCategories: Boolean = true,
     val notifications: Boolean = true,
     val language: AppLanguage = AppLanguage.System,
     /** Android 13+: the language is chosen in the app; older versions follow the system. */
@@ -53,6 +55,7 @@ class SettingsViewModel(
             SettingsUiState(
                 account = accountOf(session),
                 themeMode = prefs.themeMode,
+                mailCategories = prefs.mailCategories,
                 notifications = prefs.notifications,
                 language = lang,
                 perAppLanguage = language.perApp,

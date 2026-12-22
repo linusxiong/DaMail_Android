@@ -116,6 +116,14 @@ fun SettingsTab(bottomInset: Dp) {
                         chevron = true,
                         onClick = { navigator.push(Route.Appearance) },
                     )
+                    GroupRow(
+                        title = stringResource(R.string.settings_mail_categories),
+                        icon = DamailIcons.Category,
+                        iconBackground = AppleColors.Orange,
+                        value = stringResource(if (state.mailCategories) R.string.settings_on else R.string.settings_off),
+                        chevron = true,
+                        onClick = { navigator.push(Route.InboxTabs) },
+                    )
                     LanguageRow(value = if (state.perAppLanguage) state.language.label() else null)
                     GroupRow(
                         title = stringResource(R.string.settings_notifications),

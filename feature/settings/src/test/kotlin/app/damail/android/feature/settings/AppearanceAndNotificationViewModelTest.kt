@@ -64,9 +64,6 @@ class AppearanceAndNotificationViewModelTest {
             assertTrue(awaitUntil { it.pureBlack }.pureBlack)
             vm.setBlur(false)
             assertFalse(awaitUntil { !it.blur }.blur)
-            assertTrue("the inbox is split into categories by default", dark.mailCategories)
-            vm.setMailCategories(false)
-            assertFalse(awaitUntil { !it.mailCategories }.mailCategories)
         }
     }
 
