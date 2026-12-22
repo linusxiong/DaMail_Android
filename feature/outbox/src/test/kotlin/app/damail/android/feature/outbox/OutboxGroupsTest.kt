@@ -97,4 +97,12 @@ class OutboxGroupsTest {
         assertNull(OutboxGroups.displayNote(null))
         assertEquals("Invoice for November", OutboxGroups.displayNote(" Invoice for November "))
     }
+
+    @Test
+    fun `the preview is the note, else the beginning of the text on one line`() {
+        val draft = draft(1, DraftStatus.Pending)
+        assertEquals("Weekly update", OutboxGroups.preview(draft.copy(note = "Weekly update", snippet = "Hi")))
+        assertEquals("Hi both, the slides", OutboxGroups.preview(draft.copy(note = "MCP起草", snippet = "Hi both,\n\nthe  slides\n")))
+        assertNull(OutboxGroups.preview(draft.copy(note = null, snippet = " \n")))
+    }
 }

@@ -112,4 +112,5 @@ object DamailIcons {
     val AccountFilled: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_account_circle_filled)
     val Category: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_category)
     val Passcode: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_password)
+    val AddCircleFilled: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_add_circle_filled)
 }

@@ -10,23 +10,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.data.drafts.draftRepository
-import app.damail.android.core.ui.LocalAppGraph
 import app.damail.android.core.ui.component.EmptyState
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
+import app.damail.android.core.ui.component.PageMargin
 import app.damail.android.core.ui.component.PageScaffold
+import app.damail.android.core.ui.component.PageStyle
+import app.damail.android.core.ui.component.glass.GlassIconButton
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.Route
@@ -34,9 +43,6 @@ import app.damail.android.core.ui.navigation.rememberPop
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.userMessage
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -52,18 +58,30 @@ internal fun OutboxScreen() {
     val vm = graphViewModel { graph -> OutboxViewModel(graph.draftRepository(), graph.liveEvents.events) }
     val state by vm.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
-    val open: (Long) -> Unit = { id -> navigator.push(Route.Compose(draftId = id)) }
-
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     var rejecting by rememberSaveable { mutableStateOf<Long?>(null) }
+    val calls = remember(vm, navigator) {
+        RowCallbacks(
+            open = { id -> navigator.push(Route.Compose(draftId = id)) },
+            onReject = { rejecting = it },
+            onCancel = vm::cancel,
+            onRetry = vm::retry,
+            onDelete = { deleting = it },
+        )
+    }
 
     PageScaffold(
         title = stringResource(R.string.outbox_title),
         onBack = rememberPop(),
+        style = PageStyle.Plain,
+        groupActions = false,
         actions = {
-            IconButton(onClick = { vm.refresh() }, enabled = !state.refreshing) {
-                Icon(DamailIcons.Refresh, stringResource(CoreR.string.common_refresh))
-            }
+            GlassIconButton(
+                DamailIcons.Refresh,
+                stringResource(CoreR.string.common_refresh),
+                onClick = { vm.refresh() },
+                enabled = !state.refreshing,
+            )
         },
     ) { padding ->
         when {
@@ -78,11 +96,7 @@ internal fun OutboxScreen() {
             else -> OutboxList(
                 state = state,
                 padding = padding,
-                open = open,
-                onReject = { rejecting = it },
-                onCancel = vm::cancel,
-                onRetry = vm::retry,
-                onDelete = { deleting = it },
+                calls = calls,
                 onDismissError = vm::dismissError,
             )
         }
@@ -108,47 +122,49 @@ internal fun OutboxScreen() {
 }
 
 @Composable
-internal fun OutboxList(
-    state: OutboxUiState,
-    padding: PaddingValues,
-    open: (Long) -> Unit,
-    onReject: (Long) -> Unit,
-    onCancel: (Long) -> Unit,
-    onRetry: (Long) -> Unit,
-    onDelete: (Long) -> Unit,
-    onDismissError: () -> Unit,
-) {
+internal fun OutboxList(state: OutboxUiState, padding: PaddingValues, calls: RowCallbacks, onDismissError: () -> Unit) {
     // Texts are resolved once here: list items must not read composition locals.
     val labels = rememberOutboxLabels()
+    val list = rememberLazyListState()
+    // The row whose hidden buttons are uncovered; scrolling away covers them again.
+    var openRow by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { if (it) openRow = null } }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            top = padding.calculateTopPadding(),
-            bottom =
-            padding.calculateBottomPadding() + 16.dp,
-        ),
+        state = list,
+        contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp),
     ) {
         state.actionError?.let { error ->
             item(key = ERROR_KEY, contentType = HEADER_TYPE) {
                 Text(
                     error.userMessage(),
                     color = MiuixTheme.colorScheme.error,
-                    modifier = Modifier.fillMaxWidth().clickable(onClick = onDismissError).padding(horizontal = 16.dp, vertical = 8.dp),
+                    fontSize = 15.sp,
+                    modifier = Modifier.fillMaxWidth().clickable(
+                        onClick = onDismissError,
+                    ).padding(horizontal = PageMargin, vertical = 14.dp),
                 )
             }
         }
         state.sections.forEach { section ->
-            item(key = -(section.kind.ordinal + 1L), contentType = HEADER_TYPE) { SmallTitle(text = sectionTitle(section.kind)) }
-            items(section.rows, key = { it.id }, contentType = { ROW_TYPE }) { row ->
+            item(key = -(section.kind.ordinal + 1L), contentType = HEADER_TYPE) {
+                SectionTitle(sectionTitle(section.kind), Modifier.semantics { heading() })
+            }
+            itemsIndexed(section.rows, key = { _, row -> row.id }, contentType = { _, _ -> ROW_TYPE }) { index, row ->
                 DraftRow(
                     row = row,
                     labels = labels,
                     busy = row.id in state.busy,
-                    open = open,
-                    onReject = onReject,
-                    onCancel = onCancel,
-                    onRetry = onRetry,
-                    onDelete = onDelete,
+                    last = index == section.rows.lastIndex,
+                    actionsOpen = openRow == row.id,
+                    onActionsOpen = { open ->
+                        if (open) {
+                            openRow = row.id
+                        } else if (openRow == row.id) {
+                            openRow = null
+                        }
+                    },
+                    calls = calls,
                 )
             }
         }

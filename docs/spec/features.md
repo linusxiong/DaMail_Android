@@ -54,12 +54,12 @@
 
 | 功能 | 接口 | 状态 |
 |---|---|---|
-| 新建/回复/全部回复/转发（收件人与引用由服务端按 `sourceMessageId` 填好），自动保存草稿（停笔 1 秒后保存，离开页面、切到后台时立即保存） | `POST /api/v1/drafts`、`PATCH /api/v1/drafts/:id` | ✅ |
+| 新建/回复/全部回复/转发（收件人与引用由服务端按 `sourceMessageId` 填好），自动保存草稿（停笔 1 秒后保存，离开页面、切到后台时立即保存）；关闭时可删除或存储 | `POST /api/v1/drafts`、`PATCH /api/v1/drafts/:id` | ✅ |
 | 发件邮箱与别名选择 | `GET /api/v1/accounts` | ✅ |
-| 收件人/抄送/密送：粘贴「姓名 <地址>, …」自动拆成标签，联系人补全 | `GET /api/v1/contacts` | ✅ |
+| 收件人/抄送/密送：粘贴「姓名 <地址>, …」自动拆成胶囊，联系人补全，从联系人里挑选 | `GET /api/v1/contacts`、`GET /api/admin/contacts` | ✅ 挑选面板取前 100 个，其余靠搜索 |
 | 富文本编辑（ADR 0010）与 HTML 源码模式；签名、引用开关（签名内容在网页中编辑） | `GET /api/admin/accounts`（只读签名） | ✅ |
-| 附件上传（系统选择器、流式上传、进度）/删除 | `POST/DELETE /api/v1/drafts/:id/attachments` | ✅ |
-| 发送（写信页内倒计时撤销条；离开页面后到发件箱撤销）、定时发送（预设 + 滚轮选择）、跟进天数 | `POST /api/v1/drafts/:id/send`、`/cancel` | ✅ |
+| 附件上传（键盘上方的曲别针，系统选择器、流式上传、进度）/删除 | `POST/DELETE /api/v1/drafts/:id/attachments` | ✅ |
+| 发送（写信页内倒计时撤销条；离开页面后到发件箱撤销）、「⋯」里稍后发送（预设 + 滚轮选择）、跟进天数 | `POST /api/v1/drafts/:id/send`、`/cancel` | ✅ |
 | mailto: 打开写信（RFC 6068：收件人、`cc`、`bcc`、`subject`、`body`；Intent 附加项作补充） | `Route.Compose`、`POST /api/v1/drafts` | ✅ 见 [0021](../adr/0021-mailto-links.md)；浏览器的 `ACTION_VIEW` 需要清单再加一个过滤器 |
 
 ## 发件箱（feature:outbox）
@@ -68,7 +68,7 @@
 |---|---|---|
 | 待审批、待发送（含定时）、发送失败、草稿、已拒绝、最近已发送 分组 | `GET /api/v1/drafts` | ✅ |
 | 审批 Agent 写的邮件：在写信页审阅/编辑后「批准并发送」（带审阅版本号 `revision`）、拒绝（可写说明） | `POST /api/v1/drafts/:id/send`、`/reject` | ✅ |
-| 取消定时/撤销、重试失败、删除草稿或发送记录 | `/cancel`、`/send`、`DELETE` | ✅ |
+| 取消定时/撤销、重试失败（行尾按钮）、删除草稿或发送记录（左滑或长按，或在写信页里） | `/cancel`、`/send`、`DELETE` | ✅ |
 | 实时更新（SSE `drafts.updated`） | | ✅ |
 
 ## 概览与报告（feature:home）

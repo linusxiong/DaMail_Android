@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="outbox_title">发件箱</string>
+    <string name="outbox_title">草稿与待发送</string>
 
     <string name="outbox_section_pending">待审批</string>
     <string name="outbox_section_queued">待发送</string>

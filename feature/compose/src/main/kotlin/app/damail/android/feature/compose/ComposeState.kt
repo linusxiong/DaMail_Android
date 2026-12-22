@@ -103,5 +103,11 @@ internal sealed interface ComposeUiState {
         val editable: Boolean get() = status.editable && send is SendPhase.Idle
         val uploading: Boolean get() = uploads.any { it.error == null }
         val signature: String? get() = signatures[accountId]
+
+        fun recipients(field: RecipientField): List<Address> = when (field) {
+            RecipientField.To -> to
+            RecipientField.Cc -> cc
+            RecipientField.Bcc -> bcc
+        }
     }
 }
