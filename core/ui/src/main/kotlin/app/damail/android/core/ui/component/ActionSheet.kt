@@ -33,12 +33,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.damail.android.core.ui.R
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.theme.LocalDarkTheme
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import app.damail.android.core.ui.R
 
 /** One of the big squares of an [ActionSheet]. [danger]: drawn in the error color (delete). */
 class ActionTile(val icon: ImageVector, val label: String, val danger: Boolean = false, val onClick: () -> Unit)
@@ -78,13 +78,7 @@ fun ActionSheet(
 
 /** Avatar, two lines of text and the round close button at the top of a sheet about one or more mails. */
 @Composable
-fun SheetHeader(
-    avatar: @Composable () -> Unit,
-    title: String,
-    subtitle: String,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun SheetHeader(avatar: @Composable () -> Unit, title: String, subtitle: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MiuixTheme.colorScheme
     Row(modifier.fillMaxWidth().padding(horizontal = PageMargin), verticalAlignment = Alignment.CenterVertically) {
         avatar()

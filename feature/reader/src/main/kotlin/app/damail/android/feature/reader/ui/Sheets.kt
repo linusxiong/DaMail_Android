@@ -1,8 +1,5 @@
 package app.damail.android.feature.reader.ui
 
-import app.damail.android.core.ui.component.SheetHeader
-import app.damail.android.core.ui.component.sheetMaxHeight
-import app.damail.android.core.ui.component.softEdges
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +26,9 @@ import app.damail.android.core.ui.component.GroupCard
 import app.damail.android.core.ui.component.GroupRow
 import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.SenderAvatar
+import app.damail.android.core.ui.component.SheetHeader
+import app.damail.android.core.ui.component.sheetMaxHeight
+import app.damail.android.core.ui.component.softEdges
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.feature.reader.R
 import top.yukonga.miuix.kmp.basic.Icon

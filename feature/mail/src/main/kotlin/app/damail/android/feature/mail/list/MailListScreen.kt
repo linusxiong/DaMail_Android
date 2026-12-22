@@ -237,7 +237,6 @@ private fun listSubtitle(ui: MailListUiState, unread: Int?): String = listOfNotN
     unread?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.mail_unread_n, it, it) },
 ).joinToString(" · ")
 
-
 @Composable
 private fun ListMenu(ui: MailListUiState, unread: Int?, onCategories: (Boolean) -> Unit, onMarkRead: () -> Unit, onSync: () -> Unit) {
     val layout =

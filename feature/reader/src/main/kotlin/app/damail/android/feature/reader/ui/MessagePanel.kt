@@ -1,7 +1,5 @@
 package app.damail.android.feature.reader.ui
 
-import app.damail.android.core.ui.component.ActionSheet
-import app.damail.android.core.ui.component.ActionTile
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
@@ -18,6 +16,8 @@ import app.damail.android.core.model.FollowUpBrief
 import app.damail.android.core.model.FollowUpStatus
 import app.damail.android.core.model.MessageDetail
 import app.damail.android.core.model.UnsubscribeInfo
+import app.damail.android.core.ui.component.ActionSheet
+import app.damail.android.core.ui.component.ActionTile
 import app.damail.android.core.ui.component.GroupCard
 import app.damail.android.core.ui.component.GroupRow
 import app.damail.android.core.ui.component.SenderAvatar

@@ -1,8 +1,5 @@
 package app.damail.android.feature.reader.ui
 
-import app.damail.android.core.ui.component.SheetHeader
-import app.damail.android.core.ui.component.sheetMaxHeight
-import app.damail.android.core.ui.component.softEdges
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,6 +26,9 @@ import app.damail.android.core.model.MessageDetail
 import app.damail.android.core.ui.component.AppBottomSheet
 import app.damail.android.core.ui.component.GroupCard
 import app.damail.android.core.ui.component.SenderAvatar
+import app.damail.android.core.ui.component.SheetHeader
+import app.damail.android.core.ui.component.sheetMaxHeight
+import app.damail.android.core.ui.component.softEdges
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.Dates
 import app.damail.android.feature.reader.FollowUpTime
