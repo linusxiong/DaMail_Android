@@ -20,6 +20,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - New: move mails to a folder from the list and the search results too, one or several at once; so far only the reader could.
 - Changed: tapping a sender's picture opens the mail; to select, use "Select" or a long press. Unread mails have a blue dot instead of
   bold text. Starred is now called Flagged. After deleting or archiving in the reader the next mail opens.
+- Improved: HTML mails show their text about half a second sooner. Opening and closing a mail, stepping to the next one, switching tabs,
+  the assistant and the composer run more smoothly.
 - Fixed: a recipient typed quickly could be cut off in the composer, and the last words typed right before sending could be missing.
 - Fixed: the ignore list of the contacts page could briefly show an old state after a change.
 - Fixed: pulling down on a list with a collapsed title refreshed it instead of opening the title.

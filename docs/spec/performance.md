@@ -5,11 +5,30 @@
 ## 构建
 - Release 开启 R8 全量优化与资源压缩；性能只在 `perf` 构建上测量：和 release 相同，但用调试签名、包名是 `app.damail.android.debug.perf`、
   允许分析（`profileable`），可以和其他版本同时安装。`tools/gradlew-locked :app:assemblePerf`。
-- 帧时间用 `tools/perf/frames.py`（按脚本滑动、点按，读 `dumpsys gfxinfo`，给出各百分位和错过期限的帧数）。改前改后各量一次，数字写进提交说明；
+- 帧时间用 `tools/perf/frames.py`（按脚本滑动、点按，读 `dumpsys gfxinfo`，给出各百分位和错过期限的帧数）。改前改后的两个包**交替安装、各量至少三轮**（旧新新旧…），
+  同一场景看各轮的范围有没有重叠：手机状态不同，同一个包隔几个小时量，百分位能差一半。数字写进提交说明；
   需要看卡在哪里时用 `perfetto` 抓取（`sched gfx view` 加 `--app`）。
 - 预编译的效果要单独量：安装后代码只解释执行加 JIT。`adb shell cmd package compile -m speed-profile -f <包名>` 模拟系统空闲时按配置文件的编译，
   `cmd package compile --reset <包名>` 回到刚安装的状态。改前改后用同一种状态比较。Baseline Profile 的生成见 [release.md](release.md)。
 - `-PcomposeReports=true` 生成 Compose 编译报告，用于排查。
+
+### 实测（2026-12-21，Pixel 9a，60 Hz，刚安装未预编译，新旧包交替各四轮）
+旧包是界面改版后、性能调整前（`4f26534`）。「超时」是每 100 帧里错过期限的帧数，p95 单位毫秒。
+
+| 场景 | 超时 | p95 |
+|---|---|---|
+| 打开邮件再返回，两封 | 9.5 → 4.6 | 43 → 33 |
+| 上一封、下一封 | 8.7 → 5.9 | 32 → 28.5 |
+| 底部标签切换 | 2.0 → 1.2 | 17 → 13 |
+| 助手对话，打开并滚动 | 1.1 → 0.6 | 19.5 → 13 |
+| 写信页，打开再返回 | 4.2 → 2.8 | 24.5 → 18.5 |
+| 分类切换 | 4.5 → 4.4 | 27 → 22.5 |
+| 收件箱滚动 | 1.1 → 1.3 | 15.5 → 15 |
+| 邮箱页滚动 | 1.5 → 1.7 | 14.5 → 15 |
+| 概览滚动 | 0.8 → 0.6 | 14 → 13.5 |
+
+分类切换只有 p95 好一点，最后三行两边各轮的范围重叠，算没有变化。HTML 正文从创建 WebView 到第一次绘制：约 570 → 约 90 ms。打开一封邮件时占用的内存（PSS）：349 → 364 MB，各量一次，
+首页留在内存里的代价。
 
 ## 状态与稳定性
 - 不使用稳定性配置文件，不用 `ImmutableList`，不给含集合的模型加 `@Immutable/@Stable`。
@@ -76,7 +95,7 @@
 - 正文高度自适应，避免嵌套滚动冲突。
 - **正文占多高由 `BodyHeight` 决定**：还没排版（WebView 高度 0）时沿用上次的高度，第一次打开留一屏，加载中只增不减；已知高度进 `rememberSaveable`。
   只改外面占的位置，不改 WebView 自己量出的高度（ADR 0019）。
-- **页面移动时不创建 WebView**：创建占主线程 6–11 ms，头两帧占 RenderThread 14–19 ms（Pixel 9a）。阅读页等转场或翻页动画只差 1% 时才建（`Arriving` 的 `arrived`），
+- **页面移动时不创建 WebView**：创建占主线程 6–11 ms，头两帧占 RenderThread 14–19 ms（Pixel 9a）。阅读页等转场或翻页动画只差 5% 时才建（`Arriving` 的 `arrived`），
   正文的预处理照常提前做。判断转场用 `LocalNavTransitionScope.relativeDepth`，只在 lambda 里读。
 - 移除 WebView 时 RenderThread 要 11–28 ms 释放（发生在离开窗口时，不是 `destroy()` 时，推迟 `destroy()` 没有用）；返回时它已经在转场结束之后。
 - trace 里的段名：`MailBody.prepare`、`MailWebView.create`、`MailWebView.load`。

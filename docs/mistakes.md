@@ -377,5 +377,7 @@
   （`cannot swizzle value of type 'shader'`、`'color' is not a valid layout qualifier`），这类测试加 `sdk = [32]`，走没有 RuntimeShader 的分支。
 - **`mainClock.autoAdvance = false` 时，`runOnUiThread { 改状态 }` 之后直接推进时钟，界面不会变。** 快照的变更通知还在主线程队列里。
   规则：改完先 `waitForIdle()`（时钟不会走），再 `advanceTimeBy`。
+- **拿几小时前量的旧数字当「改前」，得出了不存在的改善。** 收件箱滚动的 p95 从 23 ms「降」到 14 ms，把旧包重新装上再量也是 15 ms：变的是手机的状态，不是代码。
+  规则：改前改后的包交替安装、同一时段各量至少三轮，范围重叠就算没有变化；没这样量过之前不对外说「变快了」。
 - **从 trace 推断「哪个页面重组了」时，只看时间先后会认错页面。** 返回后 700 ms 的 41 ms 长帧先被当成收件箱列表重组，其实是首页：它在返回动画的最后一帧才重新进入组合。
   规则：对照帧里的线索（`compose:pager`、`insertMovableContent`、`onForgotten`），再用一个只记录进入和离开组合的小测试跑一遍同样的导航。
