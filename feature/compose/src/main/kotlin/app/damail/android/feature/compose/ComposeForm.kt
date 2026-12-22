@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -53,7 +54,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
@@ -175,13 +175,14 @@ private fun Title(ready: ComposeUiState.Ready, subject: TextFieldState) {
     Column(Modifier.fillMaxWidth().padding(horizontal = PageMargin).padding(top = 4.dp, bottom = 8.dp)) {
         Text(
             if (typed.isBlank()) modeTitle(ready.mode) else typed.toString(),
-            modifier = Modifier.semantics { heading() },
-            // Untrimmed, so the page does not move when a Latin subject replaces the Chinese title.
-            style = MiuixTheme.textStyles.main.copy(
-                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-            ),
+            // One line is as high as a Chinese one (the taller fallback font), so the page does not move when a Latin subject
+            // replaces the title of a new mail.
+            modifier = Modifier
+                .heightIn(min = with(LocalDensity.current) { 35.sp.toDp() })
+                .wrapContentHeight(Alignment.CenterVertically)
+                .semantics { heading() },
             fontSize = 24.sp,
-            lineHeight = 32.sp,
+            lineHeight = 30.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
