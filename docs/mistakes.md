@@ -140,6 +140,10 @@
   Scaffold 时，写在 `PageScaffold` 外面（兄弟位置）的对话框静默不出现——阅读页的风险链接确认框、报告页的生成对话框都中招，
   而单元测试因为自己套了 `Scaffold` 没发现（三次）。**已根治**：`AppRoot` 加了不占 inset 的根 `Scaffold`。
   规则：Robolectric 测试里对话框外面也只套一层 `Scaffold`（`DiagnosticsScreensTest` 的「清除全部」没套时对话框在测试里不出现）；真机/模拟器上把每个对话框点出来看一眼。
+- **miuix `OverlayDialog` 的默认底色是页面背景（`background`）**，深色下是纯黑，叠在纯黑页面上看不出边界（备注名对话框真机截图才发现，浅色下看不出问题）。
+  规则：对话框传 `backgroundColor = groupColor()`；凡是盖在页面上的东西，浅色、深色各看一眼。
+- **Vico 折线图右边缘没有留白时，最后一个点被裁掉一半，纵轴用数据最大值会出现 63/47/32/16 这种刻度。**
+  规则：`layerPadding` 给右侧留 10 dp；纵轴顶端用 `ChartData.axisMax` 取整。
 - **`DamailIcons.X` 是 `@Composable` getter，不能在 `remember { }`、`DropdownItem` 的 lambda 等非 Composable
   lambda 里读。** 一个菜单项列表放进 `remember` 就编译失败。规则：菜单条目直接在 Composable 里构建（条目少，
   不值得 `remember`），或先把图标取到局部变量再捕获。
@@ -170,7 +174,7 @@
 - **miuix `TextField` 带 `leadingIcon` 时，文字框没有起始内边距，文字紧贴图标；图标矢量的「墨迹」大小也各不相同。** 搜索页的占位字离放大镜只有 3 dp，
   右侧星花（矢量占满 24 dp 视口，墨迹 22 dp）比放大镜（墨迹 18 dp）大一圈；`TextButton` 放进没有水平 padding 的 `Row` 贴到屏幕右缘。
   规则：前置图标自己加 `padding(start, end)`（14 / 10 dp）；对比图标大小看墨迹而不是 `size`（viewport 960 的 Material Symbols 四边留白，放大镜墨迹 18 dp、× 只有 14 dp；viewport 24 的老图标几乎不留白）；
-  行内操作用图标按钮并让它的墨迹对齐 16 dp 页边距；同样的前置图标写法还在 `ContactsScreen`（`padding(start = 12.dp)`，没有 end）。
+  行内操作用图标按钮并让它的墨迹对齐 16 dp 页边距。
 - **输入框旁的按钮用 `Alignment.Bottom` 对齐，单行时就偏下。** 助手的发送键比输入框矮（48 dp 对 52 dp，输入框还有 4 dp 外边距），贴底后中心比输入框中心低约 9 dp；
   改成 `CenterVertically` 又会让多行时的按钮悬在中间。规则：按钮槽高 = 单行输入框高（2 × `TextFieldDefaults.InsideMargin` + 固定行高），两者共用下边缘，
   单行居中、多行自然对齐最后一行；用截图分别看单行和三行。同类问题：`Row` 里给 `trailing` 再加一层 `padding(top)`，
@@ -268,10 +272,12 @@
 
 ## 测试
 
-- **`SubscriptionsViewModelTest.filterChangeRequestsThatFilterAndKeepsCountsMeanwhile` 在机器有负载时偶发失败，至今没修好**（`CoroutinesInternalError … UnconfinedTestDispatcher … SubscriptionsRepository.load`；
-  单独跑能过，2026-12-15 全量并行时两次）。方向：测试把 `UnconfinedTestDispatcher` 当仓库的 io，而 Retrofit 在 OkHttp 线程上恢复，切换筛选取消进行中的加载时跨线程。
-  试过把 io 换成 `Dispatchers.IO`（连同 `ContactsViewModelTest`）：`flowOn(io)` 的缓存流在 IO 线程上结束、回到 unconfined 的 Main，同类异常**每次**出现，已撤回。
-  规则：别再这样改；要修就让这类测试不走真 HTTP（假 API 同步返回），或整套改用一个 `StandardTestDispatcher` 并显式等待；先在负载下复现（`--rerun-tasks` 加并行模块）再改。
+- **ViewModel 测试在机器有负载时偶发 `CoroutinesInternalError … UnconfinedTestDispatcher … SubscriptionsRepository.load`**（`SubscriptionsViewModelTest` 的
+  `filterChangeRequestsThatFilterAndKeepsCountsMeanwhile`、`alreadyUnsubscribedRowsCannotBeConfirmedAgain`，单独跑能过）。后一次的堆栈最里层是
+  「Dispatchers.Main is accessed after resetMain」：上一个测试的 ViewModel 没人停，它没等完的请求在 `resetMain()` 之后才回到 Main，失败算在下一个测试头上。
+  现在 `feature:people` 的 ViewModel 测试用 `ViewModelRule`：先取消并等待每个 ViewModel，再 `resetMain()`。旧写法重复 8 遍的对照没有复现，所以只堵住了这条路径，不能算证实修好。
+  试过把 io 换成 `Dispatchers.IO`：`flowOn(io)` 的缓存流在 IO 线程上结束、回到 unconfined 的 Main，同类异常**每次**出现，已撤回。
+  规则：走真 HTTP 的 ViewModel 测试在 `resetMain()` 之前停掉 ViewModel；看这类失败先翻到堆栈最里层的 `Caused by`，出错的往往是前一个测试。
 
 - **`runTest` 里 `advanceUntilIdle()` 不会推进 `backgroundScope` 里的任务**（只剩后台任务就算空闲），被测协程永远不执行（两个代理都遇到）。
   规则：要靠 `advanceUntilIdle()` 推进的被测对象（含当作 `appScope` 传入的作用域）用 `TestScope` 本身；`backgroundScope` 只给永不结束的收集器。
