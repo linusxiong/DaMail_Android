@@ -2,6 +2,7 @@ package app.damail.android.feature.mail.list
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -38,6 +40,7 @@ import app.damail.android.core.model.MailBatchResult
 import app.damail.android.core.model.MailCategory
 import app.damail.android.core.model.MailStats
 import app.damail.android.core.model.MailThread
+import app.damail.android.core.model.MailView
 import app.damail.android.core.model.MarkReadRequest
 import app.damail.android.core.model.MarkReadResult
 import app.damail.android.core.model.MessageBatchRequest
@@ -90,6 +93,7 @@ private class ScriptedMailApi : MailApi {
         Folder(10, 1, "INBOX", "INBOX", specialUse = "\\Inbox"),
         Folder(11, 1, "Projects", "Projects"),
         Folder(12, 1, "Trash", "Trash", specialUse = "\\Trash"),
+        Folder(13, 1, "Junk", "Junk", specialUse = "\\Junk"),
     )
 
     override suspend fun labels() = emptyList<Label>()
@@ -172,9 +176,9 @@ class MailListScreenTest {
         graph.singleton(MailRepository::class) { MailRepository(api, actions, JsonCache(FakeCacheDao(), DamailJson)) }
     }
 
-    private fun show(filter: MailFilter = MailFilter()) {
+    private fun show(filter: MailFilter = MailFilter(), setContent: (@Composable () -> Unit) -> Unit = compose::setContent) {
         navigator = Navigator(backStack)
-        compose.setContent {
+        setContent {
             CompositionLocalProvider(LocalAppGraph provides graph, LocalNavigator provides remember { navigator }) {
                 DamailTheme { Scaffold { MailListScreen(filter, bottomInset = 0.dp, onBack = {}, vmKey = null) } }
             }
@@ -384,14 +388,201 @@ class MailListScreenTest {
         waitFor(hasText("Flag"))
         assertTrue(actions.threads.isEmpty())
         assertTrue(compose.onAllNodesWithText("Delete").fetchSemanticsNodes().isEmpty())
-        compose.onNodeWithText("More").performTouchInput { click(Offset(centerX, centerY - 30.dp.toPx())) }
+        tapSwipeButton("More")
         waitFor(hasText("Reply all"))
         compose.onNodeWithText("Delete").performClick()
-        waitFor(hasText("Permanently delete 1 conversation?"))
-        assertTrue(actions.threads.isEmpty())
+        waitFor(title("Permanently delete this email?"))
+        compose.onNodeWithText("This cannot be undone.").assertExists()
+        assertNothingSent()
         compose.onNodeWithText("Delete forever").performClick()
         until("the request") { actions.threads.isNotEmpty() }
         assertEquals(ThreadBatchRequest(listOf("t1"), ThreadAction.Delete), actions.threads.single())
+    }
+
+    // ---- what asks first (docs/spec/ui.md): every way to it, and that nothing happens before the answer ----
+
+    private fun assertNothingSent() {
+        compose.waitForIdle()
+        assertTrue("sent: ${actions.threads} ${actions.messages}", actions.threads.isEmpty() && actions.messages.isEmpty())
+    }
+
+    /** A round button behind a row; its label is what the tests find. */
+    private fun tapSwipeButton(label: String) =
+        compose.onNodeWithText(label).performTouchInput { click(Offset(centerX, centerY - 30.dp.toPx())) }
+
+    /** Opens the actions of [thread] with "More" behind its row. */
+    private fun openActions(thread: String) {
+        drag(thread, -0.4f)
+        waitFor(hasText("More"))
+        tapSwipeButton("More")
+        waitFor(hasText("Reply all"))
+    }
+
+    /**
+     * [act] leads to the question [question] and does nothing yet. "Cancel" leaves the list as it was, and after the same
+     * again [button] goes through with it.
+     */
+    private fun asks(question: String, button: String, act: () -> Unit) {
+        act()
+        waitFor(title(question))
+        assertNothingSent()
+        compose.onNodeWithText("Cancel").performClick()
+        waitForGone(title(question))
+        assertNothingSent()
+        compose.onNodeWithText("Subject t1").assertExists()
+        act()
+        waitFor(title(question))
+        compose.onNodeWithText(button).performClick()
+        waitForGone(hasText("Subject t1"))
+    }
+
+    private val sent = MailFilter(view = MailView.Sent)
+
+    private fun assertSent(vararg threads: String, action: ThreadAction) {
+        until("the request") { actions.threads.isNotEmpty() }
+        assertEquals(ThreadBatchRequest(threads.toList(), action), actions.threads.single())
+    }
+
+    @Test fun `deleting the selection asks, and cancel keeps it selected`() {
+        show(sent)
+        compose.onNodeWithText("Subject t1").performTouchInput { longClick() }
+        compose.onNodeWithText("Subject t3").performClick()
+        waitFor(title("2 selected"))
+        asks("Delete 2 emails?", "Delete") {
+            waitFor(title("2 selected"))
+            compose.onNodeWithContentDescription("Delete").performClick()
+        }
+        assertSent("t1", "t3", action = ThreadAction.Trash)
+        waitFor(title("Sent"))
+    }
+
+    @Test fun `junk in the menu of the selection asks`() {
+        show(sent)
+        compose.onNodeWithText("Subject t1").performTouchInput { longClick() }
+        asks("Move this email to Junk?", "Move to Junk") {
+            waitFor(title("1 selected"))
+            compose.onNodeWithContentDescription("Mark").performClick()
+            waitFor(hasText("Move to Junk"))
+            compose.onNodeWithText("Move to Junk").performClick()
+        }
+        until("the request") { actions.messages.isNotEmpty() }
+        assertEquals(MessageBatchRequest(listOf(7), "junk"), actions.messages.single())
+    }
+
+    @Test fun `delete in the actions of a row asks`() {
+        show()
+        asks("Delete this email?", "Delete") {
+            openActions("t1")
+            compose.onNodeWithText("Delete").performClick()
+            waitForGone(hasText("Reply all"))
+        }
+        assertSent("t1", action = ThreadAction.Trash)
+    }
+
+    @Test fun `junk in the actions of a row asks`() {
+        show()
+        asks("Move this email to Junk?", "Move to Junk") {
+            openActions("t1")
+            compose.onNodeWithText("Move to Junk").performClick()
+            waitForGone(hasText("Reply all"))
+        }
+        until("the request") { actions.messages.isNotEmpty() }
+    }
+
+    @Test fun `moving a row to trash asks`() {
+        show()
+        asks("Delete this email?", "Delete") {
+            openActions("t1")
+            compose.onNodeWithText("Move to mailbox…").performClick()
+            waitFor(hasText("Trash"))
+            compose.onNodeWithText("Trash").performClick()
+        }
+        until("the request") { actions.messages.isNotEmpty() }
+        assertEquals(MessageBatchRequest(listOf(7), "move", 12), actions.messages.single())
+    }
+
+    @Test fun `moving the selection to junk asks`() {
+        show(sent)
+        compose.onNodeWithText("Subject t1").performTouchInput { longClick() }
+        asks("Move this email to Junk?", "Move to Junk") {
+            waitFor(title("1 selected"))
+            compose.onNodeWithContentDescription("Move to mailbox…").performClick()
+            waitFor(hasText("Junk"))
+            compose.onNodeWithText("Junk").performClick()
+        }
+        until("the request") { actions.messages.isNotEmpty() }
+        assertEquals(MessageBatchRequest(listOf(7), "move", 13), actions.messages.single())
+    }
+
+    @Test fun `a full swipe that deletes brings the row back and asks`() {
+        show(sent)
+        fun place() = compose.onNodeWithText("Subject t1").fetchSemanticsNode().positionInRoot
+        val before = place()
+        asks("Delete this email?", "Delete") {
+            drag("t1", -0.75f)
+            assertEquals("back in its place", before, place())
+            assertTrue("nothing left of the buttons", !exists(hasText("Flag")))
+        }
+        assertSent("t1", action = ThreadAction.Trash)
+    }
+
+    @Test fun `the red button behind a row asks`() {
+        show(sent)
+        asks("Delete this email?", "Delete") {
+            drag("t1", -0.4f)
+            waitFor(hasText("Delete"))
+            tapSwipeButton("Delete")
+        }
+        assertSent("t1", action = ThreadAction.Trash)
+    }
+
+    @Test fun `delete asks a screen reader too`() {
+        show(sent)
+        asks("Delete this email?", "Delete") {
+            val node = compose.onNode(
+                hasText("Subject t1") and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions),
+            ).fetchSemanticsNode()
+            compose.runOnUiThread { node.config[SemanticsActions.CustomActions].single { it.label == "Delete" }.action() }
+        }
+        assertSent("t1", action = ThreadAction.Trash)
+    }
+
+    @Test fun `the question outlives a new activity`() {
+        val restoration = StateRestorationTester(compose)
+        show(sent, restoration::setContent)
+        compose.onNodeWithText("Subject t1").performTouchInput { longClick() }
+        compose.onNodeWithText("Subject t3").performClick()
+        waitFor(title("2 selected"))
+        compose.onNodeWithContentDescription("Delete").performClick()
+        waitFor(title("Delete 2 emails?"))
+        restoration.emulateSavedInstanceStateRestore()
+        waitFor(title("Delete 2 emails?"))
+        compose.onNodeWithText("Delete").performClick()
+        assertSent("t1", "t3", action = ThreadAction.Trash)
+    }
+
+    @Test fun `the question keeps its words while it closes`() {
+        show(sent)
+        compose.onNodeWithText("Subject t1").performTouchInput { longClick() }
+        compose.onNodeWithText("Subject t3").performClick()
+        waitFor(title("2 selected"))
+        compose.onNodeWithContentDescription("Delete").performClick()
+        waitFor(title("Delete 2 emails?"))
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Delete").performClick()
+        var frames = 0
+        repeat(40) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+            // The dialog is there as long as its cancel button is.
+            if (exists(hasText("Cancel"))) {
+                frames++
+                assertTrue("after $it frames", exists(title("Delete 2 emails?")))
+            }
+        }
+        assertTrue("it closed in $frames frames", frames in 5..30)
+        compose.mainClock.autoAdvance = true
+        assertSent("t1", "t3", action = ThreadAction.Trash)
     }
 
     @Test fun `more opens the actions of a row, and move lists the folders of its mailbox`() {

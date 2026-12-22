@@ -314,17 +314,22 @@ class ThreadListController(
 
     // ---- actions ----
 
-    /** Applies [action] to [ids] (default: the selection) right away and rolls back if the server refuses. */
-    fun act(action: RowAction, ids: Set<String>? = null) = apply(
+    /**
+     * Applies [action] to [ids] (default: the selection) right away and rolls back if the server refuses. [asked]: the
+     * rows among them that the user has just confirmed ([RowChanges]).
+     */
+    fun act(action: RowAction, ids: Set<String>? = null, asked: List<ThreadSummary> = emptyList()) = apply(
         ids = ids ?: _state.value.selected,
+        asked = asked,
         changesMembership = action.changesMembership,
         effect = { items, targets -> applyOptimistic(items, targets, action) },
         request = { if (action == RowAction.Junk) source.junk(it) else source.batch(it, requireNotNull(action.threadAction)) },
     )
 
-    /** Moves the threads [ids] to a folder of their mailbox; [within] as in [ThreadSource.move]. */
-    fun move(ids: Set<String>, folderId: Long, within: String? = null) = apply(
+    /** Moves the threads [ids] to a folder of their mailbox; [within] as in [ThreadSource.move], [asked] as in [act]. */
+    fun move(ids: Set<String>, folderId: Long, within: String? = null, asked: List<ThreadSummary> = emptyList()) = apply(
         ids = ids,
+        asked = asked,
         changesMembership = true,
         effect = { items, targets -> items.filterNot { it.threadId in targets } },
         request = { source.move(it, folderId, within) },
@@ -332,12 +337,16 @@ class ThreadListController(
 
     private fun apply(
         ids: Set<String>,
+        asked: List<ThreadSummary>,
         changesMembership: Boolean,
         effect: (List<ThreadSummary>, Set<String>) -> List<ThreadSummary>,
         request: suspend (List<String>) -> Unit,
     ) {
         val before = _state.value
-        val targets = before.items.filter { it.threadId in ids }
+        val here = before.items.filter { it.threadId in ids }
+        // A live event may have taken a row out of this list while the user was being asked: read elsewhere, put into
+        // another category. The answer was about the mail, so it counts all the same.
+        val targets = here + asked.filter { a -> here.none { it.threadId == a.threadId } }
         if (targets.isEmpty()) return
         change { it.copy(items = effect(it.items, ids), selected = emptySet(), selectMode = false) }
         // The other tabs hold the same threads.

@@ -4,12 +4,15 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -80,7 +83,9 @@ private class SearchMailApi : MailApi {
 
     override suspend fun accounts() = listOf(AccountSummary(1, "Work", "work@example.com"))
 
-    override suspend fun folders() = emptyList<Folder>()
+    @Volatile var folders = emptyList<Folder>()
+
+    override suspend fun folders() = folders
 
     override suspend fun labels() = emptyList<Label>()
 
@@ -298,6 +303,105 @@ class SearchScreenTest {
         }
         assertEquals(listOf("t2"), actions.batches.single().threadIds)
         assertEquals(ThreadAction.Archive, actions.batches.single().action)
+    }
+
+    // ---- what asks first (docs/spec/ui.md) ----
+
+    private fun waitForNoText(text: String) =
+        compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+
+    /**
+     * [act] leads to the question [question] and does nothing yet. "Cancel" leaves the results as they were, and after the
+     * same again [button] sends [action] for [threads].
+     */
+    private fun asks(question: String, button: String, action: ThreadAction, threads: List<String>, act: () -> Unit) {
+        act()
+        waitForText(question)
+        compose.onNodeWithText("Cancel").performClick()
+        waitForNoText(question)
+        assertTrue("sent: ${actions.batches}", actions.batches.isEmpty())
+        compose.onNodeWithText("Subject t2").assertExists()
+        act()
+        waitForText(question)
+        assertTrue("sent: ${actions.batches}", actions.batches.isEmpty())
+        compose.onNodeWithText(button).performClick()
+        waitForNoText("Subject t2")
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            actions.batches.isNotEmpty()
+        }
+        assertEquals(ThreadBatchRequest(threads, action), actions.batches.single())
+    }
+
+    @Test fun `deleting selected results asks, and cancel keeps them selected`() {
+        show()
+        search("invoice")
+        compose.onNodeWithText("Subject t2").performTouchInput { longClick() }
+        compose.onNodeWithText("Subject t3").performClick()
+        asks("Delete 2 emails?", "Delete", ThreadAction.Trash, listOf("t2", "t3")) {
+            waitForText("2 selected")
+            compose.onNodeWithContentDescription("Delete").performClick()
+        }
+    }
+
+    @Test fun `moving selected results to trash asks`() {
+        show()
+        search("invoice")
+        compose.onNodeWithText("Subject t2").performTouchInput { longClick() }
+        asks("Delete this email?", "Delete", ThreadAction.Trash, listOf("t2")) {
+            waitForText("1 selected")
+            compose.onNodeWithContentDescription("Move to mailbox…").performClick()
+            waitForText("Trash")
+            compose.onNodeWithText("Trash").performClick()
+        }
+    }
+
+    @Test fun `results of a search in the trash are deleted for good only after a question`() {
+        api.folders = listOf(Folder(12, 1, "Trash", "Trash", specialUse = "\\Trash"))
+        show(MailFilter(view = null, folderId = 12))
+        search("invoice")
+        compose.onNodeWithText("Subject t2").performTouchInput { longClick() }
+        asks("Permanently delete this email?", "Delete forever", ThreadAction.Delete, listOf("t2")) {
+            waitForText("1 selected")
+            compose.onNodeWithContentDescription("Delete forever").performClick()
+        }
+    }
+
+    @Test fun `swiping a result away asks where that deletes it`() {
+        show(MailFilter(view = MailView.Sent))
+        search("invoice")
+        asks("Delete this email?", "Delete", ThreadAction.Trash, listOf("t2")) {
+            compose.onNodeWithText("Subject t2").performTouchInput {
+                val width = 411.dp.toPx()
+                down(Offset(right - 1f, centerY))
+                repeat(20) { moveBy(Offset(-width * 0.75f / 20, 0f)) }
+                repeat(10) { move(delayMillis = 30) }
+                up()
+            }
+        }
+    }
+
+    @Test fun `clearing the recent searches asks, removing one does not`() {
+        runBlocking {
+            repo.pushHistory("invoice")
+            repo.pushHistory("meeting")
+            repo.pushHistory("ticket")
+        }
+        show()
+        waitForText("ticket")
+        compose.onNodeWithText("ticket").performTouchInput { longClick() }
+        waitForNoText("ticket")
+        compose.onNodeWithContentDescription("Clear history").performClick()
+        waitForText("Clear all recent searches?")
+        compose.onNodeWithText("Cancel").performClick()
+        waitForNoText("Clear all recent searches?")
+        compose.onNodeWithText("invoice").assertExists()
+        compose.onNodeWithContentDescription("Clear history").performClick()
+        waitForText("Clear all recent searches?")
+        compose.onNode(hasText("Clear") and !hasContentDescription("Clear history")).performClick()
+        waitForNoText("Recent searches")
+        compose.onAllNodesWithText("invoice").assertCountEquals(0)
+        assertEquals(emptyList<String>(), runBlocking { repo.searchHistory() })
     }
 
     @Test fun `the sparkle runs the AI search and its last row goes on with a normal one`() {
