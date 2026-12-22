@@ -22,6 +22,15 @@ class FormatTest {
         assertEquals("", snippetOf(null, null))
     }
 
+    @Test fun `snippets look at the beginning only and take whatever comes`() {
+        assertEquals("Late start", snippetOf("\n".repeat(20_000) + "Late start", null))
+        assertEquals("a < b", snippetOf(null, "<p>a < b"))
+        assertEquals("", snippetOf(null, "<p>" + " ".repeat(5_000) + "too far down</p>"))
+        // Longer than the part looked at: an open tag there is not a tag any more, but nothing breaks.
+        assertEquals("Hi", snippetOf(null, "Hi<br" + " ".repeat(10_000) + ">").removeSuffix("<br"))
+        assertEquals(160, snippetOf("word ".repeat(100_000), null).length.coerceAtLeast(160))
+    }
+
     @Test fun `amounts are formatted as currency`() {
         assertEquals("\$1,200.50", money(Amount(1200.5, "USD"), Locale.US))
         assertEquals("\$9.99", money(Amount(9.99, "usd", "Total"), Locale.US))

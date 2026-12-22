@@ -61,7 +61,7 @@ val vm = graphViewModel { MailListViewModel(it.mailRepository(), filter) }
 
 | 键 | 内容 | 负责模块 |
 |---|---|---|
-| `accounts` `folders` `labels` `categories` `stats` | 共享读取 | mail |
+| `accounts` `folders` `labels` `categories` `stats` | 共享读取（reader 的移动、标签面板只读） | mail |
 | `search:history` | 最近搜索（最多 8 条） | mail |
 | `threads:<view>:<account>:<folder>:<q>` | 列表第一页；「主要」标签在后面加 `:-<排除的分类>`，存的是排除后的行 | mail |
 | `thread:<threadId>` | 会话详情 | reader |

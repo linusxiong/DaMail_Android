@@ -4,10 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -34,7 +39,7 @@ import app.damail.android.feature.reader.R
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** A sheet about one mail: who it is from and what it is about on top, [content] scrolling below. */
+/** A sheet about one mail: who it is from and what it is about on top, [content] below, which scrolls by itself. */
 @Composable
 private fun MessageSheet(
     show: Boolean,
@@ -44,7 +49,6 @@ private fun MessageSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     AppBottomSheet(show = show, onDismissRequest = onDismiss) {
-        val scroll = rememberScrollState()
         Column(Modifier.fillMaxWidth().heightIn(max = sheetMaxHeight())) {
             SheetHeader(
                 avatar = { SenderAvatar(message.from.name, message.from.address, size = 44.dp) },
@@ -52,14 +56,14 @@ private fun MessageSheet(
                 subtitle = subject,
                 onDismiss = onDismiss,
             )
-            Column(Modifier.fillMaxWidth().weight(1f, fill = false).softEdges(scroll).verticalScroll(scroll)) { content() }
+            content()
         }
     }
 }
 
 @Composable
 private fun SheetLoading() {
-    Box(Modifier.fillMaxWidth().heightIn(min = 160.dp)) { LoadingState() }
+    Box(Modifier.fillMaxWidth().height(160.dp)) { LoadingState() }
 }
 
 /**
@@ -80,8 +84,14 @@ internal fun FolderSheet(
         if (folders == null) {
             SheetLoading()
         } else {
-            Column(Modifier.padding(top = 10.dp)) {
-                folders.forEachIndexed { index, folder ->
+            // Lazy: a mailbox can have hundreds of folders, and they are here as the sheet starts to open.
+            val list = rememberLazyListState()
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f, fill = false).softEdges(list),
+                state = list,
+                contentPadding = PaddingValues(top = 10.dp),
+            ) {
+                itemsIndexed(folders, key = { _, folder -> folder.id }, contentType = { _, _ -> "folder" }) { index, folder ->
                     GroupRow(
                         title = folderName(folder.path, folder.specialUse, folder.name),
                         icon = folderIcon(folder),
@@ -113,32 +123,35 @@ internal fun LabelSheet(
         if (labels == null) {
             SheetLoading()
         } else {
-            GroupCard(Modifier.padding(top = 16.dp)) {
-                labels.forEachIndexed { index, label ->
-                    val on = label.id in selected
-                    GroupRow(
-                        title = localizedName(label.names, label.name),
-                        leading = {
-                            Box(
-                                Modifier
-                                    .size(14.dp)
-                                    .clip(CircleShape)
-                                    .background(namedColor(label.color, MiuixTheme.colorScheme.onSurfaceVariantSummary)),
-                            )
-                        },
-                        divider = index < labels.lastIndex,
-                        onClick = { onToggle(label, !on) },
-                        trailing = {
-                            if (on) {
-                                Icon(
-                                    DamailIcons.Check,
-                                    contentDescription = stringResource(R.string.reader_label_on),
-                                    tint = MiuixTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp),
+            val scroll = rememberScrollState()
+            Column(Modifier.fillMaxWidth().weight(1f, fill = false).softEdges(scroll).verticalScroll(scroll)) {
+                GroupCard(Modifier.padding(top = 16.dp)) {
+                    labels.forEachIndexed { index, label ->
+                        val on = label.id in selected
+                        GroupRow(
+                            title = localizedName(label.names, label.name),
+                            leading = {
+                                Box(
+                                    Modifier
+                                        .size(14.dp)
+                                        .clip(CircleShape)
+                                        .background(namedColor(label.color, MiuixTheme.colorScheme.onSurfaceVariantSummary)),
                                 )
-                            }
-                        },
-                    )
+                            },
+                            divider = index < labels.lastIndex,
+                            onClick = { onToggle(label, !on) },
+                            trailing = {
+                                if (on) {
+                                    Icon(
+                                        DamailIcons.Check,
+                                        contentDescription = stringResource(R.string.reader_label_on),
+                                        tint = MiuixTheme.colorScheme.primary,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }

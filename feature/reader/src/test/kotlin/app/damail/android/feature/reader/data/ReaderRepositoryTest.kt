@@ -83,6 +83,30 @@ class ReaderRepositoryTest {
         assertTrue("thread:t1" in dao.entries.value)
     }
 
+    @Test fun `prefetching fetches a thread once and never fails`() = runBlocking {
+        json("""{"error":"down"}""", 500)
+        repo.prefetch("t1")
+        assertNull(repo.observe("t1").first())
+        json(threadJson)
+        repo.prefetch("t1")
+        assertEquals(2, repo.observe("t1").first()?.messages?.size)
+        // Cached: opening it refreshes it, there is no need to ask twice.
+        repo.prefetch("t1")
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test fun `folders and labels come from the cache of the mail list`() = runBlocking {
+        assertNull(repo.cachedFolders(1))
+        assertNull(repo.cachedLabels())
+        val folders = """[{"id":1,"accountId":1,"path":"INBOX","name":"INBOX"},{"id":2,"accountId":2,"path":"INBOX","name":"INBOX"}]"""
+        dao.put(app.damail.android.core.data.cache.CacheEntry("folders", folders, 0))
+        dao.put(app.damail.android.core.data.cache.CacheEntry("labels", "[]", 0))
+        assertEquals(listOf(1L), repo.cachedFolders(1)?.map { it.id })
+        assertNull(repo.cachedFolders(3))
+        assertEquals(emptyList<Any>(), repo.cachedLabels())
+        assertEquals(0, server.requestCount)
+    }
+
     @Test fun `observe is empty until something is cached and ignores unreadable entries`() = runBlocking {
         assertNull(repo.observe("t1").first())
         dao.put(app.damail.android.core.data.cache.CacheEntry("thread:t1", "{not json", 0))

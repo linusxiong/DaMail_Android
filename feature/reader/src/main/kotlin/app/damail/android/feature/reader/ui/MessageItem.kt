@@ -1,5 +1,9 @@
 package app.damail.android.feature.reader.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,7 +18,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -66,29 +73,93 @@ internal fun MessageItem(
     downloading: Set<String>,
     vm: ThreadViewModel,
     screen: ScreenActions,
+    arrived: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
+    // Kept while the message is folded, so it opens again at its full height at once.
+    val height = rememberSaveable(message.id, saver = BodyHeight.Saver) { BodyHeight() }
+    // Opening with the page, the body leaves the rest of the window free: attachments and the next message come up once
+    // the text is there, instead of standing under the header for a moment and jumping away.
+    val withPage = remember(message.id) { expanded }
+    val reserve =
+        if (withPage) LocalWindowInfo.current.containerSize.height else with(LocalDensity.current) { UnfoldReserve.roundToPx() }
     Column(modifier.fillMaxWidth()) {
         MessageHeader(message, expanded, foldable, onFold = { vm.toggleExpanded(message.id) }, screen)
-        if (!expanded) return@Column
-        if (subject != null) SubjectLine(subject, message.id, Modifier.padding(top = 14.dp))
-        MessageTags(message, onEditLabels = { screen.editLabels(message) }, Modifier.padding(top = if (subject != null) 10.dp else 12.dp))
+        // Height only, no fade: a WebView must not be drawn into a translucent layer (docs/mistakes.md). Around a single
+        // message as well: it may get a reply while it is read, and must not load again for that.
+        AnimatedVisibility(
+            expanded,
+            enter = expandVertically(expandFrom = Alignment.Top),
+            exit = shrinkVertically(shrinkTowards = Alignment.Top),
+        ) {
+            OpenMessage(
+                message = message,
+                subject = subject,
+                imagesAllowed = imagesAllowed,
+                showOriginal = showOriginal,
+                translating = translating,
+                summarizing = summarizing,
+                showSummary = showSummary,
+                downloading = downloading,
+                vm = vm,
+                screen = screen,
+                height = height,
+                reserve = reserve,
+                deferrable = foldable,
+                arrived = arrived,
+            )
+        }
+    }
+}
+
+/** Room for a body that is unfolded for the first time, until its height is known. */
+private val UnfoldReserve = 96.dp
+
+/** Everything below the header of a message that is open. */
+@Composable
+private fun OpenMessage(
+    message: MessageDetail,
+    subject: String?,
+    imagesAllowed: Boolean,
+    showOriginal: Boolean,
+    translating: Boolean,
+    summarizing: Boolean,
+    showSummary: Boolean,
+    downloading: Set<String>,
+    vm: ThreadViewModel,
+    screen: ScreenActions,
+    height: BodyHeight,
+    reserve: Int,
+    deferrable: Boolean,
+    arrived: () -> Boolean,
+) {
+    Column(Modifier.fillMaxWidth()) {
         // The translation currently on screen: null when there is none or the original was asked for.
         val translation = message.translation?.takeIf { !showOriginal }
-        val cards = Modifier.padding(start = PageMargin, end = PageMargin, top = 12.dp)
-        message.security?.let { SecurityBanner(it, cards) }
-        val summary =
-            remember(message.id, vm, screen) {
-                SummaryActions(screen.showSummaries, analyze = { vm.reanalyze(message.id) }, copy = { screen.copy(it, false) })
+        // One height for all that stands above the text, so the text glides when the summary arrives or is opened, or a
+        // label is added. The space below belongs to it: touch feedback of the last line reaches into it.
+        Column(Modifier.fillMaxWidth().animateContentSize().padding(bottom = 12.dp)) {
+            if (subject != null) SubjectLine(subject, message.id, Modifier.padding(top = 14.dp))
+            MessageTags(
+                message,
+                onEditLabels = { screen.editLabels(message) },
+                Modifier.padding(top = if (subject != null) 10.dp else 12.dp),
+            )
+            val cards = Modifier.padding(start = PageMargin, end = PageMargin, top = 12.dp)
+            message.security?.let { SecurityBanner(it, cards) }
+            val summary =
+                remember(message.id, vm, screen) {
+                    SummaryActions(screen.showSummaries, analyze = { vm.reanalyze(message.id) }, copy = { screen.copy(it, false) })
+                }
+            MessageSummary(message, showSummary, summarizing, summary, cards)
+            message.insight?.let { insight ->
+                val copy = remember(screen) { { text: String -> screen.copy(text, true) } }
+                Facts(insight.extracted, copy, cards)
             }
-        MessageSummary(message, showSummary, summarizing, summary, cards)
-        message.insight?.let { insight ->
-            val copy = remember(screen) { { text: String -> screen.copy(text, true) } }
-            Facts(insight.extracted, copy, cards)
         }
         val onLink = remember(message.id, screen) { { url: String -> screen.openLink(message, url) } }
         // The strips stack on each other and on the body, only a hairline of page between them.
-        Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             if (message.truncated) InfoBar(stringResource(R.string.reader_truncated), DamailIcons.Warning, tint = StatusColors.warning)
             if (translating || message.translation != null) {
                 TranslationBar(message, translating, showing = translation != null, onToggle = { vm.toggleOriginal(message.id) })
@@ -100,6 +171,10 @@ internal fun MessageItem(
                 imagesAllowed = imagesAllowed,
                 onShowImages = { screen.requestImages(message) },
                 onLink = onLink,
+                height = height,
+                reserve = reserve,
+                deferrable = deferrable,
+                arrived = arrived,
             )
         }
         val files = remember(message.attachments) { message.attachments.filter { !it.inline } }
