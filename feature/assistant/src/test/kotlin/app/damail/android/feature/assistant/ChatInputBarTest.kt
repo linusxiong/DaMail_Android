@@ -1,12 +1,16 @@
 package app.damail.android.feature.assistant
 
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -113,5 +117,17 @@ class ChatInputBarTest {
         val three = field.getBoundsInRoot()
         assertTrue("the field grew", three.height > one.height * 1.5f)
         assertEquals("as far from the bottom edge as with one line", 24f, (three.bottom - centerOfButton()).value, 0.5f)
+    }
+
+    @Test
+    fun `the input comes one frame after the page, and at once when the page comes back`() {
+        val restoring = StateRestorationTester(compose)
+        compose.mainClock.autoAdvance = false
+        restoring.setContent { DamailTheme(dynamicColor = false) { OneFrameLater { BasicTextField(rememberTextFieldState()) } } }
+        field.assertDoesNotExist()
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        field.performTextInput("half a question")
+        restoring.emulateSavedInstanceStateRestore()
+        field.assertTextEquals("half a question")
     }
 }

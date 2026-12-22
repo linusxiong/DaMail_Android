@@ -19,7 +19,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -143,14 +145,16 @@ fun ChatScreen(route: Route.AssistantChat) {
             }
         },
         bottomBar = {
-            ChatInputBar(
-                streaming = state.streaming,
-                enabled = state.canSend,
-                context = state.context,
-                onSend = vm::send,
-                onStop = vm::stop,
-                onRemoveContext = vm::removeContext,
-            )
+            OneFrameLater {
+                ChatInputBar(
+                    streaming = state.streaming,
+                    enabled = state.canSend,
+                    context = state.context,
+                    onSend = vm::send,
+                    onStop = vm::stop,
+                    onRemoveContext = vm::removeContext,
+                )
+            }
         },
     ) { padding ->
         ChatContent(chat, actions, padding, onReload = vm::reload, onAsk = { vm.send(it) })
@@ -174,6 +178,23 @@ fun ChatScreen(route: Route.AssistantChat) {
                     onConfirm = vm::delete,
                     onDismiss = { dialogShown = false },
                 )
+        }
+    }
+}
+
+/**
+ * [content] in the frame after the page's first one, in which a page that slides in is still outside the screen: bars and
+ * input together take longer than a frame. A page that comes back has it at once.
+ */
+@Composable
+internal fun OneFrameLater(content: @Composable () -> Unit) {
+    var ready by rememberSaveable { mutableStateOf(false) }
+    if (ready) {
+        content()
+    } else {
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            ready = true
         }
     }
 }
