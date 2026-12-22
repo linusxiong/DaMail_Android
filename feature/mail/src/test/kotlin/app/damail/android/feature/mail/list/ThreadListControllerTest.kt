@@ -177,11 +177,12 @@ class ThreadListControllerTest {
         c.toggleSelect("t1")
         assertTrue(c.state.value.selecting)
         c.toggleSelect("t1")
-        assertFalse(c.state.value.selecting)
+        assertTrue(c.state.value.selecting) // multi-select stays on until it is left
         c.selectAll()
         assertEquals(setOf("t1", "t2", "t3"), c.state.value.selected)
         c.clearSelection()
         assertTrue(c.state.value.selected.isEmpty())
+        assertFalse(c.state.value.selecting)
     }
 
     @Test

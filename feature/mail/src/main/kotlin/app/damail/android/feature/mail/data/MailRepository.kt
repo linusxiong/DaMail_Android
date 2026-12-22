@@ -161,7 +161,8 @@ class MailRepository(
                     limit = PAGE_SIZE,
                 )
             }
-        if (cursor == null) cachePage(query, page)
+        // A stripped list caches what is left of several pages; its controller does that.
+        if (cursor == null && query.without.isEmpty()) cachePage(query, page)
         return page
     }
 
@@ -182,7 +183,7 @@ class MailRepository(
         val ids =
             coroutineScope {
                 threadIds
-                    .chunked(JUNK_PARALLELISM)
+                    .chunked(THREAD_PARALLELISM)
                     .flatMap { chunk -> chunk.map { id -> async { apiCall { api.thread(id) } } }.map { it.await() } }
             }.flatMap { thread -> thread.messages.filter { it.folderSpecialUse != MailNav.JUNK }.map { it.id } }
                 .distinct()
@@ -190,9 +191,58 @@ class MailRepository(
         apiCall { actions.messagesBatch(MessageBatchRequest(ids, "junk")) }
     }
 
-    override suspend fun markRead(query: ThreadQuery): Int = apiCall {
-        actions.markRead(MarkReadRequest(view = query.view, account = query.accountId, folder = query.folderId, q = query.q))
-    }.updated
+    override suspend fun move(threadIds: List<String>, folderId: Long, within: String?) {
+        if (threadIds.isEmpty()) return
+        val target = _nav.value.folderById[folderId]
+        val ids =
+            coroutineScope {
+                threadIds
+                    .chunked(THREAD_PARALLELISM)
+                    .flatMap { chunk -> chunk.map { id -> async { apiCall { api.thread(id) } } }.map { it.await() } }
+            }.flatMap { it.messages }
+                .filter { m ->
+                    (target == null || m.accountId == target.accountId) &&
+                        (if (within != null) m.folderSpecialUse == within else m.folderSpecialUse !in FoldersLeftAlone) &&
+                        (target == null || m.folder != target.path)
+                }.map { it.id }
+                .distinct()
+        if (ids.isEmpty()) return
+        ids.chunked(BATCH_MAX).forEach { apiCall { actions.messagesBatch(MessageBatchRequest(it, "move", folderId)) } }
+    }
+
+    override suspend fun markRead(query: ThreadQuery): Int {
+        if (query.without.isEmpty()) {
+            return apiCall {
+                actions.markRead(MarkReadRequest(view = query.view, account = query.accountId, folder = query.folderId, q = query.q))
+            }.updated
+        }
+        // The endpoint cannot leave categories out: collect the unread threads that belong to the list and mark those.
+        val ids = LinkedHashSet<String>()
+        var cursor: String? = null
+        for (i in 0 until MARK_READ_PAGES) {
+            val page = unreadPage(query, cursor, MARK_READ_PAGE_SIZE)
+            page.items.filter(query::accepts).forEach {
+                ids += it.threadId
+                ids += it.copyThreadIds
+            }
+            cursor = page.nextCursor ?: break
+        }
+        return ids.chunked(BATCH_MAX).sumOf { apiCall { actions.threadsBatch(ThreadBatchRequest(it, ThreadAction.Read)) }.updated }
+    }
+
+    private suspend fun unreadPage(query: ThreadQuery, cursor: String?, limit: Int): ThreadPage = apiCall {
+        api.threads(
+            view = query.view,
+            accountId = query.accountId,
+            folderId = query.folderId,
+            query = if (query.q.orEmpty().contains(UNREAD_QUERY)) query.q else joinQuery(query.q, UNREAD_QUERY),
+            cursor = cursor,
+            limit = limit,
+        )
+    }
+
+    override suspend fun hasUnread(query: ThreadQuery): Boolean =
+        unreadPage(query, cursor = null, limit = if (query.without.isEmpty()) 1 else PAGE_SIZE).items.any(query::accepts)
 
     override suspend fun sync(accountId: Long?) {
         apiCall { if (accountId == null) actions.syncAll() else actions.syncAccount(accountId) }
@@ -243,7 +293,13 @@ class MailRepository(
         const val KEY_HISTORY = "search:history"
         const val HISTORY_MAX = 8
         const val SEMANTIC_LIMIT = 20
-        const val JUNK_PARALLELISM = 6
+        const val THREAD_PARALLELISM = 6
+
+        /** Most threads or messages one batch request takes (zod schemas in the server's v1.ts). */
+        const val BATCH_MAX = 500
+        const val MARK_READ_PAGES = 50
+        const val MARK_READ_PAGE_SIZE = 100
+        val FoldersLeftAlone = setOf("\\Sent", "\\Drafts", MailNav.JUNK, MailNav.TRASH)
         val ACCOUNTS = ListSerializer(AccountSummary.serializer())
         val FOLDERS = ListSerializer(Folder.serializer())
         val LABELS = ListSerializer(Label.serializer())

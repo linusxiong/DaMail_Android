@@ -5,7 +5,6 @@ import app.damail.android.core.model.ThreadSummary
 import app.damail.android.core.ui.navigation.MailFilter
 import app.damail.android.feature.mail.data.PAGE_SIZE
 import app.damail.android.feature.mail.data.ThreadQuery
-import app.damail.android.feature.mail.data.toQuery
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -19,33 +18,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class ListPhase {
-    /** Nothing to show yet (no cache, request in flight). */
-    Loading,
-    Ready,
-
-    /** The first request failed and there is nothing cached. */
-    Failed,
-}
-
-/** One thread list: rows, paging, refresh and multi-select. Only ever replaced by new instances on real change. */
-data class ThreadListState(
-    val filter: MailFilter,
-    val unreadOnly: Boolean = false,
-    val items: List<ThreadSummary> = emptyList(),
-    val nextCursor: String? = null,
-    val phase: ListPhase = ListPhase.Loading,
-    /** A pull-to-refresh is running (drives the indicator). */
-    val refreshing: Boolean = false,
-    val loadingMore: Boolean = false,
-    /** The last "load more" failed; no automatic retry until the user taps retry. */
-    val loadMoreFailed: Boolean = false,
-    val error: Throwable? = null,
-    val selected: Set<String> = emptySet(),
-) {
-    val selecting: Boolean get() = selected.isNotEmpty()
-}
-
 /** One-shot messages for the UI (toasts). */
 sealed interface ListEvent {
     data class Failed(val error: Throwable) : ListEvent
@@ -55,21 +27,29 @@ sealed interface ListEvent {
     data class MarkedRead(val count: Int) : ListEvent
 }
 
+/** Rows a tab that drops part of every page collects before it waits for the user: about a screen and a half. */
+internal const val FILL_ROWS = 12
+
+/** Pages in a row without anything for the tab after which it stops reading by itself. */
+internal const val MAX_EMPTY_PAGES = 5
+
 /**
  * State machine behind a thread list (mailbox pages and search results share it). Cache-first first
  * page, cursor pagination, merge-on-refresh so deeper pages survive a live update, and optimistic
- * batch actions that roll back on failure. Runs on [scope] (a ViewModel's scope); all state changes
- * happen on that scope's thread.
+ * batch actions that roll back on failure. An inbox can be split into tabs ([setTab]); the lists of the
+ * tabs that are not shown are kept, so coming back is instant. Runs on [scope] (a ViewModel's scope); all
+ * state changes happen on that scope's thread.
  */
 class ThreadListController(
     private val source: ThreadSource,
     private val scope: CoroutineScope,
     initialFilter: MailFilter,
     initialUnreadOnly: Boolean = false,
+    initialTab: InboxTab = InboxTab.All,
     private val reconcileDelayMillis: Long = RECONCILE_DELAY_MILLIS,
     autoLoad: Boolean = true,
 ) {
-    private val _state = MutableStateFlow(ThreadListState(initialFilter, initialUnreadOnly))
+    private val _state = MutableStateFlow(ThreadListState(initialFilter, initialUnreadOnly, initialTab))
     val state: StateFlow<ThreadListState> = _state.asStateFlow()
 
     private val _events = Channel<ListEvent>(Channel.BUFFERED)
@@ -86,11 +66,14 @@ class ThreadListController(
     private var reconcileJob: Job? = null
     private var refreshQueued = false
 
+    /** The same mailbox's other tabs (and unread-only variants) as they were left. */
+    private val parked = HashMap<Pair<InboxTab, Boolean>, ThreadListState>()
+
     init {
         if (autoLoad) load()
     }
 
-    private fun query(): ThreadQuery = _state.value.let { it.filter.toQuery(it.unreadOnly) }
+    private fun query(): ThreadQuery = _state.value.query
 
     private fun change(block: (ThreadListState) -> ThreadListState) {
         version++
@@ -99,40 +82,78 @@ class ThreadListController(
 
     // ---- loading ----
 
-    /** Shows another list. No-op when it is the one already shown. */
-    fun setFilter(filter: MailFilter, unreadOnly: Boolean = false) {
-        val cur = _state.value
-        if (cur.filter == filter && cur.unreadOnly == unreadOnly) return
-        listOf(loadJob, refreshJob, moreJob, reconcileJob).forEach { it?.cancel() }
-        generation++
-        version++
-        _state.value = ThreadListState(filter, unreadOnly)
+    /** The first load of a controller made with `autoLoad = false`, on [tab]. */
+    fun start(tab: InboxTab) {
+        if (loadJob != null) return
+        _state.update { it.copy(tab = tab) }
         load()
     }
 
-    fun setUnreadOnly(on: Boolean) = setFilter(_state.value.filter, on)
+    /** Shows another list. No-op when it is the one already shown. */
+    fun setFilter(filter: MailFilter, unreadOnly: Boolean = false) = show(filter, unreadOnly, InboxTab.All)
+
+    fun setUnreadOnly(on: Boolean) = _state.value.let { show(it.filter, on, it.tab) }
+
+    fun setTab(tab: InboxTab) = _state.value.let { show(it.filter, it.unreadOnly, tab) }
+
+    private fun show(filter: MailFilter, unreadOnly: Boolean, tab: InboxTab) {
+        val cur = _state.value
+        if (cur.filter == filter && cur.unreadOnly == unreadOnly && cur.tab == tab) return
+        listOf(loadJob, refreshJob, moreJob, reconcileJob).forEach { it?.cancel() }
+        refreshQueued = false
+        generation++
+        version++
+        if (filter != cur.filter) {
+            parked.clear()
+        } else if (cur.phase == ListPhase.Ready) {
+            parked[cur.tab to cur.unreadOnly] =
+                cur.copy(refreshing = false, loadingMore = false, loadMoreFailed = false, selected = emptySet(), selectMode = false)
+        }
+        _state.value = parked.remove(tab to unreadOnly) ?: strippedFromAll(tab, unreadOnly) ?: ThreadListState(filter, unreadOnly, tab)
+        load()
+    }
+
+    /** "Primary" is the whole inbox minus some rows: when that has been read already, start from it. */
+    private fun strippedFromAll(tab: InboxTab, unreadOnly: Boolean): ThreadListState? {
+        if (tab.without.isEmpty()) return null
+        val all = parked[InboxTab.All to unreadOnly] ?: return null
+        val stripped = all.copy(tab = tab)
+        return stripped.copy(items = all.items.filter(stripped.query::accepts))
+    }
 
     private fun load() {
         val gen = generation
         val q = query()
         loadJob =
             scope.launch {
-                val cached = runCatchingNonCancel { source.cachedPage(q) }
-                if (gen != generation) return@launch
-                if (cached != null) {
-                    change {
-                        it.copy(
-                            items = cached.items.distinctBy { t ->
-                                t.threadId
-                            },
-                            nextCursor = cached.nextCursor,
-                            phase = ListPhase.Ready,
-                        )
+                if (_state.value.phase != ListPhase.Ready) {
+                    val cached = runCatchingNonCancel { source.cachedPage(q) }
+                    if (gen != generation) return@launch
+                    if (cached != null) {
+                        change {
+                            it.copy(
+                                items = cached.items.filter(q::accepts).distinctBy { t -> t.threadId },
+                                nextCursor = cached.nextCursor,
+                                phase = ListPhase.Ready,
+                            )
+                        }
                     }
                 }
-                fetchFirst(gen, q)?.let { e ->
+                val failure = fetchFirst(gen, q)
+                if (gen != generation) return@launch
+                if (failure == null) {
+                    fill(q)
+                } else {
                     // Cached rows stay on screen when offline; only an empty screen shows the error.
-                    if (gen == generation && _state.value.phase != ListPhase.Ready) change { it.copy(phase = ListPhase.Failed, error = e) }
+                    change {
+                        if (it.phase ==
+                            ListPhase.Ready
+                        ) {
+                            it.copy(settled = true)
+                        } else {
+                            it.copy(phase = ListPhase.Failed, error = failure)
+                        }
+                    }
                 }
             }
     }
@@ -140,12 +161,19 @@ class ThreadListController(
     /** Fetches and merges the first page. Returns the failure, or null on success (or when superseded). */
     private suspend fun fetchFirst(gen: Int, q: ThreadQuery): Throwable? = try {
         val page = source.page(q, null)
-        if (gen == generation) change { mergeFirstPage(it, page) }
+        if (gen == generation) change { mergePage(it, page, first = true) }
         null
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         e
+    }
+
+    /** A page may keep only a few rows after [ThreadQuery.accepts]: read on until there is a screen of them, then cache that. */
+    private suspend fun fill(q: ThreadQuery) {
+        if (q.without.isEmpty()) return
+        val s = _state.value
+        if (s.items.size < FILL_ROWS && s.loadsMoreByItself) loadMore() else persistFirstPage(q)
     }
 
     /** Pull-to-refresh ([userInitiated]) or a silent refresh after a live event. */
@@ -169,7 +197,9 @@ class ThreadListController(
                     return@launch
                 }
                 _state.update { it.copy(refreshing = false) }
-                if (failure != null && userInitiated) {
+                if (failure == null) {
+                    fill(q)
+                } else if (userInitiated) {
                     if (_state.value.phase == ListPhase.Ready) {
                         _events.trySend(ListEvent.Failed(failure))
                     } else {
@@ -189,19 +219,40 @@ class ThreadListController(
         load()
     }
 
+    /**
+     * Reads the next page. A list that drops rows ([ThreadQuery.without]) reads on until it has found a screen of them,
+     * but at most [MAX_EMPTY_PAGES] pages in a row with none: a mailbox full of promotions must not be read to its end
+     * for a tab that shows none of them. It then waits ([ThreadListState.paused]) for the next call.
+     */
     fun loadMore() {
         val cur = _state.value
-        val cursor = cur.nextCursor ?: return
-        if (cur.phase != ListPhase.Ready || cur.loadingMore || cur.loadMoreFailed) return
+        if (cur.nextCursor == null || cur.phase != ListPhase.Ready || cur.loadingMore || cur.loadMoreFailed) return
         val gen = generation
         val q = query()
-        _state.update { it.copy(loadingMore = true) }
+        _state.update { it.copy(loadingMore = true, paused = false) }
         moreJob =
             scope.launch {
+                var found = 0
+                var empty = 0
                 try {
-                    val page = source.page(q, cursor)
-                    if (gen != generation) return@launch
-                    change { s -> if (s.nextCursor == cursor) appendPage(s, page) else s.copy(loadingMore = false) }
+                    while (true) {
+                        val cursor = _state.value.nextCursor ?: break
+                        val page = source.page(q, cursor)
+                        if (gen != generation) return@launch
+                        // A refresh moved the place to continue meanwhile: this page is not the next one any more.
+                        if (_state.value.nextCursor != cursor) {
+                            if (q.without.isEmpty()) break else continue
+                        }
+                        change { mergePage(it, page, first = false) }
+                        if (q.without.isEmpty()) break
+                        val kept = page.items.count(q::accepts)
+                        found += kept
+                        empty = if (kept == 0) empty + 1 else 0
+                        if (found >= FILL_ROWS || empty >= MAX_EMPTY_PAGES) break
+                    }
+                    val paused = empty >= MAX_EMPTY_PAGES && _state.value.nextCursor != null
+                    _state.update { it.copy(loadingMore = false, paused = paused) }
+                    if (q.without.isNotEmpty()) persistFirstPage(q)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -217,41 +268,53 @@ class ThreadListController(
 
     // ---- selection ----
 
+    /** Enters multi-select with nothing selected. */
+    fun startSelecting() = _state.update { it.copy(selectMode = true) }
+
     fun toggleSelect(threadId: String) = _state.update { s ->
-        s.copy(
-            selected = if (threadId in
-                s.selected
-            ) {
-                s.selected - threadId
-            } else {
-                s.selected + threadId
-            },
-        )
+        s.copy(selectMode = true, selected = if (threadId in s.selected) s.selected - threadId else s.selected + threadId)
     }
 
     fun selectAll() = _state.update { s ->
-        if (s.selected.size ==
-            s.items.size
-        ) {
-            s
-        } else {
-            s.copy(selected = s.items.mapTo(HashSet()) { it.threadId })
-        }
+        if (s.selected.size == s.items.size) s else s.copy(selected = s.items.mapTo(HashSet()) { it.threadId })
     }
 
-    fun clearSelection() = _state.update { s -> if (s.selected.isEmpty()) s else s.copy(selected = emptySet()) }
+    /** Unselects everything but stays in multi-select. */
+    fun selectNone() = _state.update { it.copy(selectMode = true, selected = emptySet()) }
+
+    /** Leaves multi-select. */
+    fun clearSelection() = _state.update { s -> if (s.selecting) s.copy(selected = emptySet(), selectMode = false) else s }
 
     // ---- actions ----
 
     /** Applies [action] to [ids] (default: the selection) right away and rolls back if the server refuses. */
-    fun act(action: RowAction, ids: Set<String>? = null) {
+    fun act(action: RowAction, ids: Set<String>? = null) = apply(
+        ids = ids ?: _state.value.selected,
+        changesMembership = action.changesMembership,
+        effect = { items, targets -> applyOptimistic(items, targets, action) },
+        request = { if (action == RowAction.Junk) source.junk(it) else source.batch(it, requireNotNull(action.threadAction)) },
+    )
+
+    /** Moves the threads [ids] to a folder of their mailbox; [within] as in [ThreadSource.move]. */
+    fun move(ids: Set<String>, folderId: Long, within: String? = null) = apply(
+        ids = ids,
+        changesMembership = true,
+        effect = { items, targets -> items.filterNot { it.threadId in targets } },
+        request = { source.move(it, folderId, within) },
+    )
+
+    private fun apply(
+        ids: Set<String>,
+        changesMembership: Boolean,
+        effect: (List<ThreadSummary>, Set<String>) -> List<ThreadSummary>,
+        request: suspend (List<String>) -> Unit,
+    ) {
         val before = _state.value
-        val targetIds = ids ?: before.selected
-        val targets = before.items.filter { it.threadId in targetIds }
+        val targets = before.items.filter { it.threadId in ids }
         if (targets.isEmpty()) return
-        val snapshotItems = before.items
-        val snapshotCursor = before.nextCursor
-        change { it.copy(items = applyOptimistic(it.items, targetIds, action), selected = emptySet()) }
+        change { it.copy(items = effect(it.items, ids), selected = emptySet(), selectMode = false) }
+        // The other tabs hold the same threads.
+        parked.entries.forEach { it.setValue(it.value.copy(items = effect(it.value.items, ids))) }
         val mine = version
         val gen = generation
         val q = query()
@@ -260,29 +323,27 @@ class ThreadListController(
         scope.launch {
             val failure =
                 try {
-                    if (action == RowAction.Junk) source.junk(threadIds) else source.batch(threadIds, requireNotNull(action.threadAction))
+                    request(threadIds)
                     null
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     e
                 }
-            if (gen != generation) return@launch
             if (failure != null) {
+                parked.clear()
                 // Only restore the snapshot when nothing else changed the rows meanwhile; otherwise resync.
-                if (version ==
-                    mine
-                ) {
-                    change { it.copy(items = snapshotItems, nextCursor = snapshotCursor) }
+                if (version == mine) {
+                    change { it.copy(items = before.items, nextCursor = before.nextCursor, readTo = before.readTo) }
                 } else {
                     refresh(userInitiated = false)
                 }
                 _events.trySend(ListEvent.Failed(failure))
                 return@launch
             }
-            persistFirstPage(q)
+            if (gen == generation) persistFirstPage(q)
             source.refreshNav()
-            if (action.changesMembership) scheduleReconcile()
+            if (changesMembership) scheduleReconcile()
         }
     }
 
@@ -293,10 +354,12 @@ class ThreadListController(
         scope.launch {
             try {
                 val count = source.markRead(q)
-                if (gen != generation) return@launch
-                change { s -> s.copy(items = s.items.map { if (it.unread) it.copy(unread = false) else it }) }
                 _events.trySend(ListEvent.MarkedRead(count))
-                persistFirstPage(q)
+                parked.clear()
+                if (gen == generation) {
+                    change { s -> s.copy(items = s.items.map { if (it.unread) it.copy(unread = false) else it }) }
+                    persistFirstPage(q)
+                }
                 source.refreshNav()
                 scheduleReconcile()
             } catch (e: CancellationException) {
@@ -314,9 +377,19 @@ class ThreadListController(
 
     private suspend fun persistFirstPage(q: ThreadQuery) {
         val s = _state.value
-        // A cached first page needs the cursor that follows it; once more pages are loaded we do not have it.
-        if (s.phase != ListPhase.Ready || s.items.size > PAGE_SIZE) return
-        runCatchingNonCancel { source.cachePage(q, ThreadPage(s.items, s.nextCursor)) }
+        if (s.phase != ListPhase.Ready) return
+        val page =
+            when {
+                s.items.size <= PAGE_SIZE -> ThreadPage(s.items, s.nextCursor)
+
+                // A cached page needs the cursor that follows it, and once more pages are loaded we do not have it. The
+                // repository has cached the page itself.
+                q.without.isEmpty() -> return
+
+                // Nobody else caches a stripped list: better the top of it with no way on than a few rows of one page.
+                else -> ThreadPage(s.items.take(PAGE_SIZE), null)
+            }
+        runCatchingNonCancel { source.cachePage(q, page) }
     }
 
     /** Reloads the first page shortly after local changes so rows that should have left (or joined) the list do. */
@@ -340,54 +413,4 @@ private inline fun <T> runCatchingNonCancel(block: () -> T): T? = try {
     throw e
 } catch (_: Exception) {
     null
-}
-
-/** Rows are ordered newest first by (lastDate, latestMessageId), as on the server. */
-private fun ThreadSummary.sortsBefore(other: ThreadSummary): Boolean {
-    val byDate = lastDate.compareTo(other.lastDate)
-    return if (byDate != 0) byDate < 0 else latestMessageId < other.latestMessageId
-}
-
-/**
- * Installs a freshly fetched first page. Pages loaded further down stay (rows older than the fresh
- * page's last row), duplicates go, rows equal to what was there keep their instance so unchanged
- * rows do not recompose, and the selection loses rows that are gone.
- */
-internal fun mergeFirstPage(cur: ThreadListState, page: ThreadPage): ThreadListState {
-    val old = cur.items
-    val oldById = HashMap<String, ThreadSummary>(old.size * 2)
-    old.forEach { oldById[it.threadId] = it }
-    val fresh = page.items.distinctBy { it.threadId }.map { f -> oldById[f.threadId]?.takeIf { it == f } ?: f }
-    val last = fresh.lastOrNull()
-    val tail =
-        if (page.nextCursor == null || last == null) {
-            emptyList()
-        } else {
-            val freshIds = fresh.mapTo(HashSet()) { it.threadId }
-            old.filter { it.threadId !in freshIds && it.sortsBefore(last) }
-        }
-    val items = if (tail.isEmpty()) fresh else fresh + tail
-    // Kept deeper pages continue where they ended (null: the list had been loaded completely).
-    val cursor = if (tail.isEmpty()) page.nextCursor else cur.nextCursor
-    val selected =
-        if (cur.selected.isEmpty()) {
-            cur.selected
-        } else {
-            val ids = items.mapTo(HashSet()) { it.threadId }
-            cur.selected.filterTo(HashSet()) { it in ids }.let { kept -> if (kept.size == cur.selected.size) cur.selected else kept }
-        }
-    return cur.copy(
-        items = if (items == old) old else items,
-        nextCursor = cursor,
-        phase = ListPhase.Ready,
-        error = null,
-        loadMoreFailed = false,
-        selected = selected,
-    )
-}
-
-internal fun appendPage(cur: ThreadListState, page: ThreadPage): ThreadListState {
-    val ids = cur.items.mapTo(HashSet()) { it.threadId }
-    val added = page.items.distinctBy { it.threadId }.filter { it.threadId !in ids }
-    return cur.copy(items = cur.items + added, nextCursor = page.nextCursor, loadingMore = false)
 }

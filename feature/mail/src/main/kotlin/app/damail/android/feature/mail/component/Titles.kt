@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import app.damail.android.core.model.Folder
 import app.damail.android.core.model.Label
 import app.damail.android.core.model.MailView
+import app.damail.android.core.model.ThreadSummary
 import app.damail.android.core.ui.navigation.MailFilter
 import app.damail.android.feature.mail.R
 import app.damail.android.feature.mail.data.MailNav
@@ -15,6 +16,7 @@ import app.damail.android.feature.mail.search.SearchLang
 import app.damail.android.feature.mail.search.categoryOfQuery
 import app.damail.android.feature.mail.search.labelOfQuery
 import app.damail.android.feature.mail.search.localizeQuery
+import app.damail.android.core.ui.R as UiR
 
 /** The UI language as the search syntax cares about it. */
 @Composable
@@ -74,12 +76,34 @@ internal fun filterTitle(filter: MailFilter, nav: MailNav): String {
     if (filter.accountId != null) return nav.accountById[filter.accountId]?.name ?: stringResource(R.string.mail_section_accounts)
     categoryOfQuery(filter.query)?.let { return stringResource(R.string.mail_title_category, nav.categoryName(it)) }
     labelOfQuery(filter.query)?.let { name ->
-        val label = nav.labels.firstOrNull { l -> (listOf(l.name) + l.names.values).any { it.equals(name, ignoreCase = true) } }
-        return stringResource(R.string.mail_title_label, label?.displayName(lang) ?: name)
+        return stringResource(R.string.mail_title_label, nav.labelNamed(name)?.displayName(lang) ?: name)
     }
     filter.query?.takeIf { it.isNotBlank() }?.let { return stringResource(R.string.mail_title_search, localizeQuery(it, lang)) }
     return stringResource(viewTitleRes(filter.view ?: MailView.Inbox))
 }
+
+/**
+ * Title of a list page, as in Mail: what the list holds without naming the mailbox, which goes into the subtitle
+ * ([listMailbox]). [filterTitle] says both in one line, for places that have no second one.
+ */
+@Composable
+internal fun listTitle(filter: MailFilter, nav: MailNav): String {
+    filter.title?.takeIf { it.isNotBlank() }?.let { return it }
+    nav.folderById[filter.folderId]?.let { return folderName(it) }
+    if (filter.accountId != null && filter.query.isNullOrBlank()) return stringResource(viewTitleRes(filter.view ?: MailView.Inbox))
+    categoryOfQuery(filter.query)?.let { return nav.categoryName(it) }
+    labelOfQuery(filter.query)?.let { name -> return nav.labelNamed(name)?.displayName(rememberSearchLang()) ?: name }
+    return filterTitle(filter, nav)
+}
+
+/** The mailbox a list is limited to, when there are several to tell apart. */
+internal fun listMailbox(filter: MailFilter, nav: MailNav): String? {
+    val id = filter.accountId ?: nav.folderById[filter.folderId]?.accountId ?: return null
+    return nav.accountById[id]?.let { it.name.ifBlank { it.email } }
+}
+
+private fun MailNav.labelNamed(name: String): Label? =
+    labels.firstOrNull { l -> (listOf(l.name) + l.names.values).any { it.equals(name, ignoreCase = true) } }
 
 /** Counters in a narrow column: 12000 → 1.2万 / 12k. */
 internal fun shortCount(n: Int, lang: SearchLang): String = when {
@@ -99,7 +123,23 @@ internal class RowTexts(private val res: Resources, val lang: SearchLang) {
     val riskSuspicious: String = res.getString(R.string.mail_risk_suspicious)
     val reminderDue: String = res.getString(R.string.mail_waiting_due)
     val them: String = res.getString(R.string.mail_waiting_them)
-    val select: String = res.getString(R.string.mail_select)
+    val more: String = res.getString(UiR.string.common_more)
+    val read: String = res.getString(R.string.mail_flag_is_read)
+    val unread: String = res.getString(R.string.mail_flag_is_unread)
+    val flag: String = res.getString(R.string.mail_swipe_flag)
+    val unflag: String = res.getString(R.string.mail_swipe_unflag)
+    val flagged: String = res.getString(R.string.mail_view_starred)
+    val archive: String = res.getString(R.string.mail_action_archive)
+    val delete: String = res.getString(R.string.mail_action_trash)
+    val attachment: String = res.getString(R.string.mail_flag_has_attachment)
+    val yesterday: String = res.getString(R.string.mail_date_yesterday)
+
+    /** Who a conversation is with: everybody in it, or its sender. */
+    fun sender(thread: ThreadSummary): String = if (thread.participants.isNotEmpty()) {
+        thread.participants.joinToString(participantSep)
+    } else {
+        thread.from.name?.takeIf { it.isNotBlank() } ?: thread.from.address ?: unknownSender
+    }
 
     /** "3 hours" below a day, "2 days" from then on. */
     fun waited(hours: Double): String = if (hours < 24) {

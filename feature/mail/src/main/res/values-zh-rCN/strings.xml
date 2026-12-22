@@ -24,7 +24,6 @@
     <string name="mail_folder_archive">归档</string>
     <string name="mail_folder_all">所有邮件</string>
     <string name="mail_folder_flagged">星标</string>
-    <string name="mail_drawer_open">菜单</string>
     <string name="mail_drawer_close">关闭菜单</string>
     <string name="mail_compose">写邮件</string>
 
@@ -50,17 +49,29 @@
 
     <!-- selection and actions -->
     <plurals name="mail_selected">
-        <item quantity="other">已选 %1$d 个会话</item>
+        <item quantity="other">已选择 %1$d 项</item>
     </plurals>
     <string name="mail_select_all">全选</string>
+    <string name="mail_select_none">取消全选</string>
+    <string name="mail_mark">标记</string>
+    <string name="mail_action_move">移到…</string>
+    <string name="mail_action_not_junk">不是垃圾邮件</string>
+    <string name="mail_swipe_flag">旗标</string>
+    <string name="mail_swipe_unflag">取消旗标</string>
+    <string name="mail_reply">回复</string>
+    <string name="mail_reply_all">全部回复</string>
+    <string name="mail_forward">转发</string>
+    <plurals name="mail_conversations">
+        <item quantity="other">%1$d 个会话</item>
+    </plurals>
     <string name="mail_action_archive">归档</string>
     <string name="mail_action_inbox">移回收件箱</string>
     <string name="mail_action_trash">删除</string>
     <string name="mail_action_delete_forever">彻底删除</string>
     <string name="mail_action_read">标为已读</string>
     <string name="mail_action_unread">标为未读</string>
-    <string name="mail_action_star">加星标</string>
-    <string name="mail_action_unstar">取消星标</string>
+    <string name="mail_action_star">加旗标</string>
+    <string name="mail_action_unstar">取消旗标</string>
     <string name="mail_action_dismiss_reply">无需回复</string>
     <string name="mail_action_restore_reply">恢复需要回复</string>
     <string name="mail_action_junk">移到垃圾邮件</string>
@@ -73,6 +84,23 @@
     <string name="mail_menu_sync">立即同步</string>
     <string name="mail_menu_sync_all">立即同步全部邮箱</string>
     <string name="mail_menu_unread_only">只看未读</string>
+    <string name="mail_menu_categories">分类</string>
+    <string name="mail_menu_list_view">列表视图</string>
+    <string name="mail_filter_by">筛选条件：</string>
+    <string name="mail_load_more">加载更多</string>
+    <plurals name="mail_unread_n">
+        <item quantity="other">%1$d 封未读</item>
+    </plurals>
+    <string name="mail_list_updating">正在同步…</string>
+    <string name="mail_list_updated_now">刚刚更新</string>
+    <string name="mail_list_updated_at">%1$s 更新</string>
+
+    <!-- inbox tabs -->
+    <string name="mail_tab_primary">主要</string>
+    <string name="mail_tab_transactions">交易</string>
+    <string name="mail_tab_updates">动态</string>
+    <string name="mail_tab_promotions">推广</string>
+    <string name="mail_tab_all">所有邮件</string>
     <string name="mail_mark_all_read_title">把「%1$s」里的未读邮件都标为已读？</string>
     <plurals name="mail_mark_all_read_title_n">
         <item quantity="other">把「%2$s」里 %1$d 封未读邮件标为已读？</item>
@@ -82,7 +110,7 @@
     <plurals name="mail_marked_read">
         <item quantity="other">已把 %1$d 封邮件标为已读</item>
     </plurals>
-    <string name="mail_empty">这里还没有邮件</string>
+    <string name="mail_empty">暂无邮件</string>
     <string name="mail_no_matches">没有找到匹配的邮件</string>
     <string name="mail_no_unread">没有未读的会话</string>
 

@@ -160,6 +160,76 @@ class MailRepositoryTest {
         assertEquals(4, updated)
     }
 
+    /** A list without some categories: the endpoint cannot exclude them, so the unread threads are marked one by one. */
+    @Test
+    fun `mark read of a stripped list marks its unread threads only`() = runBlocking {
+        fun row(id: String, category: String?, copies: String = "[]") =
+            """{"threadId":"$id","latestMessageId":1,"subject":"s","lastDate":"2026-12-14T10:00:00.000Z","unread":true,""" +
+                """"copyThreadIds":$copies,"insight":${category?.let { """{"category":"$it"}""" }}}"""
+        server.enqueue(json("""{"items":[${row("t1", null, """["t1-copy"]""")},${row("t2", "marketing")}],"nextCursor":"n"}"""))
+        server.enqueue(json("""{"items":[${row("t3", "work")}],"nextCursor":null}"""))
+        server.enqueue(json("""{"updated":3}"""))
+        assertEquals(3, repo.markRead(ThreadQuery(view = "inbox", without = setOf("marketing"))))
+        val first = server.takeRequest().url
+        assertEquals("inbox", first.queryParameter("view"))
+        assertEquals("is:unread", first.queryParameter("q"))
+        assertEquals("n", server.takeRequest().url.queryParameter("cursor"))
+        assertEquals("""{"threadIds":["t1","t1-copy","t3"],"action":"read"}""", server.takeRequest().body!!.utf8())
+    }
+
+    @Test
+    fun `a stripped list is not cached page by page`() = runBlocking {
+        server.enqueue(json(pageJson))
+        repo.page(ThreadQuery(view = "inbox", without = setOf("marketing")), null)
+        assertTrue(dao.keys.isEmpty())
+    }
+
+    @Test
+    fun `unread mail is looked for with one row, or a page when categories have to be left out`() = runBlocking {
+        server.enqueue(json(pageJson))
+        assertTrue(repo.hasUnread(ThreadQuery(view = "inbox", q = "category:marketing")))
+        val one = server.takeRequest().url
+        assertEquals("category:marketing is:unread", one.queryParameter("q"))
+        assertEquals("1", one.queryParameter("limit"))
+        server.enqueue(
+            json(pageJson.replace(""""insight":null""", """"insight":{"category":"marketing"}""")),
+        )
+        assertFalse(repo.hasUnread(ThreadQuery(view = "inbox", without = setOf("marketing"))))
+        assertEquals("50", server.takeRequest().url.queryParameter("limit"))
+    }
+
+    @Test
+    fun `moving takes the messages of the folder's mailbox and leaves sent, junk and trashed ones alone`() = runBlocking {
+        fun message(id: Int, account: Int, folder: String, use: String?) =
+            """{"id":$id,"threadId":"t1","accountId":$account,"folder":"$folder","folderSpecialUse":${use?.let { "\"\\\\$it\"" }},""" +
+                """"date":"2026-12-14T10:00:00.000Z"}"""
+        val messages =
+            listOf(
+                message(11, 1, "INBOX", "Inbox"),
+                message(12, 1, "Sent", "Sent"),
+                message(13, 1, "Projects", null), // there already
+                message(14, 1, "Junk", "Junk"),
+                message(21, 2, "INBOX", "Inbox"), // the same mail in another mailbox
+            )
+        route(
+            "/api/v1/accounts" to json("""[{"id":1,"name":"Work","email":"work@example.com"}]"""),
+            "/api/v1/folders" to json("""[{"id":7,"accountId":1,"path":"Projects","name":"Projects"}]"""),
+            "/api/v1/labels" to json("[]"),
+            "/api/v1/categories" to json("[]"),
+            "/api/v1/stats" to json("{}"),
+            "/api/v1/threads/t1" to json("""{"threadId":"t1","subject":"s","messages":[${messages.joinToString(",")}]}"""),
+            "/api/v1/messages/batch" to json("""{"moved":1}"""),
+        )
+        repo.refreshNav()
+        repo.move(listOf("t1"), folderId = 7)
+        repo.move(listOf("t1"), folderId = 7, within = "\\Junk")
+        val posts = List(server.requestCount) { server.takeRequest() }.filter { it.method == "POST" }.map { it.body!!.utf8() }
+        assertEquals(
+            listOf("""{"ids":[11],"action":"move","folderId":7}""", """{"ids":[14],"action":"move","folderId":7}"""),
+            posts,
+        )
+    }
+
     @Test
     fun `junk moves the messages that are not in junk yet`() = runBlocking {
         fun thread(id: String, vararg messages: Pair<Int, String>) = """{"threadId":"$id","subject":"s","messages":[""" +
