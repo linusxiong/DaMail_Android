@@ -29,7 +29,7 @@
     <!-- rows -->
     <string name="mail_no_subject">(no subject)</string>
     <string name="mail_unknown_sender">(unknown)</string>
-    <string name="mail_participant_sep">, </string>
+    <string name="mail_participant_sep">", "</string>
     <string name="mail_tag_important">Important</string>
     <string name="mail_tag_needs_reply">Reply</string>
     <string name="mail_risk_dangerous">Dangerous</string>
@@ -68,7 +68,6 @@
         <item quantity="other">%1$d conversations</item>
     </plurals>
     <string name="mail_action_archive">Archive</string>
-    <string name="mail_action_inbox">Move to Inbox</string>
     <string name="mail_action_trash">Delete</string>
     <string name="mail_action_delete_forever">Delete forever</string>
     <string name="mail_action_read">Mark as read</string>

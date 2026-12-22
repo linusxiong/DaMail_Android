@@ -117,6 +117,8 @@ private fun StatTile(tile: Tile, modifier: Modifier = Modifier) {
             .background(groupColor())
             .then(if (tile.onClick != null) Modifier.clickable(role = Role.Button, onClick = tile.onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 14.dp),
+        // A label of two lines (large text) in one tile leaves the numbers of the row on one line.
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(tile.icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = tile.tint)
@@ -126,28 +128,29 @@ private fun StatTile(tile: Tile, modifier: Modifier = Modifier) {
                 lineHeight = 19.sp,
                 fontWeight = FontWeight.Medium,
                 color = colors.onSurfaceVariantSummary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(
-            tile.value,
-            Modifier.padding(top = 6.dp),
-            fontSize = 28.sp,
-            lineHeight = 34.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (tile.highlight) colors.primary else colors.onSurface,
-            maxLines = 1,
-        )
-        if (tile.footnote != null) {
+        Column(Modifier.padding(top = 6.dp)) {
             Text(
-                tile.footnote,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                color = colors.onSurfaceVariantSummary,
+                tile.value,
+                fontSize = 28.sp,
+                lineHeight = 34.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (tile.highlight) colors.primary else colors.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
+            if (tile.footnote != null) {
+                Text(
+                    tile.footnote,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = colors.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

@@ -64,7 +64,6 @@
         <item quantity="other">%1$d 个会话</item>
     </plurals>
     <string name="mail_action_archive">归档</string>
-    <string name="mail_action_inbox">移回收件箱</string>
     <string name="mail_action_trash">删除</string>
     <string name="mail_action_delete_forever">彻底删除</string>
     <string name="mail_action_read">标为已读</string>
