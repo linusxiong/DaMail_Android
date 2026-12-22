@@ -155,7 +155,8 @@ internal fun SearchScreen(scope: MailFilter) {
     val groups =
         remember(input.text, input.selection.start, lang, ui.nav, ui.history) {
             val cursor = input.selection.start
-            listOfNotNull(wordSearches(input.text, cursor)) + suggestions(input.text, cursor, lang, ui.nav, ui.history)
+            val history = ui.history ?: return@remember emptyList()
+            listOfNotNull(wordSearches(input.text, cursor)) + suggestions(input.text, cursor, lang, ui.nav, history)
         }
     val conditions =
         remember(ui.submitted, aiMode, suggestionsShown, lang) {
