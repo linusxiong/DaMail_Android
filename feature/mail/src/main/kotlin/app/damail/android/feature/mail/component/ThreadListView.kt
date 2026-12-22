@@ -58,8 +58,11 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as UiR
 
-/** How many rows before the end the next page is requested. */
-private const val LOAD_AHEAD = 8
+/**
+ * How many rows before the end the next page is requested. A fling passes ten rows in the time of one request; with less
+ * than this it runs into the end of the list and stops dead.
+ */
+private const val LOAD_AHEAD = 20
 
 /**
  * The scrolling list of conversations with pull-to-refresh, paging and the empty/loading/error
@@ -153,7 +156,7 @@ private const val FADE_OUT_MILLIS = 140
 @Composable
 private fun EmptyList(state: ThreadListState, onRetry: () -> Unit, onLoadMore: () -> Unit, onRetryMore: () -> Unit) {
     when {
-        state.phase == ListPhase.Loading -> LoadingState()
+        state.phase == ListPhase.Loading -> if (state.lookedUp) LoadingState()
 
         state.phase == ListPhase.Failed -> ErrorState(
             state.error?.userMessage() ?: stringResource(UiR.string.common_error_unknown),
