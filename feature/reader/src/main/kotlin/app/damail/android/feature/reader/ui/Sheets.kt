@@ -1,5 +1,8 @@
 package app.damail.android.feature.reader.ui
 
+import app.damail.android.core.ui.component.SheetHeader
+import app.damail.android.core.ui.component.sheetMaxHeight
+import app.damail.android.core.ui.component.softEdges
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column

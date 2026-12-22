@@ -54,14 +54,27 @@
         <item quantity="other">%1$d selected</item>
     </plurals>
     <string name="mail_select_all">Select all</string>
+    <string name="mail_select_none">Deselect all</string>
+    <string name="mail_mark">Mark</string>
+    <string name="mail_action_move">Move to…</string>
+    <string name="mail_action_not_junk">Not junk</string>
+    <string name="mail_swipe_flag">Flag</string>
+    <string name="mail_swipe_unflag">Unflag</string>
+    <string name="mail_reply">Reply</string>
+    <string name="mail_reply_all">Reply all</string>
+    <string name="mail_forward">Forward</string>
+    <plurals name="mail_conversations">
+        <item quantity="one">%1$d conversation</item>
+        <item quantity="other">%1$d conversations</item>
+    </plurals>
     <string name="mail_action_archive">Archive</string>
     <string name="mail_action_inbox">Move to Inbox</string>
     <string name="mail_action_trash">Delete</string>
     <string name="mail_action_delete_forever">Delete forever</string>
     <string name="mail_action_read">Mark as read</string>
     <string name="mail_action_unread">Mark as unread</string>
-    <string name="mail_action_star">Star</string>
-    <string name="mail_action_unstar">Unstar</string>
+    <string name="mail_action_star">Flag</string>
+    <string name="mail_action_unstar">Remove flag</string>
     <string name="mail_action_dismiss_reply">No reply needed</string>
     <string name="mail_action_restore_reply">Restore needs-reply</string>
     <string name="mail_action_junk">Move to Junk</string>
@@ -75,6 +88,21 @@
     <string name="mail_menu_sync">Sync now</string>
     <string name="mail_menu_sync_all">Sync all accounts now</string>
     <string name="mail_menu_unread_only">Unread only</string>
+    <string name="mail_menu_categories">Categories</string>
+    <string name="mail_menu_list_view">List view</string>
+    <string name="mail_filter_by">Filtered by:</string>
+    <string name="mail_load_more">Load more</string>
+    <plurals name="mail_unread_n">
+        <item quantity="one">%1$d unread</item>
+        <item quantity="other">%1$d unread</item>
+    </plurals>
+
+    <!-- inbox tabs -->
+    <string name="mail_tab_primary">Primary</string>
+    <string name="mail_tab_transactions">Transactions</string>
+    <string name="mail_tab_updates">Updates</string>
+    <string name="mail_tab_promotions">Promotions</string>
+    <string name="mail_tab_all">All Mail</string>
     <string name="mail_mark_all_read_title">Mark all unread emails in \"%1$s\" as read?</string>
     <plurals name="mail_mark_all_read_title_n">
         <item quantity="one">Mark %1$d unread email in \"%2$s\" as read?</item>
@@ -86,7 +114,7 @@
         <item quantity="one">Marked %1$d email as read</item>
         <item quantity="other">Marked %1$d emails as read</item>
     </plurals>
-    <string name="mail_empty">No mail here yet</string>
+    <string name="mail_empty">No Mail</string>
     <string name="mail_no_matches">No matching mail</string>
     <string name="mail_no_unread">No unread conversations</string>
 

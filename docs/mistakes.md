@@ -252,6 +252,10 @@
   规则：一次性的标记放在 `key` 外面（页面级 `rememberSaveable`）。
 - **同一行里的中文标签和英文内容，内边距相同也对不齐。** 中文走后备字体，行更高、基线更低（16 sp 时差约 4 dp）；`lineHeight` 的首尾又默认被裁掉。
   规则：标签与内容用 `alignByBaseline()`；高度不能随文字变化的地方（占位的一行、富文本的每一段）给固定高度或 `LineHeightStyle(Center, Trim.None)`。
+- **下拉刷新把「向下拖」全部吃掉，收起的大标题再也拉不开。** `PullToRefresh` 在列表和 `PageScaffold` 之间，列表到顶后的剩余位移先到它手里；只有滚到顶、点标签回顶时标题才展开，截图里一直是小标题才发现。
+  规则：页面有可折叠标题时传 `PullToRefresh(topAppBarScrollBehavior = LocalPageScrollBehavior.current)`；提示语用 `pullRefreshTexts()`，miuix 默认的是英文。
+- **设了 `lineHeight` 加 `LineHeightStyle(Center, Trim.None)`，中文行仍比拉丁行高 1–2 dp，列表里各行高矮不齐。** 回退字体（中文、emoji、箭头）的行距由 `StaticLayout` 另算，不受行高样式约束。
+  规则：要求等高的行用 `Modifier.layout` 直接报「行高 × 行数」，文字居中放进去（`ThreadRow` 的 `Line`），不要用固定 dp（字体缩放会裁字）。
 
 ## 网络与接口
 

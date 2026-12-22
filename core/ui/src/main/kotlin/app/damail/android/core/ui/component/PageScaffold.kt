@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -42,6 +43,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** What the page looks like behind its content; see [app.damail.android.core.ui.theme.LocalPageColor]. */
@@ -52,6 +54,13 @@ enum class PageStyle {
     /** White page, content edge to edge (thread list, message, composer, chat). */
     Plain,
 }
+
+/**
+ * The collapsing title of the page around the content, null on pages without one. Pull-to-refresh sits between the list
+ * and the page and would take every downward drag at the top of the list for itself, so a collapsed title could never be
+ * pulled open again: hand it this (`PullToRefresh(topAppBarScrollBehavior = …)`) and the title goes first.
+ */
+val LocalPageScrollBehavior = staticCompositionLocalOf<ScrollBehavior?> { null }
 
 /** Metrics of the floating bottom toolbar of a page. */
 object PageToolbarDefaults {
@@ -157,7 +166,10 @@ fun PageScaffold(
                 end = inner.calculateEndPadding(direction),
                 bottom = base + if (bottomToolbar != null) PageToolbarDefaults.Occupied else 0.dp,
             )
-        CompositionLocalProvider(LocalPageColor provides pageColor) {
+        CompositionLocalProvider(
+            LocalPageColor provides pageColor,
+            LocalPageScrollBehavior provides if (largeTitle) scrollBehavior else null,
+        ) {
             Box(Modifier.fillMaxSize()) {
                 Box(
                     Modifier

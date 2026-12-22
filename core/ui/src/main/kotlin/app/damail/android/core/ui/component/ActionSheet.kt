@@ -1,4 +1,4 @@
-package app.damail.android.feature.reader.ui
+package app.damail.android.core.ui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,21 +33,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.damail.android.core.ui.component.AppBottomSheet
-import app.damail.android.core.ui.component.PageMargin
-import app.damail.android.core.ui.component.groupColor
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.theme.LocalDarkTheme
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import app.damail.android.core.ui.R as UiR
-
-// Same names, signatures and behavior as `core:ui` `component/ActionSheet.kt` (written in parallel): on merge this file
-// goes and the imports change. The differences: the height cap in [ActionSheet] and its [softEdges].
+import app.damail.android.core.ui.R
 
 /** One of the big squares of an [ActionSheet]. [danger]: drawn in the error color (delete). */
-internal class ActionTile(val icon: ImageVector, val label: String, val danger: Boolean = false, val onClick: () -> Unit)
+class ActionTile(val icon: ImageVector, val label: String, val danger: Boolean = false, val onClick: () -> Unit)
 
 /**
  * What can be done with one mail, as in Apple's Mail: who and what it is about with a round close button, the main
@@ -56,7 +50,7 @@ internal class ActionTile(val icon: ImageVector, val label: String, val danger: 
  * the mail stays in view, and scrolls inside.
  */
 @Composable
-internal fun ActionSheet(
+fun ActionSheet(
     show: Boolean,
     onDismiss: () -> Unit,
     avatar: @Composable () -> Unit,
@@ -84,7 +78,7 @@ internal fun ActionSheet(
 
 /** Avatar, two lines of text and the round close button at the top of a sheet about one or more mails. */
 @Composable
-internal fun SheetHeader(
+fun SheetHeader(
     avatar: @Composable () -> Unit,
     title: String,
     subtitle: String,
@@ -122,7 +116,7 @@ internal fun SheetHeader(
             Box(Modifier.size(40.dp).background(groupColor(), CircleShape), contentAlignment = Alignment.Center) {
                 Icon(
                     DamailIcons.Close,
-                    contentDescription = stringResource(UiR.string.common_close),
+                    contentDescription = stringResource(R.string.common_close),
                     modifier = Modifier.size(24.dp),
                     tint = colors.onSurface,
                 )
@@ -156,7 +150,7 @@ private fun Tile(tile: ActionTile, onDismiss: () -> Unit, modifier: Modifier) {
  * sheet's own color ([AppBottomSheet]), only at an end there is more behind.
  */
 @Composable
-internal fun Modifier.softEdges(scroll: ScrollableState): Modifier {
+fun Modifier.softEdges(scroll: ScrollableState): Modifier {
     val sheet = if (LocalDarkTheme.current) MiuixTheme.colorScheme.surfaceContainer else MiuixTheme.colorScheme.surface
     return drawWithContent {
         drawContent()
@@ -176,6 +170,6 @@ private val SoftEdge = 20.dp
 
 /** A sheet takes at most this share of the window: the mail it is about stays in view, the rest scrolls. */
 @Composable
-internal fun sheetMaxHeight() = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * SHEET_SHARE
+fun sheetMaxHeight() = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * SHEET_SHARE
 
 private const val SHEET_SHARE = 0.68f
