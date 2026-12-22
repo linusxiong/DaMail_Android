@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,7 +95,7 @@ internal fun ReportDetailContent(
     onOpen: (Route) -> Unit,
 ) {
     val pop = rememberPop()
-    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val snackbars = rememberSnackbarState()
     val deleteFailure = state.deleteError?.userMessage()
     LaunchedEffect(state.deleted) { if (state.deleted) pop() }
@@ -120,7 +121,7 @@ internal fun ReportDetailContent(
         style = PageStyle.Plain,
         actions = {
             if (report != null) {
-                IconButton(onClick = { confirmDelete = true }) {
+                IconButton(onClick = { confirmDelete = true }, enabled = !state.deleting) {
                     Icon(DamailIcons.Delete, contentDescription = stringResource(R.string.home_delete_report))
                 }
             }
@@ -145,7 +146,6 @@ internal fun ReportDetailContent(
         show = confirmDelete,
         title = stringResource(R.string.home_delete_title),
         confirmText = stringResource(UiR.string.common_delete),
-        confirmEnabled = !state.deleting,
         onConfirm = {
             confirmDelete = false
             onDelete()

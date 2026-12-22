@@ -126,6 +126,7 @@ class SettingsScreensTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText("alice").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Sign out").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Cancel").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Sign out?").assertIsDisplayed()
         assertTrue(graph.session.state.value is SessionState.SignedIn)
         compose.onNodeWithText("Cancel").performClick()
         compose.waitForIdle()

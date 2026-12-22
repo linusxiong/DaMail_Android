@@ -342,13 +342,23 @@ class DiagnosticsScreensTest {
     }
 
     @Test
-    fun `delete removes the report and goes back`() {
+    fun `delete asks, then removes the report and goes back`() {
         val t = TestReporter(listOf(crashReport(id = id, status = ReportStatus.Kept)))
         reporterWith(t)
         backStack.add(Route.DiagnosticReport(id))
-        show { DiagnosticReportScreen(id) }
+        show(rootScaffold = true) { DiagnosticReportScreen(id) }
         waitForText("Delete")
         compose.onNodeWithText("Delete").performClick()
+        waitForText("Delete this report?")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        assertEquals(1, t.store.list().size)
+        assertEquals(Route.DiagnosticReport(id), backStack.last())
+
+        compose.onNodeWithText("Delete").performClick()
+        waitForText("Delete this report?")
+        assertEquals(1, t.store.list().size)
+        compose.onAllNodesWithText("Delete")[1].performClick()
         waitUntil { t.store.list().isEmpty() }
         assertNull(t.store.get(id))
         assertEquals(Route.Main, backStack.last())

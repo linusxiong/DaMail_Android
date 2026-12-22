@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +49,7 @@ fun DiagnosticsScreen() {
     val state by vm.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     val debugTools = LocalDiagnosticsDebugTools.current
-    var confirmClear by remember { mutableStateOf(false) }
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
     val sentText = stringResource(R.string.settings_diag_send_ok)
     val failedText = stringResource(R.string.settings_diag_send_failed)
     ToastEffect(message = state.notice?.let { if (it == Notice.Sent) sentText else failedText }, onShown = vm::noticeShown)
