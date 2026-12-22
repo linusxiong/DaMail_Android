@@ -7,7 +7,7 @@ import app.damail.android.core.model.SubscriptionFilter
 import app.damail.android.core.model.SubscriptionMethod
 import app.damail.android.core.model.SubscriptionRow
 import app.damail.android.core.model.SubscriptionUnsubscribeStatus
-import app.damail.android.feature.people.common.keepWhileLoading
+import app.damail.android.core.ui.util.keepWhileLoading
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job

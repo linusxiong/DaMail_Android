@@ -3,8 +3,8 @@ package app.damail.android.feature.home.analytics
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.damail.android.core.model.Analytics
+import app.damail.android.core.ui.util.keepWhileLoading
 import app.damail.android.feature.home.common.RefreshTracker
-import app.damail.android.feature.home.common.keepWhileLoading
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow

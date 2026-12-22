@@ -3,7 +3,7 @@ package app.damail.android.feature.people.contacts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.damail.android.core.model.ContactRow
-import app.damail.android.feature.people.common.keepWhileLoading
+import app.damail.android.core.ui.util.keepWhileLoading
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job

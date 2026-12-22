@@ -1,6 +1,5 @@
-package app.damail.android.feature.people
+package app.damail.android.core.ui.util
 
-import app.damail.android.feature.people.common.keepWhileLoading
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
