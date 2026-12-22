@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -16,30 +17,33 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.model.Analytics
 import app.damail.android.core.model.MailView
+import app.damail.android.core.ui.component.GroupDefaults
+import app.damail.android.core.ui.component.PageMargin
 import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.component.PullRefresh
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.MailFilter
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.navigation.rememberPop
+import app.damail.android.core.ui.theme.AppleColors
+import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.Dates
 import app.damail.android.core.ui.util.userMessage
 import app.damail.android.feature.home.R
 import app.damail.android.feature.home.common.BarEntry
 import app.damail.android.feature.home.common.BarList
+import app.damail.android.feature.home.common.CardGap
+import app.damail.android.feature.home.common.ChartCard
 import app.damail.android.feature.home.common.Delta
 import app.damail.android.feature.home.common.InlineError
 import app.damail.android.feature.home.common.InlineLoading
-import app.damail.android.feature.home.common.LegendDot
-import app.damail.android.feature.home.common.PageMargin
-import app.damail.android.feature.home.common.Section
+import app.damail.android.feature.home.common.SegmentedControl
 import app.damail.android.feature.home.common.Tile
 import app.damail.android.feature.home.common.TileGrid
 import app.damail.android.feature.home.common.deltaOf
 import app.damail.android.feature.home.common.rememberListPadding
 import app.damail.android.feature.home.common.rememberNumberFormat
 import app.damail.android.feature.home.common.rememberOpen
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
@@ -70,13 +74,13 @@ internal fun AnalyticsContent(
                     stringResource(R.string.home_range_365),
                 )
             val analytics = state.analytics
-            LazyColumn(contentPadding = rememberListPadding(padding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LazyColumn(contentPadding = rememberListPadding(padding), verticalArrangement = Arrangement.spacedBy(CardGap)) {
                 item(key = "range", contentType = "range") {
-                    TabRowWithContour(
-                        tabs = labels,
-                        selectedTabIndex = ranges.indexOf(state.days).coerceAtLeast(0),
-                        onTabSelected = { onRange(ranges[it]) },
-                        modifier = Modifier.padding(horizontal = PageMargin, vertical = 8.dp),
+                    SegmentedControl(
+                        options = labels,
+                        selected = ranges.indexOf(state.days).coerceAtLeast(0),
+                        onSelect = { onRange(ranges[it]) },
+                        modifier = Modifier.padding(horizontal = PageMargin),
                     )
                 }
                 when {
@@ -98,7 +102,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.analyticsSections(a: 
     item(key = "trend", contentType = "section") { TrendSection(a) }
     item(key = "hours", contentType = "section") { HoursSection(a) }
     item(key = "backlog", contentType = "section") {
-        Section(stringResource(R.string.home_backlog)) {
+        ChartCard(stringResource(R.string.home_backlog)) {
             val b = a.backlog
             BarList(
                 listOf(
@@ -113,7 +117,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.analyticsSections(a: 
     if (a.categories.isNotEmpty()) {
         item(key = "categories", contentType = "section") {
             val unanalyzed = stringResource(R.string.home_unanalyzed)
-            Section(stringResource(R.string.home_categories)) {
+            ChartCard(stringResource(R.string.home_categories)) {
                 BarList(
                     entries =
                     a.categories.map { c ->
@@ -138,7 +142,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.analyticsSections(a: 
     }
     if (a.senders.isNotEmpty()) {
         item(key = "senders", contentType = "section") {
-            Section(stringResource(R.string.home_top_senders)) {
+            ChartCard(stringResource(R.string.home_top_senders)) {
                 BarList(
                     a.senders.map { s ->
                         BarEntry(
@@ -155,14 +159,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.analyticsSections(a: 
     }
     if (a.domains.isNotEmpty()) {
         item(key = "domains", contentType = "section") {
-            Section(stringResource(R.string.home_domains)) {
+            ChartCard(stringResource(R.string.home_domains)) {
                 BarList(a.domains.map { BarEntry(it.domain, it.domain, it.count) })
             }
         }
     }
     if (a.accounts.isNotEmpty()) {
         item(key = "accounts", contentType = "section") {
-            Section(stringResource(R.string.home_accounts)) {
+            ChartCard(stringResource(R.string.home_accounts)) {
                 BarList(
                     a.accounts.map { x ->
                         BarEntry(
@@ -197,36 +201,51 @@ private fun TotalsTiles(a: Analytics) {
     val t = a.totals
     // The one-year range has no comparable previous period, so no change is shown.
     val compare = a.days != 365
-    val neutral = MiuixTheme.colorScheme.onSurfaceVariantSummary
     val flat = stringResource(R.string.home_flat)
     fun change(value: Int, previous: Int): String? = if (compare) deltaText(deltaOf(value, previous), numbers::format, flat) else null
-    val tiles =
+    TileGrid(
         listOf(
             Tile(
                 "received",
                 stringResource(R.string.home_received),
                 numbers.format(t.received),
+                DamailIcons.Inbox,
+                ReceivedColor,
                 footnote = change(t.received, t.receivedPrev),
-                footnoteColor = neutral,
             ),
             Tile(
                 "sent",
                 stringResource(R.string.home_sent),
                 numbers.format(t.sent),
+                DamailIcons.Send,
+                SentColor,
                 footnote = change(t.sent, t.sentPrev),
-                footnoteColor = neutral,
             ),
-            Tile("average", stringResource(R.string.home_daily_average), ChartData.dailyAverage(t.received, a.days).toString()),
-            Tile("senders", stringResource(R.string.home_senders), numbers.format(t.senders)),
+            Tile(
+                "average",
+                stringResource(R.string.home_daily_average),
+                ChartData.dailyAverage(t.received, a.days).toString(),
+                DamailIcons.Chart,
+                AppleColors.Teal,
+            ),
+            Tile("senders", stringResource(R.string.home_senders), numbers.format(t.senders), DamailIcons.Group, AppleColors.Indigo),
             Tile(
                 "reply-rate",
                 stringResource(R.string.home_reply_rate),
                 "${ChartData.replyRate(t.needsReply, t.replied)}%",
+                DamailIcons.Reply,
+                AppleColors.Purple,
                 footnote = stringResource(R.string.home_reply_rate_detail, t.needsReply, t.replied),
             ),
-            Tile("unread", stringResource(R.string.home_inbox_unread), numbers.format(a.backlog.total)),
-        )
-    TileGrid(tiles, Modifier.padding(vertical = 8.dp))
+            Tile(
+                "unread",
+                stringResource(R.string.home_inbox_unread),
+                numbers.format(a.backlog.total),
+                DamailIcons.MarkUnread,
+                AppleColors.Orange,
+            ),
+        ),
+    )
 }
 
 /** "↑ 12 (30%)", "↓ 3", or the localized "no change". */
@@ -238,12 +257,13 @@ internal fun deltaText(delta: Delta, format: (Int) -> String, flat: String): Str
 
 @Composable
 private fun TrendSection(a: Analytics) {
-    Section(stringResource(if (a.bucket == "week") R.string.home_weekly_volume else R.string.home_daily_volume)) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            LegendDot(MiuixTheme.colorScheme.primary, stringResource(R.string.home_received))
-            LegendDot(SentColor, stringResource(R.string.home_sent))
-        }
-        TrendChart(a.series, a.bucket, Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
+    ChartCard(stringResource(if (a.bucket == "week") R.string.home_weekly_volume else R.string.home_daily_volume)) {
+        TrendLegend(Modifier.padding(horizontal = GroupDefaults.Inset))
+        TrendChart(
+            a.series,
+            a.bucket,
+            Modifier.padding(start = GroupDefaults.Inset - ChartLabelPadding, end = GroupDefaults.Inset, top = 10.dp, bottom = 12.dp),
+        )
     }
 }
 
@@ -253,13 +273,13 @@ private fun HoursSection(a: Analytics) {
     val grid = remember(a.heatmap) { ChartData.heatmapGrid(a.heatmap) }
     val rowLabels = remember(locale) { List(grid.size) { ChartData.weekdayName(ChartData.weekdayOfRow(it), locale) } }
     val selected = remember { mutableIntStateOf(-1) }
-    Section(stringResource(R.string.home_hours)) {
+    ChartCard(stringResource(R.string.home_hours)) {
         Heatmap(
             grid = grid,
             rowLabels = rowLabels,
             selected = selected,
             onSelect = { cell -> selected.intValue = if (cell == selected.intValue) -1 else cell },
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = GroupDefaults.Inset, vertical = 8.dp),
         )
         val cell = selected.intValue
         val detail =
@@ -270,8 +290,11 @@ private fun HoursSection(a: Analytics) {
             } else {
                 ""
             }
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(detail, Modifier.weight(1f), fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, minLines = 1)
+        Row(
+            Modifier.fillMaxWidth().padding(start = GroupDefaults.Inset, end = GroupDefaults.Inset, top = 2.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(detail, Modifier.weight(1f), fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, minLines = 1)
             HeatLegend(stringResource(R.string.home_less), stringResource(R.string.home_more))
         }
     }

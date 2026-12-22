@@ -24,20 +24,27 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.damail.android.core.model.AnalyticsPoint
+import app.damail.android.core.ui.theme.AppleColors
+import app.damail.android.feature.home.R
+import app.damail.android.feature.home.common.LegendDot
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.Zoom
 import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
 import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
+import com.patrykandpatrick.vico.compose.cartesian.axis.rememberAxisGuidelineComponent
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModelProducer
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerRangeProvider
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianValueFormatter
 import com.patrykandpatrick.vico.compose.cartesian.data.lineModel
+import com.patrykandpatrick.vico.compose.cartesian.layer.CartesianLayerPadding
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
 import com.patrykandpatrick.vico.compose.cartesian.rememberVicoScrollState
@@ -49,18 +56,33 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** Series colors: received follows the theme, sent is a fixed warm tone that reads on light and dark surfaces. */
-internal val SentColor = Color(0xFFEB6834)
+/**
+ * Series colors. Blue and pink are the pair of `AppleColors` that passes the palette checks (color-blind separation and
+ * contrast) on white and on the dark card alike; orange or green beside the blue is too faint on white.
+ */
+internal val ReceivedColor = AppleColors.Blue
+internal val SentColor = AppleColors.Pink
+
+@Composable
+internal fun TrendLegend(modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        LegendDot(ReceivedColor, stringResource(R.string.home_received))
+        LegendDot(SentColor, stringResource(R.string.home_sent))
+    }
+}
+
+/** Space the axis labels bring along; left out of the start padding, their text lines up with the text around the chart. */
+internal val ChartLabelPadding = 4.dp
 
 /** Received and sent over time as two lines. Not scrollable or zoomable: the whole range always fits. */
 @Composable
 internal fun TrendChart(points: List<AnalyticsPoint>, bucket: String, modifier: Modifier = Modifier) {
     if (points.isEmpty()) return
-    val receivedColor = MiuixTheme.colorScheme.primary
     val textColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
-    val lineColor = MiuixTheme.colorScheme.dividerLine
+    val gridColor = MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.6f)
     val labels = remember(points, bucket) { ChartData.trendLabels(points, bucket, Locale.getDefault()) }
     val step = ChartData.labelStep(labels.size)
+    val top = remember(points) { ChartData.axisMax(points.maxOf { maxOf(it.received, it.sent) }).toDouble() }
     val producer = remember { CartesianChartModelProducer() }
     LaunchedEffect(points) {
         producer.runTransaction {
@@ -71,13 +93,13 @@ internal fun TrendChart(points: List<AnalyticsPoint>, bucket: String, modifier: 
         }
     }
     val theme =
-        remember(receivedColor, textColor, lineColor) {
+        remember(textColor, gridColor) {
             VicoTheme(
-                candlestickCartesianLayerColors = VicoTheme.CandlestickCartesianLayerColors(receivedColor, textColor, SentColor),
-                columnCartesianLayerColors = listOf(receivedColor, SentColor),
-                lineCartesianLayerColors = listOf(receivedColor, SentColor),
-                pieChartColors = listOf(receivedColor, SentColor),
-                lineColor = lineColor,
+                candlestickCartesianLayerColors = VicoTheme.CandlestickCartesianLayerColors(ReceivedColor, textColor, SentColor),
+                columnCartesianLayerColors = listOf(ReceivedColor, SentColor),
+                lineCartesianLayerColors = listOf(ReceivedColor, SentColor),
+                pieChartColors = listOf(ReceivedColor, SentColor),
+                lineColor = gridColor,
                 textColor = textColor,
             )
         }
@@ -88,18 +110,31 @@ internal fun TrendChart(points: List<AnalyticsPoint>, bucket: String, modifier: 
         CartesianChartHost(
             chart =
             rememberCartesianChart(
-                rememberLineCartesianLayer(rangeProvider = remember { CartesianLayerRangeProvider.fixed(minY = 0.0) }),
-                startAxis = VerticalAxis.rememberStart(valueFormatter = startFormatter),
+                rememberLineCartesianLayer(rangeProvider = remember(top) { CartesianLayerRangeProvider.fixed(minY = 0.0, maxY = top) }),
+                // The grid is a few faint horizontal hairlines; no axis lines, ticks or vertical lines.
+                startAxis =
+                VerticalAxis.rememberStart(
+                    line = null,
+                    tick = null,
+                    guideline = rememberAxisGuidelineComponent(thickness = 0.5.dp, shape = RectangleShape),
+                    itemPlacer = remember { VerticalAxis.ItemPlacer.count({ ChartData.AXIS_STEPS + 1 }) },
+                    valueFormatter = startFormatter,
+                ),
                 bottomAxis =
                 HorizontalAxis.rememberBottom(
+                    line = null,
+                    tick = null,
+                    guideline = null,
                     valueFormatter = bottomFormatter,
                     itemPlacer = remember(step) {
                         HorizontalAxis.ItemPlacer.aligned(spacing = { step }, addExtremeLabelPadding = true)
                     },
                 ),
+                // The last point has no label of its own that would keep it off the edge.
+                layerPadding = remember { { CartesianLayerPadding(unscalableEnd = 10.dp) } },
             ),
             modelProducer = producer,
-            modifier = modifier.fillMaxWidth().height(200.dp),
+            modifier = modifier.fillMaxWidth().height(210.dp),
             scrollState = rememberVicoScrollState(scrollEnabled = false),
             zoomState = rememberVicoZoomState(zoomEnabled = false, initialZoom = Zoom.Content),
         )
@@ -124,7 +159,7 @@ internal fun Heatmap(
     modifier: Modifier = Modifier,
 ) {
     val empty = MiuixTheme.colorScheme.secondaryContainer
-    val full = MiuixTheme.colorScheme.primary
+    val full = ReceivedColor
     val outline = MiuixTheme.colorScheme.onSurface
     val palette = remember(empty, full) { heatPalette(empty, full) }
     val max = remember(grid) { ChartData.heatMax(grid) }
@@ -135,7 +170,7 @@ internal fun Heatmap(
             Spacer(Modifier.width(HeatLabelWidth))
             Row(Modifier.weight(1f)) {
                 for (hour in listOf(0, 6, 12, 18)) {
-                    Text(hour.toString(), Modifier.weight(6f), fontSize = 10.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    Text(hour.toString(), Modifier.weight(6f), fontSize = 11.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
             }
         }
@@ -194,7 +229,7 @@ private fun heatPalette(empty: Color, full: Color): List<Color> = List(HEAT_LEVE
 @Composable
 internal fun HeatLegend(less: String, more: String, modifier: Modifier = Modifier) {
     val empty = MiuixTheme.colorScheme.secondaryContainer
-    val full = MiuixTheme.colorScheme.primary
+    val full = ReceivedColor
     val palette = remember(empty, full) { heatPalette(empty, full) }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(less, fontSize = 11.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
