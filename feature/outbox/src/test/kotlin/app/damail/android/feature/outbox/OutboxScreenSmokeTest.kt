@@ -1,9 +1,14 @@
 package app.damail.android.feature.outbox
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import app.damail.android.core.model.Address
 import app.damail.android.core.model.DraftStatus
 import app.damail.android.core.model.DraftSummary
@@ -70,11 +75,13 @@ class OutboxScreenSmokeTest {
                     OutboxList(
                         state = OutboxUiState(loaded = true, sections = sections),
                         padding = padding,
-                        open = { calls += "open $it" },
-                        onReject = { calls += "reject $it" },
-                        onCancel = { calls += "cancel $it" },
-                        onRetry = { calls += "retry $it" },
-                        onDelete = { calls += "delete $it" },
+                        calls = RowCallbacks(
+                            open = { calls += "open $it" },
+                            onReject = { calls += "reject $it" },
+                            onCancel = { calls += "cancel $it" },
+                            onRetry = { calls += "retry $it" },
+                            onDelete = { calls += "delete $it" },
+                        ),
                         onDismissError = {},
                     )
                 }
@@ -83,12 +90,32 @@ class OutboxScreenSmokeTest {
         rule.onNodeWithText("Awaiting approval").assertIsDisplayed()
         rule.onNodeWithText("Agent mail").assertIsDisplayed()
         rule.onNodeWithText("Weekly update").assertIsDisplayed()
-        rule.onNodeWithText("AI assistant").assertIsDisplayed()
+        rule.onNodeWithText("alice@local.test · AI assistant").assertIsDisplayed()
+        rule.onNodeWithText("SMTP refused").assertIsDisplayed()
+        // The step a mail is waiting for is one tap away; the row itself opens the mail.
         rule.onNodeWithText("Review").performClick()
-        rule.onNodeWithText("Reject").performClick()
-        rule.onNodeWithText("Scheduled mail").assertIsDisplayed()
+        rule.onNodeWithText("My draft").performClick()
         rule.onNodeWithText("Cancel schedule").performClick()
         rule.onNodeWithText("Undo").performClick()
-        assertEquals(listOf("open 1", "reject 1", "cancel 2", "cancel 3"), calls)
+        rule.onNodeWithText("Retry").performClick()
+        assertEquals(listOf("open 1", "open 5", "cancel 2", "cancel 3", "retry 4"), calls)
+        calls.clear()
+
+        // Reject and delete are behind the row, uncovered by a swipe or a long press, one row at a time.
+        rule.onAllNodesWithText("Delete").assertCountEquals(0)
+        rule.onNodeWithText("My draft").performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        rule.onNodeWithText("Delete").assertIsDisplayed()
+        rule.onNodeWithText("Agent mail").performTouchInput { longClick() }
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Delete").assertCountEquals(0)
+        rule.onNodeWithText("Reject").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("reject 1"), calls)
+        rule.onAllNodesWithText("Reject").assertCountEquals(0)
+        rule.onNodeWithText("Nope").performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        rule.onNodeWithText("Delete").performClick()
+        assertEquals(listOf("reject 1", "delete 6"), calls)
     }
 }
