@@ -3,7 +3,10 @@
 先读 android/skills 的 `jetpack-compose-performance`。以下是本项目的具体要求。
 
 ## 构建
-- Release 开启 R8 全量优化与资源压缩；性能只在 release 构建上测量。
+- Release 开启 R8 全量优化与资源压缩；性能只在 `perf` 构建上测量：和 release 相同，但用调试签名、包名是 `app.damail.android.debug.perf`、
+  允许分析（`profileable`），可以和其他版本同时安装。`tools/gradlew-locked :app:assemblePerf`。
+- 帧时间用 `tools/perf/frames.py`（按脚本滑动、点按，读 `dumpsys gfxinfo`，给出各百分位和错过期限的帧数）。改前改后各量一次，数字写进提交说明；
+  需要看卡在哪里时用 `perfetto` 抓取（`sched gfx view` 加 `--app`）。
 - 计划：为冷启动和收件箱滚动生成 Baseline Profile（需要设备/模拟器，见 [release.md](release.md)）。
 - `-PcomposeReports=true` 生成 Compose 编译报告，用于排查。
 

@@ -67,7 +67,19 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
         }
+        // What users get, but installable next to the other builds and open to profilers (docs/spec/performance.md).
+        create("perf") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug.perf" + providers.gradleProperty("damail.idSuffix").getOrElse("")
+            versionNameSuffix = "-perf"
+            signingConfig = signingConfigs.getByName("debug")
+            isProfileable = true
+            matchingFallbacks += "release"
+        }
     }
+
+    // The perf build is a release build: its sources too.
+    sourceSets.getByName("perf").kotlin.directories.add("src/release/kotlin")
 
     buildFeatures { buildConfig = true }
 
