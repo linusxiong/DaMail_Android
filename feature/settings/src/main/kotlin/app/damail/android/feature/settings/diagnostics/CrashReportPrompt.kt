@@ -1,14 +1,17 @@
 package app.damail.android.feature.settings.diagnostics
 
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,9 +21,12 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,6 +37,9 @@ import app.damail.android.core.crash.CrashReport
 import app.damail.android.core.crash.CrashReporter
 import app.damail.android.core.crash.UploadResult
 import app.damail.android.core.ui.LocalAppGraph
+import app.damail.android.core.ui.component.AppAlert
+import app.damail.android.core.ui.component.RoundCheck
+import app.damail.android.core.ui.component.rowDivider
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.feature.settings.R
 import kotlinx.coroutines.Dispatchers
@@ -38,13 +47,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val PROMPT_DELAY_MILLIS = 1_000L
@@ -97,13 +101,33 @@ private fun CrashPromptDialog(reporter: CrashReporter, report: CrashReport, onDi
         }
     }
 
-    OverlayDialog(show = true, title = stringResource(R.string.settings_crash_title), onDismissRequest = onDismiss) {
-        Column {
-            BasicComponent(
+    AppAlert(
+        show = true,
+        title = stringResource(R.string.settings_crash_title),
+        confirmText = stringResource(R.string.settings_diag_send),
+        onConfirm = { answer(send = true) },
+        dismissText = stringResource(R.string.settings_crash_dont_send),
+        onDismiss = { answer(send = false) },
+        onDismissRequest = onDismiss,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(MiuixTheme.colorScheme.secondaryContainerVariant),
+        ) {
+            AlertRow(
+                Modifier.clickable(role = Role.Button) { expanded = !expanded }.rowDivider(start = 14.dp, end = 14.dp),
                 title = stringResource(R.string.settings_crash_view),
-                endActions = { Icon(if (expanded) DamailIcons.ExpandLess else DamailIcons.ExpandMore, contentDescription = null) },
-                onClick = { expanded = !expanded },
-            )
+            ) {
+                Icon(
+                    if (expanded) DamailIcons.ExpandLess else DamailIcons.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                )
+            }
             if (expanded) {
                 Text(
                     text = text,
@@ -111,29 +135,31 @@ private fun CrashPromptDialog(reporter: CrashReporter, report: CrashReport, onDi
                         .fillMaxWidth()
                         .heightIn(max = REPORT_MAX_HEIGHT_DP.dp)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
-            CheckboxPreference(title = stringResource(R.string.settings_crash_remember), checked = remember, onCheckedChange = {
-                remember =
-                    it
-            })
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                TextButton(text = stringResource(R.string.settings_crash_dont_send), onClick = {
-                    answer(send = false)
-                }, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(20.dp))
-                TextButton(
-                    text = stringResource(R.string.settings_diag_send),
-                    onClick = { answer(send = true) },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
+            AlertRow(
+                Modifier.toggleable(value = remember, role = Role.Checkbox) { remember = it },
+                title = stringResource(R.string.settings_crash_remember),
+            ) {
+                RoundCheck(remember)
             }
         }
+    }
+}
+
+/** A compact row inside the alert: a label and one icon at the end. [modifier] makes it a button or a checkbox. */
+@Composable
+private fun AlertRow(modifier: Modifier, title: String, icon: @Composable () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, modifier = Modifier.weight(1f), fontSize = 16.sp, lineHeight = 21.sp)
+        icon()
     }
 }

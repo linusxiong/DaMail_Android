@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import app.damail.android.core.data.session.ServerProbe
 import app.damail.android.core.data.session.SetupFlow
@@ -109,6 +110,24 @@ class OnboardingScreenTest {
         rule.onNodeWithText("All set").assertIsDisplayed()
         click("Open")
         assertEquals(false, vm.holding.value)
+    }
+
+    @Test
+    fun `the keyboard's go key moves on from the server and the account step`() {
+        val setup = Setup(ServerProbe.Ready(server), ServerProbe.Ready(server), null)
+        show(setup, notifications = false)
+        click("Get started")
+        typeInto(0, "mail.example.com")
+        rule.onNode(hasSetTextAction()).performImeAction()
+        rule.waitForIdle()
+        rule.onNodeWithText("Username").assertIsDisplayed()
+        rule.onNodeWithText("mail.example.com").assertIsDisplayed()
+        typeInto(0, "alice")
+        typeInto(1, "pw")
+        rule.onAllNodes(hasSetTextAction())[1].performImeAction()
+        rule.waitForIdle()
+        assertEquals(listOf(Triple("mail.example.com", "alice", "pw")), setup.signedIn)
+        rule.onNodeWithText("All set").assertIsDisplayed()
     }
 
     @Test

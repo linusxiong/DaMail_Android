@@ -96,6 +96,10 @@ sealed interface Route : NavKey {
 
     @Serializable
     data class DiagnosticReport(val id: String) : Route
+
+    // feature:settings (continued): the app language (Android 13+)
+    @Serializable
+    data object LanguageSettings : Route
 }
 
 /** What a thread list shows. Maps 1:1 to GET /api/v1/threads query parameters. */

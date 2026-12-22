@@ -13,7 +13,7 @@
     <string name="settings_follow_system">System</string>
 
     <!-- Appearance -->
-    <string name="settings_theme_mode">Mode</string>
+    <string name="settings_theme_auto">Automatic</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_dynamic_color">Monet</string>
@@ -27,7 +27,7 @@
     <string name="settings_new_mail_notifications">New mail</string>
     <string name="settings_blocked_in_system">Off in system settings</string>
     <string name="settings_system_notification_settings">System notification settings</string>
-    <string name="settings_last_checked">Last checked %1$s</string>
+    <string name="settings_last_checked">Last checked</string>
     <string name="settings_channel_new_mail">New mail</string>
     <string name="settings_unknown_sender">(unknown sender)</string>
     <string name="settings_no_subject">(no subject)</string>
@@ -56,7 +56,7 @@
 
     <!-- About -->
     <string name="settings_version">Version %1$s</string>
-    <string name="settings_latest_is">Latest server version: %1$s</string>
+    <string name="settings_latest_server">Latest server version</string>
     <string name="settings_no_remote_release">No server releases yet</string>
     <string name="settings_check_failed">Check failed: %1$s</string>
     <string name="settings_check_disabled">Server update checks are turned off</string>
