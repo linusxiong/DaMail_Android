@@ -96,9 +96,12 @@
     <string name="mail_search_clear_history">Clear history</string>
     <string name="mail_search_remove_recent">Remove from history</string>
     <string name="mail_search_conditions">Conditions</string>
-    <string name="mail_search_clear_all">Clear all</string>
     <string name="mail_search_remove_condition">Remove %1$s</string>
-    <string name="mail_search_scope_remove">Search all mail</string>
+    <string name="mail_search_close">Close search</string>
+    <string name="mail_search_clear">Clear</string>
+    <string name="mail_search_show_all">Show all</string>
+    <string name="mail_search_all_mailboxes">All Mailboxes</string>
+    <string name="mail_search_in_field">%1$s: %2$s</string>
     <string name="mail_ai_search">AI search</string>
     <string name="mail_ai_plain">Use normal search instead</string>
     <string name="mail_ai_empty">No mail matches the description</string>
@@ -126,7 +129,7 @@
 
     <string name="mail_flag_is_unread">Unread</string>
     <string name="mail_flag_is_read">Read</string>
-    <string name="mail_flag_is_starred">Starred</string>
+    <string name="mail_flag_is_starred">Flagged</string>
     <string name="mail_flag_is_answered">Replied</string>
     <string name="mail_flag_is_needs_reply">Needs reply</string>
     <string name="mail_flag_has_attachment">Has attachment</string>

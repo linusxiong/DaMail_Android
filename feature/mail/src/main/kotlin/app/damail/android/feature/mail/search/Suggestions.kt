@@ -4,7 +4,8 @@ import app.damail.android.feature.mail.data.MailNav
 import app.damail.android.feature.mail.data.isInbox
 
 /** Quick filters offered while the cursor is on blank space; one tap toggles the condition and searches. */
-internal val QuickFilters = listOf("is:unread", "is:starred", "has:attachment", "is:needs-reply", "after:today", "after:7d", "after:30d")
+internal val QuickFilters =
+    listOf("is:unread", "is:starred", "has:attachment", "is:needs-reply", "is:risky", "after:today", "after:7d", "after:30d")
 
 private val SpecialFolders = listOf("inbox", "sent", "drafts", "archive", "junk", "trash")
 private val DateValues = listOf("today", "yesterday", "7d", "30d", "3m", "1y")
@@ -18,7 +19,10 @@ private val BuiltInCategories =
 private const val MAX_PER_GROUP = 8
 
 internal enum class SuggestionKind {
-    /** A quick filter chip. */
+    /** Runs [Suggestion.insert] as the whole query: the typed text as it is, or with the word looked up in one field. */
+    Run,
+
+    /** A quick filter. */
     Quick,
 
     /** A recent search; [Suggestion.insert] is the English query. */
@@ -48,7 +52,7 @@ internal data class Suggestion(
     val on: Boolean = false,
 )
 
-internal enum class GroupKind { Quick, Recent, Keys, Values }
+internal enum class GroupKind { Run, Quick, Recent, Keys, Values }
 
 internal data class SuggestionGroup(
     val kind: GroupKind,
@@ -57,9 +61,32 @@ internal data class SuggestionGroup(
     val items: List<Suggestion>,
 )
 
+/** Fields a typed word is offered for, before the completions. */
+private val WordFields = listOf("from", "subject")
+
 /**
- * What to suggest for the word under the cursor, like the web search box: quick filters and recent
- * searches on blank space, condition names while typing a word, values after a prefix.
+ * The searches the typed text stands for: the text as it is, and the word at the cursor as a sender or in the subject.
+ * [Suggestion.canonical] is the field (empty for the plain search), [Suggestion.label] the text to show.
+ */
+internal fun wordSearches(input: String, cursor: Int): SuggestionGroup? {
+    val word = wordAt(input, cursor)
+    // Nothing to run yet after a bare prefix ("from:").
+    if (word.text.isEmpty() || (word.rawKey != null && word.text.last() in ":：")) return null
+    val items = ArrayList<Suggestion>(1 + WordFields.size)
+    items += Suggestion(SuggestionKind.Run, input.trim(), canonical = "", label = input.trim())
+    // Not for a word that already is a condition ("未读", "from:a"), negated or an open quote.
+    if (word.rawKey == null && !word.neg && !word.inQuote && normalizeQuery(word.text) == word.text) {
+        WordFields.mapTo(items) { key ->
+            val query = replaceWord(input, word.start, word.end, "$key:${word.text}").value.trim()
+            Suggestion(SuggestionKind.Run, query, canonical = key, label = word.text)
+        }
+    }
+    return SuggestionGroup(GroupKind.Run, null, items)
+}
+
+/**
+ * What to suggest for the word under the cursor, like the web search box: recent searches and quick
+ * filters on blank space, condition names while typing a word, values after a prefix.
  */
 internal fun suggestions(input: String, cursor: Int, lang: SearchLang, nav: MailNav, history: List<String>): List<SuggestionGroup> {
     val word = wordAt(input, cursor)
@@ -68,11 +95,11 @@ internal fun suggestions(input: String, cursor: Int, lang: SearchLang, nav: Mail
 
     if (word.text.isEmpty()) {
         val groups = ArrayList<SuggestionGroup>(2)
-        groups +=
-            SuggestionGroup(GroupKind.Quick, null, QuickFilters.map { Suggestion(SuggestionKind.Quick, it, it, on = hasToken(input, it)) })
         if (input.isBlank() && history.isNotEmpty()) {
             groups += SuggestionGroup(GroupKind.Recent, null, history.map { Suggestion(SuggestionKind.History, it, it) })
         }
+        groups +=
+            SuggestionGroup(GroupKind.Quick, null, QuickFilters.map { Suggestion(SuggestionKind.Quick, it, it, on = hasToken(input, it)) })
         return groups
     }
 

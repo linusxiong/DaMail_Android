@@ -27,7 +27,7 @@
 | 滑动操作（归档、删除）与长按多选批量：已读/未读/星标/归档/移到收件箱/删除/垃圾/取消需回复 | `POST /api/v1/threads/batch` | ✅ 乐观更新，失败回滚；「移到垃圾邮件」服务端的会话接口没有，改走 `POST /api/v1/messages/batch` |
 | 全部标为已读 | `POST /api/v1/threads/mark-read` | ✅ 按当前列表范围，需确认 |
 | 手动同步（单个/全部邮箱） | `POST /api/admin/accounts/:id/sync`、`/accounts/sync` | ✅ 邮箱页下拉 = 同步全部邮箱；列表的菜单项范围随当前列表；请求期间禁用菜单项，不显示顶栏转圈（见 [0022](../adr/0022-mail-sync-indicator.md)） |
-| 搜索：关键词与搜索语法（中文写法转换同网页） | `GET /api/v1/threads?q=` | ✅ 快捷筛选、最近搜索、条件补全；发件人/收件人的联系人补全未做 |
+| 搜索：关键词与搜索语法（中文写法转换同网页） | `GET /api/v1/threads?q=` | ✅ 快捷筛选、最近搜索、条件补全、范围切换（所有邮箱 / 来源列表）；发件人/收件人的联系人补全未做 |
 | AI 语义搜索结果 | `POST /api/v1/search/semantic` | ✅ |
 | 实时刷新（SSE `messages.*`、`account.status`） | `GET /api/v1/events` | ✅ 同时处理 `followups.updated`，事件突发合并为一次刷新 |
 

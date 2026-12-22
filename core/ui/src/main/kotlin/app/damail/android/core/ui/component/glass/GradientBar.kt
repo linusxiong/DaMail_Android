@@ -63,7 +63,7 @@ private fun List<Pair<Float, Float>>.vertical(color: Color): Brush =
  * height in layout, and the gradients are built once per color.
  */
 @Composable
-internal fun GradientBar(backdrop: Backdrop?, surface: Color, modifier: Modifier = Modifier, bar: @Composable () -> Unit) {
+fun GradientBar(backdrop: Backdrop?, surface: Color, modifier: Modifier = Modifier, bar: @Composable () -> Unit) {
     val bandModifier =
         remember(backdrop, surface) {
             if (backdrop != null) {
