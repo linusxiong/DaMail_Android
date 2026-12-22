@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -25,8 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.damail.android.core.ui.R
@@ -125,12 +131,22 @@ fun PageScaffold(
     }
     val pageColor = if (style == PageStyle.Plain) MiuixTheme.colorScheme.background else MiuixTheme.colorScheme.surface
     val backdrop = if (blurBar) rememberPageBackdrop(pageColor) else null
+    // Height of the bar with its title fully open. Written while the bar is measured, before the content is composed.
+    val openBarHeight = remember { mutableIntStateOf(0) }
     Scaffold(
         modifier = modifier,
         containerColor = pageColor,
         topBar = {
             CompositionLocalProvider(LocalPageBackdrop provides backdrop, LocalPageColor provides pageColor) {
-                GradientBar(backdrop, pageColor) {
+                GradientBar(
+                    backdrop,
+                    pageColor,
+                    Modifier.layout { measurable, constraints ->
+                        val bar = measurable.measure(constraints)
+                        openBarHeight.intValue = bar.height - if (largeTitle) scrollBehavior.titleOffset() else 0
+                        layout(bar.width, bar.height) { bar.place(0, 0) }
+                    },
+                ) {
                     AppTopBar(
                         title = title,
                         subtitle = subtitle,
@@ -155,14 +171,19 @@ fun PageScaffold(
         floatingActionButton = floatingActionButton,
     ) { inner ->
         val direction = LocalLayoutDirection.current
+        // `inner` changes with every pixel the title moves. The page is composed again only for what does not: its sides, and
+        // the bar with the title open. The title moving moves the content instead ([followTitle]).
+        val start by remember(inner, direction) { derivedStateOf { inner.calculateStartPadding(direction) } }
+        val end by remember(inner, direction) { derivedStateOf { inner.calculateEndPadding(direction) } }
+        val bottom by remember(inner) { derivedStateOf { inner.calculateBottomPadding() } }
         // The inset below the content: the bottom bar, the tab bar (its inset already includes the navigation bar's; do
         // not count it twice) or the floating toolbar.
-        val base = maxOf(inner.calculateBottomPadding(), bottomInset)
+        val base = maxOf(bottom, bottomInset)
         val padding =
             PaddingValues(
-                start = inner.calculateStartPadding(direction),
-                top = inner.calculateTopPadding(),
-                end = inner.calculateEndPadding(direction),
+                start = start,
+                top = with(LocalDensity.current) { openBarHeight.intValue.toDp() },
+                end = end,
                 bottom = base + if (bottomToolbar != null) PageToolbarDefaults.Occupied else 0.dp,
             )
         CompositionLocalProvider(
@@ -174,7 +195,8 @@ fun PageScaffold(
                     Modifier
                         .fillMaxSize()
                         .then(if (largeTitle) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier)
-                        .recordPage(backdrop),
+                        .recordPage(backdrop)
+                        .then(if (largeTitle) Modifier.followTitle(scrollBehavior) else Modifier),
                 ) {
                     content(padding)
                 }
@@ -188,6 +210,17 @@ fun PageScaffold(
             }
         }
     }
+}
+
+/**
+ * The content of a page with a collapsing title: moved up by as much as the title is scrolled away, and that much taller, so its
+ * bottom edge stays where it is. The title and the content read the same value in the same layout pass. Passing the bar's current
+ * height as padding instead composes the whole page for every pixel, and one frame late: the bar has to be measured first.
+ */
+private fun Modifier.followTitle(scrollBehavior: ScrollBehavior): Modifier = layout { measurable, constraints ->
+    val offset = scrollBehavior.titleOffset()
+    val content = measurable.measure(Constraints.fixed(constraints.maxWidth, constraints.maxHeight - offset))
+    layout(constraints.maxWidth, constraints.maxHeight) { content.place(0, offset) }
 }
 
 @Composable

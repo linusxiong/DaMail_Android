@@ -22,6 +22,11 @@
 - 多选状态用 `Set` 放在一个 `State` 里，item 通过 `() -> Boolean` 读取。
 - 日期格式化器等重对象 `remember` 或放在顶层。
 
+## 页面外壳
+- 大标题折叠时每帧只布局，不重组。`PageScaffold` 给内容的 `padding` 恒为**标题展开时**的高度，折叠靠内容容器整体上移并等量变高（`followTitle`）；
+  标题与内容在同一次布局里读同一个 `ScrollBehavior.titleOffset()`。不要在组合里读 miuix `Scaffold` 传来的 `PaddingValues`：它每折叠 1 px 就变，
+  整页跟着重组，内容还比标题晚一帧（`PageCollapseTest`）。
+
 ## 玻璃与背景录制
 - 页面内容用 `rememberPageBackdrop()` 加 `Modifier.recordPage()` 录制，玻璃从它取样。Kyant 的玻璃只知道自己在屏幕上的位置，每次定位都重画并重新模糊；
   `GlassSource` 只在玻璃相对**所在页面**移动时才重画。转场、切标签时玻璃和页面一起动，画面不变，一次都不用重画（`GlassRedrawTest`）。
