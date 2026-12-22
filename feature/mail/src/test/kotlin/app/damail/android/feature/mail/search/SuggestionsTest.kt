@@ -4,6 +4,7 @@ import app.damail.android.core.model.AccountSummary
 import app.damail.android.core.model.MailCategory
 import app.damail.android.feature.mail.data.MailNav
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,11 +17,11 @@ class SuggestionsTest {
         )
 
     @Test
-    fun `blank input offers quick filters and recent searches`() {
+    fun `blank input offers recent searches and quick filters`() {
         val groups = suggestions("", 0, SearchLang.Zh, nav, listOf("from:a"))
-        assertEquals(listOf(GroupKind.Quick, GroupKind.Recent), groups.map { it.kind })
-        assertEquals(QuickFilters, groups[0].items.map { it.insert })
-        assertEquals("from:a", groups[1].items.single().insert)
+        assertEquals(listOf(GroupKind.Recent, GroupKind.Quick), groups.map { it.kind })
+        assertEquals("from:a", groups[0].items.single().insert)
+        assertEquals(QuickFilters, groups[1].items.map { it.insert })
     }
 
     @Test
@@ -69,5 +70,23 @@ class SuggestionsTest {
     fun `unclosed quote and unknown prefixes give nothing`() {
         assertTrue(suggestions("\"季度 预", 5, SearchLang.Zh, nav, emptyList()).isEmpty())
         assertTrue(suggestions("foo:bar", 7, SearchLang.En, nav, emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `the typed text can be run as it is, or its word as a sender or in the subject`() {
+        assertNull(wordSearches("", 0))
+        assertNull(wordSearches("invoice ", 8))
+        assertNull(wordSearches("from:", 5))
+        assertNull(wordSearches("发件人：", 4))
+        val items = wordSearches("未读 发票", 5)!!.items
+        assertEquals(listOf("未读 发票", "未读 from:发票", "未读 subject:发票"), items.map { it.insert })
+        assertEquals(listOf("", "from", "subject"), items.map { it.canonical })
+    }
+
+    @Test
+    fun `a word that is a condition, negated or quoted is only offered as it is`() {
+        listOf("未读", "from:alice", "-invoice", "\"季度 预").forEach { input ->
+            assertEquals(input, listOf(input), wordSearches(input, input.length)!!.items.map { it.insert })
+        }
     }
 }

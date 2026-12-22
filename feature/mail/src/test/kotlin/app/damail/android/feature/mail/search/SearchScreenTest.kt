@@ -1,0 +1,257 @@
+package app.damail.android.feature.mail.search
+
+import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.test.core.app.ApplicationProvider
+import app.damail.android.core.data.AppGraph
+import app.damail.android.core.data.cache.JsonCache
+import app.damail.android.core.model.AccountSummary
+import app.damail.android.core.model.Folder
+import app.damail.android.core.model.Label
+import app.damail.android.core.model.MailBatchResult
+import app.damail.android.core.model.MailCategory
+import app.damail.android.core.model.MailStats
+import app.damail.android.core.model.MailThread
+import app.damail.android.core.model.MailView
+import app.damail.android.core.model.MarkReadRequest
+import app.damail.android.core.model.MarkReadResult
+import app.damail.android.core.model.MessageBatchRequest
+import app.damail.android.core.model.SemanticItem
+import app.damail.android.core.model.SemanticSearchRequest
+import app.damail.android.core.model.SemanticSearchResult
+import app.damail.android.core.model.SyncResponse
+import app.damail.android.core.model.ThreadBatchRequest
+import app.damail.android.core.model.ThreadPage
+import app.damail.android.core.network.DamailJson
+import app.damail.android.core.network.api.MailActionsApi
+import app.damail.android.core.network.api.MailApi
+import app.damail.android.core.ui.LocalAppGraph
+import app.damail.android.core.ui.navigation.LocalNavigator
+import app.damail.android.core.ui.navigation.MailFilter
+import app.damail.android.core.ui.navigation.Navigator
+import app.damail.android.core.ui.navigation.Route
+import app.damail.android.core.ui.theme.DamailTheme
+import app.damail.android.feature.mail.FakeCacheDao
+import app.damail.android.feature.mail.data.MailRepository
+import app.damail.android.feature.mail.threads
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.nav.core.NavBackStack
+import java.util.concurrent.CopyOnWriteArrayList
+
+private data class SearchCall(val view: String?, val query: String?)
+
+private class SearchMailApi : MailApi {
+    val calls = CopyOnWriteArrayList<SearchCall>()
+
+    override suspend fun accounts() = listOf(AccountSummary(1, "Work", "work@example.com"))
+
+    override suspend fun folders() = emptyList<Folder>()
+
+    override suspend fun labels() = emptyList<Label>()
+
+    override suspend fun stats() = MailStats()
+
+    override suspend fun threads(
+        view: String?,
+        accountId: Long?,
+        folderId: Long?,
+        query: String?,
+        cursor: String?,
+        limit: Int?,
+    ): ThreadPage {
+        calls += SearchCall(view, query)
+        return ThreadPage(threads(3), null)
+    }
+
+    override suspend fun thread(threadId: String) = MailThread(threadId)
+
+    override suspend fun categories() = listOf(MailCategory("work", "Work", color = "blue"))
+}
+
+private class SearchActionsApi : MailActionsApi {
+    var aiFails = false
+
+    override suspend fun threadsBatch(body: ThreadBatchRequest) = MailBatchResult()
+
+    override suspend fun messagesBatch(body: MessageBatchRequest) = MailBatchResult()
+
+    override suspend fun markRead(body: MarkReadRequest) = MarkReadResult()
+
+    override suspend fun semanticSearch(body: SemanticSearchRequest): SemanticSearchResult {
+        if (aiFails) error("model unavailable")
+        return SemanticSearchResult(
+            intent = "Mail about ${body.q}",
+            filters = "category:finance",
+            items = listOf(SemanticItem(7, "t7", subject = "AI hit", fromName = "Example Bank", reason = "It is a bill")),
+        )
+    }
+
+    override suspend fun syncAll() = SyncResponse()
+
+    override suspend fun syncAccount(accountId: Long) = SyncResponse()
+}
+
+/** The search page on a scripted API: field at the bottom, suggestions, results, conditions, scope and AI search. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")
+class SearchScreenTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val api = SearchMailApi()
+    private val actions = SearchActionsApi()
+    private lateinit var graph: AppGraph
+    private lateinit var backStack: NavBackStack
+
+    @Before fun setUp() {
+        graph = AppGraph(ApplicationProvider.getApplicationContext<Context>(), isDebug = false, versionName = "test")
+        graph.singleton(MailRepository::class) { MailRepository(api, actions, JsonCache(FakeCacheDao(), DamailJson)) }
+    }
+
+    private fun show(scope: MailFilter = MailFilter()) = compose.setContent {
+        backStack = remember { NavBackStack().also { it.addAll(listOf(Route.Main, Route.Search(scope))) } }
+        CompositionLocalProvider(LocalAppGraph provides graph, LocalNavigator provides Navigator(backStack)) {
+            DamailTheme { Scaffold { SearchScreen(scope) } }
+        }
+    }
+
+    private fun waitForText(text: String) =
+        compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+    /** The view model works on the main looper: let it run between looks at the recorded calls. */
+    private fun waitForCall(call: SearchCall) = compose.waitUntil(10_000) {
+        compose.waitForIdle()
+        api.calls.last() == call
+    }
+
+    private fun field() = compose.onNode(hasSetTextAction())
+
+    private fun search(text: String) {
+        field().performTextInput(text)
+        field().performImeAction()
+        waitForText("Subject t1")
+    }
+
+    @Test fun `the page opens with the field focused at the bottom and suggestions above it`() {
+        show()
+        field().assertIsFocused()
+        compose.onNodeWithText("Unread").assertExists()
+        val page = compose.onRoot().getBoundsInRoot()
+        val bounds = compose.onNodeWithContentDescription("Close search").getBoundsInRoot()
+        assertTrue("close button ends at ${bounds.bottom} of ${page.height}", page.bottom - bounds.bottom < 60.dp)
+        assertEquals(48.dp.value, bounds.height.value, 0.5f)
+    }
+
+    @Test fun `the round button closes the page`() {
+        show()
+        compose.onNodeWithContentDescription("Close search").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf<Any>(Route.Main), backStack.toList())
+    }
+
+    @Test fun `a condition above the field is dropped by a tap and the rest searched again`() {
+        show()
+        search("is:unread invoice")
+        assertEquals("is:unread invoice", api.calls.last().query)
+        compose.onNodeWithContentDescription("Remove is:unread").performClick()
+        waitForCall(SearchCall("inbox", "invoice"))
+        compose.onAllNodesWithContentDescription("Remove is:unread").assertCountEquals(0)
+    }
+
+    @Test fun `the scope switches between the list the search came from and all mail`() {
+        show(MailFilter(view = MailView.Inbox))
+        compose.onAllNodesWithText("All Mailboxes").assertCountEquals(0)
+        search("invoice")
+        assertEquals(SearchCall("inbox", "invoice"), api.calls.last())
+        compose.onNodeWithText("Inbox").assertIsSelected()
+        compose.onNodeWithText("All Mailboxes").performClick()
+        waitForCall(SearchCall("all", "invoice"))
+        compose.onNodeWithText("All Mailboxes").assertIsSelected()
+        compose.onNodeWithText("Inbox").performClick()
+        waitForCall(SearchCall("inbox", "invoice"))
+    }
+
+    @Test fun `somebody's mail opens with its results instead of the suggestions`() {
+        show(MailFilter(view = MailView.All, query = "from:alice@example.com"))
+        waitForText("Subject t1")
+        assertEquals(SearchCall("all", "from:alice@example.com"), api.calls.last())
+        compose.onNodeWithContentDescription("Remove from:alice@example.com").assertExists()
+        compose.onAllNodesWithText("All Mailboxes").assertCountEquals(0)
+    }
+
+    @Test fun `back returns from the suggestions to the results before it leaves the page`() {
+        show()
+        search("invoice")
+        field().performClick()
+        field().performTextInput(" more")
+        compose.onAllNodesWithText("Subject t1").assertCountEquals(0)
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitForText("Subject t1")
+        compose.onNode(hasSetTextAction()).assertExists()
+        compose.onAllNodesWithText("invoice").onFirst().assertExists()
+        assertEquals(2, backStack.size)
+    }
+
+    @Test fun `a long press selects and the cancel button at the top ends it`() {
+        show()
+        search("invoice")
+        compose.onNodeWithText("Subject t2").performTouchInput { longClick() }
+        waitForText("1 selected")
+        compose.onAllNodesWithContentDescription("Close search").assertCountEquals(0)
+        compose.onNodeWithContentDescription("Cancel").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("1 selected").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithContentDescription("Close search").assertExists()
+    }
+
+    @Test fun `the sparkle runs the AI search and its last row goes on with a normal one`() {
+        show()
+        field().performTextInput("bills from last month")
+        compose.onNodeWithContentDescription("AI search").performClick()
+        waitForText("AI hit")
+        compose.onNodeWithText("Mail about bills from last month").assertExists()
+        compose.onNodeWithText("It is a bill").assertExists()
+        compose.onNodeWithText("category:finance").assertExists()
+        assertTrue(api.calls.isEmpty())
+        compose.onNodeWithText("Use normal search instead").performClick()
+        waitForText("Subject t1")
+        assertEquals("bills from last month", api.calls.last().query)
+    }
+
+    @Test fun `a failed AI search can be retried`() {
+        actions.aiFails = true
+        show()
+        field().performTextInput("bills")
+        compose.onNodeWithContentDescription("AI search").performClick()
+        waitForText("Retry")
+        actions.aiFails = false
+        compose.onNodeWithText("Retry").performClick()
+        waitForText("AI hit")
+    }
+}

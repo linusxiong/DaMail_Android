@@ -3,8 +3,10 @@ package app.damail.android.feature.mail.search
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.feature.mail.R
 
 @StringRes
@@ -74,6 +76,64 @@ private fun specialFolderRes(value: String): Int? = when (value) {
     else -> null
 }
 
+/** The line icon in front of a suggestion. */
+@Composable
+internal fun Suggestion.icon(): ImageVector = when (kind) {
+    SuggestionKind.Run -> if (canonical.isEmpty()) DamailIcons.Search else keyIcon(canonical)
+
+    SuggestionKind.History -> DamailIcons.Schedule
+
+    SuggestionKind.Quick -> flagIcon(canonical)
+
+    SuggestionKind.Key -> if (canonical.endsWith(":")) keyIcon(canonical.removeSuffix(":")) else flagIcon(canonical)
+
+    SuggestionKind.Value ->
+        when (valueKey) {
+            "folder" -> folderIcon(canonical)
+            "is", "has" -> flagIcon(canonical)
+            else -> keyIcon(valueKey.orEmpty())
+        }
+}
+
+@Composable
+private fun flagIcon(token: String): ImageVector = when (token) {
+    "is:unread" -> DamailIcons.MarkUnread
+    "is:read" -> DamailIcons.MarkRead
+    "is:starred" -> DamailIcons.Flag
+    "is:answered" -> DamailIcons.DoneAll
+    "is:needs-reply" -> DamailIcons.Reply
+    "has:attachment" -> DamailIcons.Attach
+    "has:code" -> DamailIcons.Passcode
+    "is:risky", "is:dangerous" -> DamailIcons.Warning
+    "is:suspicious" -> DamailIcons.Shield
+    else -> DamailIcons.Calendar
+}
+
+@Composable
+private fun keyIcon(key: String): ImageVector = when (key) {
+    "from" -> DamailIcons.Person
+    "to" -> DamailIcons.Send
+    "subject" -> DamailIcons.Report
+    "account" -> DamailIcons.Mail
+    "folder" -> DamailIcons.Folder
+    "label" -> DamailIcons.Label
+    "category" -> DamailIcons.Category
+    "priority" -> DamailIcons.Important
+    "after", "before" -> DamailIcons.Calendar
+    else -> DamailIcons.Search
+}
+
+@Composable
+private fun folderIcon(name: String): ImageVector = when (name) {
+    "inbox" -> DamailIcons.Inbox
+    "sent" -> DamailIcons.Send
+    "drafts" -> DamailIcons.Draft
+    "trash" -> DamailIcons.Delete
+    "junk" -> DamailIcons.Junk
+    "archive" -> DamailIcons.Archive
+    else -> DamailIcons.Folder
+}
+
 private val RelativeDate = Regex("^(\\d{1,4})([dwmy])$")
 
 /** "Last 7 days" for `7d`, "Today" for `today`; null for absolute dates. */
@@ -105,8 +165,14 @@ private fun dateLabel(value: String, before: Boolean): String? {
 /** What the list shows for a suggestion. */
 @Composable
 internal fun Suggestion.titleText(lang: SearchLang): String {
+    if (kind == SuggestionKind.Run) {
+        val text = label.orEmpty()
+        return keyRes(canonical)?.let { stringResource(R.string.mail_search_in_field, stringResource(it), text) } ?: text
+    }
     label?.let { return it }
     return when (kind) {
+        SuggestionKind.Run -> insert
+
         SuggestionKind.History -> localizeQuery(insert, lang)
 
         SuggestionKind.Quick -> flagRes(canonical)?.let { stringResource(it) } ?: canonical

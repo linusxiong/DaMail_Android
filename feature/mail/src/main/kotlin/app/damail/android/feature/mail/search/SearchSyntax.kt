@@ -116,6 +116,7 @@ private val FLAG_ALIAS =
         "未读" to "is:unread",
         "已读" to "is:read",
         "星标" to "is:starred",
+        "旗标" to "is:starred",
         "已回复" to "is:answered",
         "今天" to "after:today",
         "近7天" to "after:7d",
@@ -130,7 +131,7 @@ val FLAG_ZH =
     mapOf(
         "is:unread" to "未读",
         "is:read" to "已读",
-        "is:starred" to "星标",
+        "is:starred" to "旗标",
         "is:answered" to "已回复",
         "is:needs-reply" to "需回复",
         "has:attachment" to "有附件",

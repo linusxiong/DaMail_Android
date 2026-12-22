@@ -92,9 +92,12 @@
     <string name="mail_search_clear_history">清空记录</string>
     <string name="mail_search_remove_recent">删除这条记录</string>
     <string name="mail_search_conditions">条件</string>
-    <string name="mail_search_clear_all">清除全部</string>
     <string name="mail_search_remove_condition">去掉条件：%1$s</string>
-    <string name="mail_search_scope_remove">搜索全部邮件</string>
+    <string name="mail_search_close">关闭搜索</string>
+    <string name="mail_search_clear">清除</string>
+    <string name="mail_search_show_all">显示全部</string>
+    <string name="mail_search_all_mailboxes">所有邮箱</string>
+    <string name="mail_search_in_field">%1$s：%2$s</string>
     <string name="mail_ai_search">AI 搜索</string>
     <string name="mail_ai_plain">改用普通搜索</string>
     <string name="mail_ai_empty">没有找到符合描述的邮件</string>
@@ -122,7 +125,7 @@
 
     <string name="mail_flag_is_unread">未读</string>
     <string name="mail_flag_is_read">已读</string>
-    <string name="mail_flag_is_starred">星标</string>
+    <string name="mail_flag_is_starred">旗标</string>
     <string name="mail_flag_is_answered">已回复</string>
     <string name="mail_flag_is_needs_reply">需回复</string>
     <string name="mail_flag_has_attachment">有附件</string>
