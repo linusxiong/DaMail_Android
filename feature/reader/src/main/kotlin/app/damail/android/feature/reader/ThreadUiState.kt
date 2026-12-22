@@ -48,7 +48,7 @@ data class ThreadUiState(
     val labels: List<Label>? = null,
     val notice: Notice? = null,
     val fileAction: FileAction? = null,
-    /** The conversation was archived, deleted, ... and the screen should close. */
+    /** The conversation was archived, deleted, ...: the screen goes on to the next one, or back to the list. */
     val leave: Boolean = false,
 )
 

@@ -127,15 +127,18 @@ private fun SmallTitle(title: String, subtitle: String, scrollBehavior: ScrollBe
         },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            title,
-            modifier = if (scrollBehavior == null) Modifier.semantics { heading() } else Modifier,
-            fontSize = 17.sp,
-            lineHeight = 22.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        // A page may have only the small line (the message count of a conversation): no empty line above it then.
+        if (title.isNotEmpty()) {
+            Text(
+                title,
+                modifier = if (scrollBehavior == null) Modifier.semantics { heading() } else Modifier,
+                fontSize = 17.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         if (subtitle.isNotEmpty()) {
             Text(
                 subtitle,

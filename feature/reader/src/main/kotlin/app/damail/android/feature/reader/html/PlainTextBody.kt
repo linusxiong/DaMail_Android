@@ -45,6 +45,6 @@ internal fun PlainTextBody(text: String, onLink: (String) -> Unit, modifier: Mod
             }
     }
     SelectionContainer(modifier) {
-        Text(annotated, fontSize = 15.sp, lineHeight = 22.sp)
+        Text(annotated, fontSize = 17.sp, lineHeight = 24.sp)
     }
 }

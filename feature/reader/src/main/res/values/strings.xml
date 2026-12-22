@@ -1,16 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="reader_star">Star</string>
-    <string name="reader_unstar">Unstar</string>
+    <string name="reader_flag">Flag</string>
+    <string name="reader_unflag">Unflag</string>
     <string name="reader_archive">Archive</string>
     <string name="reader_delete">Delete</string>
     <string name="reader_delete_forever">Delete forever</string>
     <string name="reader_mark_unread">Mark as unread</string>
     <string name="reader_mark_read">Mark as read</string>
-    <string name="reader_move_to">Move to…</string>
-    <string name="reader_move_title">Move to</string>
-    <string name="reader_junk">Mark as junk</string>
-    <string name="reader_not_junk">Move to Inbox</string>
+    <string name="reader_move_to">Move to mailbox…</string>
+    <string name="reader_junk">Move to Junk</string>
+    <string name="reader_not_junk">Not junk</string>
     <string name="reader_ask_ai">Ask AI</string>
     <string name="reader_view_source">View source</string>
     <string name="reader_expand_all">Expand all</string>
@@ -20,7 +19,6 @@
     <string name="reader_unknown_sender">(unknown sender)</string>
     <string name="reader_mark_read_failed">Couldn\'t mark as read: %1$s</string>
     <string name="reader_to">"To: "</string>
-    <string name="reader_cc">"Cc: "</string>
     <string name="reader_show_details">Show details</string>
     <string name="reader_hide_details">Hide details</string>
     <string name="reader_expand">Expand</string>
@@ -50,13 +48,13 @@
     <string name="reader_translated_to">Translated to %1$s</string>
     <string name="reader_retranslate">Translate again</string>
     <string name="reader_translate_busy">AI is busy. Try again in %1$d s</string>
-    <string name="reader_ai_summary">AI summary</string>
+    <string name="reader_ai_summary">Summary</string>
     <string name="reader_priority_high">High priority</string>
     <string name="reader_priority_low">Low priority</string>
     <string name="reader_needs_reply">Needs reply</string>
-    <string name="reader_dismiss_needs_reply">No reply needed</string>
+    <string name="reader_dismiss_needs_reply">Ignore “needs reply”</string>
     <string name="reader_reply_dismissed">Marked no reply needed</string>
-    <string name="reader_restore_needs_reply">Restore</string>
+    <string name="reader_restore_needs_reply">Restore “needs reply”</string>
     <string name="reader_codes">Codes</string>
     <string name="reader_amounts">Amount</string>
     <string name="reader_due">Due</string>
@@ -124,7 +122,7 @@
     <string name="reader_unsub_done">Unsubscribed</string>
     <string name="reader_unsub_unconfirmed">Unsubscribe requested</string>
     <string name="reader_unsub_opened">Unsubscribe page opened</string>
-    <string name="reader_follow_up">Follow up</string>
+    <string name="reader_follow_up">Remind me…</string>
     <string name="reader_follow_up_due">Reminder due</string>
     <string name="reader_follow_up_remind_at">Remind %1$s</string>
     <string name="reader_follow_up_set">Reminder set</string>
@@ -140,10 +138,8 @@
     <string name="reader_follow_up_pick">Pick date and time…</string>
     <string name="reader_follow_up_pick_title">Remind me</string>
     <string name="reader_follow_up_set_action">Set reminder</string>
-    <string name="reader_label_add">Label</string>
-    <string name="reader_label_choose">Choose a label</string>
+    <string name="reader_labels">Labels…</string>
     <string name="reader_attachment_n">Attachment %1$d</string>
-    <string name="reader_open">Open</string>
     <string name="reader_share">Share</string>
     <string name="reader_save">Save</string>
     <string name="reader_open_with">Open with</string>
@@ -160,10 +156,25 @@
     <string name="reader_folder_junk">Junk</string>
     <string name="reader_folder_archive">Archive</string>
     <string name="reader_folder_all">All Mail</string>
-    <string name="reader_folder_flagged">Starred</string>
+    <string name="reader_folder_flagged">Flagged</string>
+    <string name="reader_flagged">Flagged</string>
+    <string name="reader_previous">Previous conversation</string>
+    <string name="reader_next">Next conversation</string>
+    <string name="reader_new_mail">New message</string>
+    <string name="reader_junk_thread">Move conversation to Junk</string>
+    <string name="reader_not_junk_thread">Conversation is not junk</string>
+    <string name="reader_search_sender">Search for this sender</string>
+    <string name="reader_original">Original</string>
+    <string name="reader_from_label">From</string>
+    <string name="reader_to_label">To</string>
+    <string name="reader_cc_label">Cc</string>
+    <string name="reader_mailbox">Mailbox</string>
+    <string name="reader_date">Date</string>
+    <string name="reader_follow_up_resume">Wait for a reply again</string>
+    <string name="reader_label_on">On</string>
     <plurals name="reader_message_count">
-        <item quantity="one">%1$d email</item>
-        <item quantity="other">%1$d emails</item>
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages</item>
     </plurals>
     <plurals name="reader_purge">
         <item quantity="one">Permanently delete this email?</item>

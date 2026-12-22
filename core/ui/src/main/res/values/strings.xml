@@ -25,4 +25,5 @@
     <string name="common_pull_release">Release to refresh</string>
     <string name="common_pull_refreshing">Refreshing…</string>
     <string name="common_pull_done">Refreshed</string>
+    <string name="common_close">Close</string>
 </resources>

@@ -32,6 +32,7 @@ import app.damail.android.core.ui.R as UiR
 /** Cancel + confirm dialog; [danger] colors the confirm button as a destructive action. */
 @Composable
 internal fun ConfirmDialog(
+    show: Boolean,
     title: String,
     confirmText: String,
     onConfirm: () -> Unit,
@@ -40,7 +41,14 @@ internal fun ConfirmDialog(
     summary: String? = null,
     content: @Composable () -> Unit = {},
 ) {
-    OverlayDialog(show = true, title = title, summary = summary, onDismissRequest = onDismiss) {
+    OverlayDialog(
+        show = show,
+        title = title,
+        summary = summary,
+        // miuix's own color is black in the dark theme: on the dimmed page the dialog would have no edge.
+        backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
+        onDismissRequest = onDismiss,
+    ) {
         Column {
             content()
             Spacer(Modifier.height(16.dp))
@@ -49,7 +57,10 @@ internal fun ConfirmDialog(
                 Spacer(Modifier.width(20.dp))
                 TextButton(
                     text = confirmText,
-                    onClick = onConfirm,
+                    onClick = {
+                        onDismiss()
+                        onConfirm()
+                    },
                     modifier = Modifier.weight(1f),
                     colors =
                     if (danger) {
@@ -68,9 +79,10 @@ internal fun ConfirmDialog(
 
 /** Shown before opening a link the server flagged, or any link in a dangerous mail: the real target comes first. */
 @Composable
-internal fun RiskyLinkDialog(warning: LinkWarning, onOpen: () -> Unit, onDismiss: () -> Unit) {
+internal fun RiskyLinkDialog(show: Boolean, warning: LinkWarning, onOpen: () -> Unit, onDismiss: () -> Unit) {
     val reasons = LocalResources.current.linkReasons(warning)
     ConfirmDialog(
+        show = show,
         title = stringResource(R.string.reader_link_title),
         confirmText = stringResource(R.string.reader_link_open),
         danger = true,
@@ -82,7 +94,7 @@ internal fun RiskyLinkDialog(warning: LinkWarning, onOpen: () -> Unit, onDismiss
             warning.target?.let { UrlBlock(stringResource(R.string.reader_link_target), it) }
             if (reasons.isNotEmpty()) {
                 Text(stringResource(R.string.reader_link_reasons), fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                reasons.forEach { Text("• $it", fontSize = 13.sp) }
+                reasons.forEach { Reason(it, fontSize = 14.sp) }
             }
         }
     }
@@ -107,8 +119,9 @@ private fun UrlBlock(label: String, url: String) {
 }
 
 @Composable
-internal fun RemoteImagesDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun RemoteImagesDialog(show: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     ConfirmDialog(
+        show = show,
         title = stringResource(R.string.reader_images_title),
         summary = stringResource(R.string.reader_images_dangerous),
         confirmText = stringResource(R.string.reader_images_confirm),

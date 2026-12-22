@@ -179,6 +179,9 @@
 - **别改 Chromium 给 WebView 量出来的高度，哪怕 1 px。** 让邮件 WebView 的 `onMeasure` 结果与 Chromium 自己的不同，它就退出 wrap-content 模式，
   按新高度重新排版，文档随之变高，再量再变高（实测 38 335 → 88 813 → 120 000 px）。规则：只在 `onDraw` 里比较 `contentHeight * scale` 与已量高度，
   差超过容差再 `requestLayout()`，由 Chromium 重新量；`computeVerticalScrollRange()` 在视图被改高后会跟着涨，不能当内容高度。
+- **miuix `OverlayDialog` 的默认底色在深色下是纯黑**，压在变暗的纯黑页面上看不出边。规则：传 `backgroundColor = MiuixTheme.colorScheme.surfaceContainer`（浅色仍是白，深色 1C1C1E，与底部弹层一致）。
+- **WebView 的算法变暗不会把 `#fff` 变成纯黑，而是 `#121212`。** 发件人只要写了一句 `background:#fff`，深色下邮件就是黑页面上的一个灰盒子；
+  自己的基础 CSS 写白底也一样。规则：基础 CSS 不写背景，只有白底的邮件由 `HtmlPreparer` 让背景透明；深色效果用截图取像素核对，肉眼分不出 #000 和 #121212。
 - **`Row(horizontalArrangement = spacedBy(n))` 里的空 `FlowRow`（没有任何子项）仍占一个间距**，行尾的邮箱名因此缩进 8dp。
   规则：没有内容的块不要组合（`if (has) FlowRow { … }`），不要靠它自己「空了就没有宽度」。
 - **`Text(fontSize = …)` 的改动要看真机截图的行距才算数**：邮件行密度靠去掉 `spacedBy`、统一 padding 才真正变矮（行高 313px → 273px），
@@ -206,8 +209,8 @@
   否则每次重组都重建效果（`ShapeProvider` 没有 `equals`）。
 - **用 `HorizontalPager` 做标签页后，「谁把录制交给标签栏」要重新想。** 原来每个页面的 `PageScaffold` 把自己的录制发布给标签栏；pager 同时组合四页，
   最后一个发布的赢，滑动中两页错开时也只有一页的画面。规则：标签栏用对整个 pager 的一份录制；页面各自的录制只给自己的顶栏。
-- **`ThreadScreen` 的回复按钮在每封邮件的正文里，长邮件要滚到底才能点。** 改成悬浮条（`GlassActionBar`）之后，页面底部要留 `Occupied` 的空间，Snackbar 也要抬到条的上方；
-  这一页有 WebView，条**不能取样**（`drawBackdrop(emptyBackdrop())`，只画色、高光、阴影）。
+- **`ThreadScreen` 的回复按钮在每封邮件的正文里，长邮件要滚到底才能点。** 改成悬浮工具条（`PageScaffold(bottomToolbar=)`）之后，Snackbar 也要抬到条的上方（用 `content` 收到的底部 padding）；
+  这一页有 WebView，条**不能取样**（`blurBar = false` 时玻璃只画色、高光、阴影）。
 - **玻璃效果的取样源只录页面内容，不能包含画它的栏。** 把 `layerBackdrop` 套在整页（含顶栏）上，栏会取样到自己上一帧的画面。
   规则：`layerBackdrop` 只加在内容容器上，栏是它的兄弟；多个栏共用一份录制（`GlassBackdropHost`），不要各录一份。
 
@@ -328,6 +331,8 @@
   规则：点击后先 `waitForIdle()` 再轮询；读 DataStore 用 `runBlocking(Dispatchers.Default) { … }`，不要在主线程 `runBlocking`。
   只在轮询前 `waitForIdle()` 一次也不够：本机能过，GitHub Actions 上超时，挡住了 v1.0.0 的发布。规则：用每轮都 `waitForIdle()` 的轮询
   （`SettingsScreensTest.awaitStored`，15 秒），不要用 `compose.waitUntil(5_000) { 读存储 }`。
+  第三次：`ThreadScreenSmokeTest` 点删除后 `waitUntil { navigator.current() == … }` 超时，先误以为是机器慢，把超时加到 30 秒。条件里不读语义树的都算这一类，加超时没有用。
+- **用墙钟给「不是二次方」的测试设上限，机器同时跑几个构建时就会失败**（38 秒，上限 10 秒）。规则：量当前线程的 CPU 时间（`feature:reader` 测试里的 `cpuSeconds`）。
 - **测试里点完开关马上 `runBlocking` 读 DataStore 会死锁，`awaitStored` 的 15 秒期限也救不了它。** DataStore 在持锁期间把写入的变换派发回调用方的调度器（主线程），
   而第一次读取要等同一把锁；主线程正被 `runBlocking` 占着，两边互相等。平时首次读取早已完成所以能过，机器负载高时卡了十分钟，还一直占着全机的 Gradle 锁。
   规则：测试开始时先读一次存储（`SettingsScreensTest.loadStore`），`runBlocking` 里套 `withTimeout`；测试十分钟没有新结果就用 `jstack` 看自己的测试进程卡在哪。

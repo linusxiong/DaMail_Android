@@ -1,22 +1,23 @@
 package app.damail.android.feature.reader
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,40 +26,40 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.damail.android.core.model.Address
 import app.damail.android.core.model.ComposeMode
-import app.damail.android.core.model.MailThread
 import app.damail.android.core.model.MailView
 import app.damail.android.core.model.MessageDetail
 import app.damail.android.core.model.Risk
-import app.damail.android.core.ui.LocalAppGraph
 import app.damail.android.core.ui.component.EmptyState
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.PageScaffold
-import app.damail.android.core.ui.component.glass.GlassAction
-import app.damail.android.core.ui.component.glass.GlassActionBar
-import app.damail.android.core.ui.component.glass.GlassActionBarDefaults
+import app.damail.android.core.ui.component.PageStyle
+import app.damail.android.core.ui.component.glass.GlassDefaults
+import app.damail.android.core.ui.component.glass.GlassGroup
+import app.damail.android.core.ui.component.glass.GlassGroupIcon
+import app.damail.android.core.ui.component.glass.GlassIconButton
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.MailFilter
 import app.damail.android.core.ui.navigation.MailtoLink
+import app.damail.android.core.ui.navigation.Navigator
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.navigation.rememberPop
 import app.damail.android.core.ui.theme.DamailIcons
+import app.damail.android.core.ui.theme.LocalPageColor
 import app.damail.android.core.ui.util.openUrl
 import app.damail.android.core.ui.util.userMessage
 import app.damail.android.feature.reader.data.attachmentRepository
@@ -67,59 +68,30 @@ import app.damail.android.feature.reader.html.HtmlPreparer
 import app.damail.android.feature.reader.security.LinkRisk
 import app.damail.android.feature.reader.security.LinkWarning
 import app.damail.android.feature.reader.share.ShareFiles
-import app.damail.android.feature.reader.ui.AddressSheet
-import app.damail.android.feature.reader.ui.ConfirmDialog
-import app.damail.android.feature.reader.ui.FolderSheet
-import app.damail.android.feature.reader.ui.FollowUpSheet
-import app.damail.android.feature.reader.ui.LabelSheet
 import app.damail.android.feature.reader.ui.MessageItem
-import app.damail.android.feature.reader.ui.RemoteImagesDialog
-import app.damail.android.feature.reader.ui.RiskyLinkDialog
+import app.damail.android.feature.reader.ui.MessagePanel
+import app.damail.android.feature.reader.ui.OverlayState
+import app.damail.android.feature.reader.ui.PanelAction
+import app.damail.android.feature.reader.ui.PanelContext
 import app.damail.android.feature.reader.ui.ScreenActions
-import app.damail.android.feature.reader.ui.menuItem
+import app.damail.android.feature.reader.ui.SubjectLine
 import app.damail.android.feature.reader.ui.rememberCopier
+import app.damail.android.feature.reader.ui.softFill
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.time.Instant
+import kotlin.math.roundToInt
 import app.damail.android.core.ui.R as UiR
 
-private val Starred = Color(0xFFFAAD14)
-
-/** Dialogs and sheets the thread screen can show; at most one at a time. */
-private sealed interface Overlay {
-    data class RiskyLink(val warning: LinkWarning) : Overlay
-
-    data class RemoteImages(val messageId: Long) : Overlay
-
-    data class Unsubscribe(val message: MessageDetail) : Overlay
-
-    /** [message] null: the whole conversation. */
-    data class Purge(val message: MessageDetail?) : Overlay
-
-    data class Folders(val message: MessageDetail?) : Overlay
-
-    data class Labels(val messageId: Long) : Overlay
-
-    data class Contact(val address: Address) : Overlay
-
-    data class FollowUp(val message: MessageDetail) : Overlay
-}
-
 /**
- * The conversation: every message as a row that expands in place. The page is one scrolling column
- * (not a lazy list) on purpose: a thread has few messages, and a WebView must keep its state and
- * measured height while it is off screen — a lazy list would destroy and re-create it while scrolling.
+ * The conversation, laid out like Apple's Mail (ADR 0028): messages edge to edge with a grey band between them, previous
+ * and next at the top, delete / archive / move / reply and a new mail at the bottom, everything else in the panel behind
+ * reply. The page is one scrolling column (not a lazy list) on purpose: a thread has few messages, and a WebView must
+ * keep its state and measured height while it is off screen — a lazy list would destroy and re-create it while scrolling.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ThreadScreen(route: Route.Thread) {
     val vm =
@@ -136,43 +108,245 @@ fun ThreadScreen(route: Route.Thread) {
     val state by vm.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     val context = LocalContext.current
-    val pop = rememberPop()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var overlay by remember { mutableStateOf<Overlay?>(null) }
+    val overlay = remember { OverlayState<Overlay>() }
+    val panel = remember { OverlayState<MessageDetail>() }
     val copiedText = stringResource(UiR.string.common_copied)
     val copy = rememberCopier { scope.launch { snackbar.showSnackbar(copiedText) } }
-    val noApp = stringResource(R.string.reader_no_app)
-    val chooserOpen = stringResource(R.string.reader_open_with)
-    val chooserShare = stringResource(R.string.reader_share_via)
 
     val actions =
         remember(navigator, context, copy) {
             ScreenActions(
                 openLink = { message, url ->
-                    handleLink(message, url, navigator::push, { overlay = Overlay.RiskyLink(it) }, context::openUrl)
+                    handleLink(message, url, navigator::push, { overlay.show(Overlay.RiskyLink(it)) }, context::openUrl)
                 },
-                compose = { mode, id -> navigator.push(Route.Compose(mode = mode, sourceMessageId = id)) },
                 requestImages = { message ->
-                    if (message.security?.verdict ==
-                        Risk.Dangerous
-                    ) {
-                        overlay = Overlay.RemoteImages(message.id)
+                    if (message.security?.verdict == Risk.Dangerous) {
+                        overlay.show(Overlay.RemoteImages(message.id))
                     } else {
                         vm.allowImages(message.id)
                     }
                 },
-                showSource = { navigator.push(Route.MessageSource(it)) },
-                pickFolder = { overlay = Overlay.Folders(it) },
-                editLabels = { overlay = Overlay.Labels(it.id) },
-                showAddress = { overlay = Overlay.Contact(it) },
-                confirmUnsubscribe = { overlay = Overlay.Unsubscribe(it) },
-                pickFollowUp = { overlay = Overlay.FollowUp(it) },
-                confirmPurge = { overlay = Overlay.Purge(it) },
+                editLabels = { overlay.show(Overlay.Labels(it)) },
+                showAddress = { overlay.show(Overlay.Contact(it)) },
+                showPanel = { panel.show(it) },
                 copy = copy,
             )
         }
 
+    Notices(state, vm, snackbar)
+    LeaveWhenDone(state.leave, route, navigator)
+
+    val thread = state.thread
+    val messages = thread?.messages.orEmpty()
+    // Reply and its panel act on one message.
+    val target = replyTarget(messages, state.expanded, route.focusMessageId)
+    PageScaffold(
+        title = "",
+        onBack = rememberPop(),
+        subtitle = if (messages.size > 1) pluralStringResource(R.plurals.reader_message_count, messages.size, messages.size) else "",
+        largeTitle = false,
+        style = PageStyle.Plain,
+        // The mail WebView must never be drawn into the blur recording: hwui crashes natively.
+        blurBar = false,
+        actions = { StepButtons(route.threadId, navigator) },
+        bottomToolbar =
+        if (target == null) {
+            null
+        } else {
+            {
+                ThreadToolbar(
+                    messages = messages,
+                    enabled = !state.working,
+                    onDelete = { if (messages.all { it.inTrash }) overlay.show(Overlay.Purge(null)) else vm.trash() },
+                    onArchive = vm::archive,
+                    onMove = { overlay.show(Overlay.Folders(null)) },
+                    onReply = { panel.show(target) },
+                    onCompose = { navigator.push(Route.Compose()) },
+                )
+            }
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize()) {
+            when {
+                thread != null -> Arriving(route.threadId) { Conversation(state, route.focusMessageId, padding, vm, actions) }
+                state.loading -> LoadingSoon(Modifier.padding(padding))
+                state.notFound -> EmptyState(stringResource(R.string.reader_not_found), Modifier.padding(padding))
+                else -> ErrorState(state.error?.userMessage().orEmpty(), onRetry = { vm.refresh() }, modifier = Modifier.padding(padding))
+            }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding()))
+            // Inside the scaffold content: miuix overlays render in the nearest Scaffold's popup host;
+            // outside it (as a sibling) dialogs silently never appear (docs/mistakes.md).
+            ThreadPanel(panel, state, onAction = { message, action ->
+                perform(action, message, route.threadId, vm, navigator, overlay::show)
+            })
+            ThreadOverlays(overlay, state, vm, navigator::push, context::openUrl, copy)
+        }
+    }
+}
+
+/**
+ * The message the reply button and its panel act on: the focused message if it is open, else the newest open one, else
+ * the newest. (Any other message has the same panel behind its own ⋯.)
+ */
+internal fun replyTarget(messages: List<MessageDetail>, expanded: Set<Long>, focusId: Long?): MessageDetail? =
+    messages.firstOrNull { it.id == focusId && it.id in expanded } ?: messages.lastOrNull { it.id in expanded } ?: messages.lastOrNull()
+
+// ---- bars ----
+
+/** Previous / next conversation of the list this one was opened from; nothing when it was opened from elsewhere. */
+@Composable
+private fun RowScope.StepButtons(threadId: String, navigator: Navigator) {
+    val neighbours = neighboursOf(navigator.threadOrder, threadId) ?: return
+    fun step(to: String?, direction: Int) {
+        if (to == null) return
+        ThreadStep.begin(to, direction)
+        navigator.replace(Route.Thread(to))
+    }
+    GlassGroupIcon(
+        DamailIcons.ChevronUp,
+        stringResource(R.string.reader_previous),
+        onClick = { step(neighbours.previous, -1) },
+        enabled = neighbours.previous != null,
+    )
+    GlassGroupIcon(
+        DamailIcons.ChevronDown,
+        stringResource(R.string.reader_next),
+        onClick = { step(neighbours.next, 1) },
+        enabled = neighbours.next != null,
+    )
+}
+
+/** Delete, archive, move (the whole conversation) and reply in one capsule; a new mail on its own at the right. */
+@Composable
+private fun RowScope.ThreadToolbar(
+    messages: List<MessageDetail>,
+    enabled: Boolean,
+    onDelete: () -> Unit,
+    onArchive: () -> Unit,
+    onMove: () -> Unit,
+    onReply: () -> Unit,
+    onCompose: () -> Unit,
+) {
+    val slot = Modifier.size(ToolbarSlot, GlassDefaults.ToolbarButton)
+    val gone = messages.all { it.inTrash }
+    GlassGroup(height = GlassDefaults.ToolbarButton) {
+        GlassGroupIcon(
+            DamailIcons.Delete,
+            stringResource(if (gone) R.string.reader_delete_forever else R.string.reader_delete),
+            onDelete,
+            slot,
+            enabled,
+        )
+        if (messages.any { it.inInbox }) {
+            GlassGroupIcon(DamailIcons.Archive, stringResource(R.string.reader_archive), onArchive, slot, enabled)
+        }
+        GlassGroupIcon(DamailIcons.Folder, stringResource(R.string.reader_move_to), onMove, slot, enabled)
+        GlassGroupIcon(DamailIcons.Reply, stringResource(R.string.reader_reply), onReply, slot)
+    }
+    Spacer(Modifier.weight(1f))
+    GlassIconButton(DamailIcons.Pencil, stringResource(R.string.reader_new_mail), onCompose, size = GlassDefaults.ToolbarButton)
+}
+
+/** Four of these, the compose button and the margins still fit a 320 dp wide window. */
+private val ToolbarSlot = 54.dp
+
+// ---- content ----
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Conversation(state: ThreadUiState, focusMessageId: Long?, padding: PaddingValues, vm: ThreadViewModel, actions: ScreenActions) {
+    val thread = state.thread ?: return
+    val focus = remember { BringIntoViewRequester() }
+    val barHeight = with(LocalDensity.current) { padding.calculateTopPadding().toPx() }
+    LaunchedEffect(focusMessageId, thread.messages.isNotEmpty()) {
+        if (focusMessageId != null) {
+            try {
+                // The page scrolls beneath the top bar: ask for the bar's height above the message as well.
+                focus.bringIntoView(Rect(0f, -barHeight, 1f, barHeight))
+            } catch (_: IllegalStateException) {
+                // The focused message is not in the thread (anymore).
+            }
+        }
+    }
+    val several = thread.messages.size > 1
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
+        if (several) SubjectLine(thread.subject, thread.threadId, Modifier.padding(top = 4.dp, bottom = 8.dp))
+        thread.messages.forEachIndexed { index, message ->
+            key(message.id) {
+                if (index > 0) Spacer(Modifier.fillMaxWidth().height(8.dp).background(softFill()))
+                MessageItem(
+                    message = message,
+                    // A single message has nothing to fold away for.
+                    expanded = !several || message.id in state.expanded,
+                    foldable = several,
+                    subject = if (several) null else thread.subject,
+                    imagesAllowed = state.loadsRemoteImages(message),
+                    showOriginal = message.id in state.showOriginal,
+                    translating = message.id in state.translating,
+                    reanalyzing = message.id in state.reanalyzing,
+                    downloading = state.downloading,
+                    vm = vm,
+                    screen = actions,
+                    modifier = if (message.id == focusMessageId) Modifier.bringIntoViewRequester(focus) else Modifier,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * How a conversation arrives from the previous / next buttons: it slides in a little from the side it lies on while the
+ * page color over it clears. The veil is drawn **on top**: the content holds a WebView, which must not be drawn into a
+ * translucent layer. Opened in any other way the page transition is enough and this does nothing.
+ */
+@Composable
+private fun Arriving(threadId: String, content: @Composable () -> Unit) {
+    val direction = remember { ThreadStep.directionFor(threadId) }
+    val progress = remember { Animatable(if (direction == 0) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        ThreadStep.end(threadId)
+        progress.animateTo(1f, spring(stiffness = ARRIVAL_STIFFNESS))
+    }
+    val pageColor = LocalPageColor.current
+    Box(
+        Modifier.fillMaxSize().offset {
+            IntOffset(0, (direction * (1f - progress.value) * ArrivalSlide.toPx()).roundToInt())
+        },
+    ) { content() }
+    Spacer(
+        Modifier.fillMaxSize().drawBehind {
+            val veil = 1f - progress.value
+            if (veil > 0f) drawRect(pageColor, alpha = veil.coerceAtMost(1f))
+        },
+    )
+}
+
+private val ArrivalSlide = 56.dp
+private const val ARRIVAL_STIFFNESS = 380f
+
+/** The spinner only when loading takes noticeably long: most conversations come from the cache or arrive at once. */
+@Composable
+private fun LoadingSoon(modifier: Modifier) {
+    var late by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(LOADING_DELAY_MILLIS)
+        late = true
+    }
+    if (late) LoadingState(modifier)
+}
+
+private const val LOADING_DELAY_MILLIS = 400L
+
+// ---- effects ----
+
+@Composable
+private fun Notices(state: ThreadUiState, vm: ThreadViewModel, snackbar: SnackbarHostState) {
+    val context = LocalContext.current
+    val noApp = stringResource(R.string.reader_no_app)
+    val chooserOpen = stringResource(R.string.reader_open_with)
+    val chooserShare = stringResource(R.string.reader_share_via)
     val notice = state.notice
     val noticeText = notice?.text()
     LaunchedEffect(notice?.seq) {
@@ -195,132 +369,7 @@ fun ThreadScreen(route: Route.Thread) {
             if (!ok) snackbar.showSnackbar(noApp)
         }
     }
-    LaunchedEffect(state.leave) { if (state.leave) pop() }
-
-    PageScaffold(
-        title = "",
-        onBack = pop,
-        largeTitle = false,
-        // The mail WebView must never be drawn into the blur recording: hwui crashes natively.
-        blurBar = false,
-        actions = { TopActions(state, vm, navigator::push, route.threadId) { overlay = it } },
-    ) { padding ->
-        Box(Modifier.fillMaxSize()) {
-            val thread = state.thread
-            // The floating Reply / Forward bar acts on one message; the reply space below the last one keeps it clear.
-            val target = thread?.let { replyTarget(it.messages, state.expanded, route.focusMessageId) }
-            val barSpace = if (target != null) GlassActionBarDefaults.Occupied else 0.dp
-            when {
-                thread != null -> {
-                    val focus = remember { BringIntoViewRequester() }
-                    LaunchedEffect(route.focusMessageId, thread.messages.isNotEmpty()) {
-                        if (route.focusMessageId != null) {
-                            try {
-                                focus.bringIntoView()
-                            } catch (_: IllegalStateException) {
-                                // The focused message is not in the thread (anymore).
-                            }
-                        }
-                    }
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        Column(Modifier.padding(padding)) {
-                            Heading(thread)
-                            thread.messages.forEach { message ->
-                                key(message.id) {
-                                    MessageItem(
-                                        message = message,
-                                        expanded = message.id in state.expanded,
-                                        imagesAllowed = state.loadsRemoteImages(message),
-                                        showOriginal = message.id in state.showOriginal,
-                                        translating = message.id in state.translating,
-                                        translateCooldown = state.translateCooldown,
-                                        reanalyzing = message.id in state.reanalyzing,
-                                        downloading = state.downloading,
-                                        vm = vm,
-                                        screen = actions,
-                                        modifier = if (message.id ==
-                                            route.focusMessageId
-                                        ) {
-                                            Modifier.bringIntoViewRequester(focus)
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(barSpace))
-                        }
-                    }
-                }
-
-                state.loading -> LoadingState(Modifier.padding(padding))
-
-                state.notFound -> EmptyState(stringResource(R.string.reader_not_found), Modifier.padding(padding))
-
-                else -> ErrorState(state.error?.userMessage().orEmpty(), onRetry = { vm.refresh() }, modifier = Modifier.padding(padding))
-            }
-            if (target != null) {
-                GlassActionBar(
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding() + GlassActionBarDefaults.Gap),
-                ) {
-                    GlassAction(DamailIcons.Reply, stringResource(R.string.reader_reply), { actions.compose(ComposeMode.Reply, target.id) })
-                    if (target.to.size + target.cc.size > 1) {
-                        GlassAction(
-                            DamailIcons.ReplyAll,
-                            stringResource(R.string.reader_reply_all),
-                            { actions.compose(ComposeMode.ReplyAll, target.id) },
-                        )
-                    }
-                    GlassAction(DamailIcons.Forward, stringResource(R.string.reader_forward), {
-                        actions.compose(ComposeMode.Forward, target.id)
-                    })
-                }
-            }
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding() + barSpace))
-            // Inside the scaffold content: miuix overlays render in the nearest Scaffold's popup host;
-            // outside it (as a sibling) dialogs silently never appear (docs/mistakes.md).
-            Overlays(overlay, { overlay = it }, state, vm, navigator::push, context::openUrl, copy)
-        }
-    }
 }
-
-/**
- * The message the floating Reply / Reply all / Forward bar acts on: the focused message if it is open, else the newest
- * open one, else the newest. (Any other message has the same three in its own menu.)
- */
-internal fun replyTarget(messages: List<MessageDetail>, expanded: Set<Long>, focusId: Long?): MessageDetail? =
-    messages.firstOrNull { it.id == focusId && it.id in expanded } ?: messages.lastOrNull { it.id in expanded } ?: messages.lastOrNull()
-
-/** The subject: 17 sp, at most three lines until tapped, with the message count underneath rather than squeezing it. */
-@Composable
-private fun Heading(thread: MailThread) {
-    var open by rememberSaveable(thread.threadId) { mutableStateOf(false) }
-    Column(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        SelectionContainer {
-            Text(
-                thread.subject.ifBlank { stringResource(R.string.reader_no_subject) },
-                fontSize = 17.sp,
-                lineHeight = 23.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = if (open) Int.MAX_VALUE else SUBJECT_LINES,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable { open = !open },
-            )
-        }
-        if (thread.messages.size > 1) {
-            Text(
-                pluralStringResource(R.plurals.reader_message_count, thread.messages.size, thread.messages.size),
-                fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-        }
-    }
-}
-
-private const val SUBJECT_LINES = 3
 
 @Composable
 private fun Notice.text(): String = when {
@@ -334,6 +383,26 @@ private fun Notice.text(): String = when {
     res != null -> stringResource(res, *args.toTypedArray())
 
     else -> ""
+}
+
+/**
+ * The conversation was archived, deleted or moved: on to the next one of the list it came from, or back when there is
+ * none. Only while this page is on top; another page opened meanwhile stays, and this one goes when it is reached again.
+ */
+@Composable
+private fun LeaveWhenDone(leave: Boolean, route: Route.Thread, navigator: Navigator) {
+    val onTop = navigator.current() == route
+    LaunchedEffect(leave, onTop) {
+        if (!leave || !onTop) return@LaunchedEffect
+        val next = neighboursOf(navigator.threadOrder, route.threadId)?.next
+        navigator.threadOrder -= route.threadId
+        if (next == null) {
+            navigator.pop()
+        } else {
+            ThreadStep.begin(next, 1)
+            navigator.replace(Route.Thread(next))
+        }
+    }
 }
 
 /** Routes a tapped link: mailto opens the composer, http(s) opens a Custom Tab, risky ones ask first, the rest is ignored. */
@@ -353,215 +422,75 @@ private fun handleLink(message: MessageDetail, url: String, push: (Route) -> Uni
     }
 }
 
+// ---- panel ----
+
+/** The action panel for the message it was opened for, always with that message's current state. */
 @Composable
-private fun RowScope.TopActions(
-    state: ThreadUiState,
-    vm: ThreadViewModel,
-    push: (Route) -> Unit,
+private fun ThreadPanel(panel: OverlayState<MessageDetail>, state: ThreadUiState, onAction: (MessageDetail, PanelAction) -> Unit) {
+    val opened = panel.value ?: return
+    val messages = state.thread?.messages.orEmpty()
+    val message = messages.firstOrNull { it.id == opened.id } ?: opened
+    key(panel.generation) {
+        MessagePanel(
+            show = panel.visible,
+            message = message,
+            context =
+            PanelContext(
+                conversation = messages.size > 1,
+                threadInJunk = messages.any { it.inJunk },
+                showingTranslation = message.translation != null && message.id !in state.showOriginal,
+                translating = message.id in state.translating,
+                translateCooldown = state.translateCooldown,
+                reanalyzing = message.id in state.reanalyzing,
+                working = state.working,
+            ),
+            onDismiss = panel::dismiss,
+            onAction = { onAction(message, it) },
+        )
+    }
+}
+
+private fun perform(
+    action: PanelAction,
+    message: MessageDetail,
     threadId: String,
+    vm: ThreadViewModel,
+    navigator: Navigator,
     show: (Overlay) -> Unit,
 ) {
-    val thread = state.thread ?: return
-    val messages = thread.messages
-    val starred = messages.any { it.flagged }
-    val hasInbox = messages.any { it.inInbox }
-    val allTrashed = messages.isNotEmpty() && messages.all { it.inTrash }
-    val inJunk = messages.any { it.inJunk }
-    val last = messages.lastOrNull()
-    val enabled = !state.working
-    IconButton(onClick = vm::toggleStar, enabled = enabled) {
-        Icon(
-            if (starred) DamailIcons.StarFilled else DamailIcons.Star,
-            contentDescription = stringResource(if (starred) R.string.reader_unstar else R.string.reader_star),
-            tint = if (starred) Starred else MiuixTheme.colorScheme.onSurface,
-        )
-    }
-    if (hasInbox) {
-        IconButton(onClick = vm::archive, enabled = enabled) {
-            Icon(DamailIcons.Archive, contentDescription = stringResource(R.string.reader_archive))
-        }
-    }
-    IconButton(onClick = { if (allTrashed) show(Overlay.Purge(null)) else vm.trash() }, enabled = enabled) {
-        Icon(
-            DamailIcons.Delete,
-            contentDescription = stringResource(if (allTrashed) R.string.reader_delete_forever else R.string.reader_delete),
-        )
-    }
-    val labels =
-        listOf(
-            stringResource(R.string.reader_mark_unread),
-            stringResource(R.string.reader_move_to),
-            stringResource(if (inJunk) R.string.reader_not_junk else R.string.reader_junk),
-            stringResource(R.string.reader_expand_all),
-            stringResource(R.string.reader_collapse_all),
-            stringResource(R.string.reader_ask_ai),
-            stringResource(R.string.reader_view_source),
-            stringResource(UiR.string.common_refresh),
-        )
-    val entries =
-        listOf(
-            DropdownEntry(
-                listOf(
-                    menuItem(labels[0], DamailIcons.MarkUnread, enabled) { vm.markUnread() },
-                    menuItem(labels[1], DamailIcons.Folder, enabled) { show(Overlay.Folders(null)) },
-                    menuItem(labels[2], if (inJunk) DamailIcons.MoveToInbox else DamailIcons.Junk, enabled) {
-                        if (inJunk) vm.notJunk() else vm.junk()
-                    },
-                ),
-            ),
-            DropdownEntry(
-                buildList {
-                    if (messages.size > 1) {
-                        add(menuItem(labels[3], DamailIcons.ExpandMore) { vm.setAllExpanded(true) })
-                        add(menuItem(labels[4], DamailIcons.ExpandLess) { vm.setAllExpanded(false) })
-                    }
-                    add(menuItem(labels[5], DamailIcons.Chat) { push(Route.AssistantChat(contextThreadId = threadId)) })
-                    last?.let { add(menuItem(labels[6], DamailIcons.Code) { push(Route.MessageSource(it.id)) }) }
-                    add(menuItem(labels[7], DamailIcons.Refresh) { vm.refresh() })
-                },
-            ),
-        )
-    OverlayIconDropdownMenu(entries = entries, collapseOnSelection = true) {
-        Icon(DamailIcons.More, contentDescription = stringResource(UiR.string.common_more))
+    val id = message.id
+    fun compose(mode: ComposeMode) = navigator.push(Route.Compose(mode = mode, sourceMessageId = id))
+    when (action) {
+        PanelAction.Reply -> compose(ComposeMode.Reply)
+        PanelAction.ReplyAll -> compose(ComposeMode.ReplyAll)
+        PanelAction.Forward -> compose(ComposeMode.Forward)
+        PanelAction.Delete -> if (message.inTrash) show(Overlay.Purge(message)) else vm.trashMessage(id)
+        PanelAction.Remind -> show(Overlay.FollowUp(message))
+        PanelAction.Flag -> vm.setStarred(id, true)
+        PanelAction.Unflag -> vm.setStarred(id, false)
+        PanelAction.MarkUnread -> vm.setRead(id, false)
+        PanelAction.MarkRead -> vm.setRead(id, true)
+        PanelAction.Move -> show(Overlay.Folders(message))
+        PanelAction.Archive -> vm.archiveMessage(id)
+        PanelAction.Junk -> vm.junkMessage(id)
+        PanelAction.NotJunk -> vm.notJunkMessage(id)
+        PanelAction.JunkThread -> vm.junk()
+        PanelAction.NotJunkThread -> vm.notJunk()
+        PanelAction.Translate -> vm.translate(id)
+        PanelAction.TranslateAgain -> vm.translate(id, force = true)
+        PanelAction.ShowOriginal, PanelAction.ShowTranslation -> vm.toggleOriginal(id)
+        PanelAction.Labels -> show(Overlay.Labels(message))
+        PanelAction.Reanalyze -> vm.reanalyze(id)
+        PanelAction.DismissNeedsReply -> vm.setReplyDismissed(id, true)
+        PanelAction.RestoreNeedsReply -> vm.setReplyDismissed(id, false)
+        PanelAction.AskAi -> navigator.push(Route.AssistantChat(contextThreadId = threadId))
+        PanelAction.SearchSender -> navigator.push(searchRoute("from", message.from.address.orEmpty()))
+        PanelAction.Unsubscribe -> show(Overlay.Unsubscribe(message))
+        PanelAction.Source -> navigator.push(Route.MessageSource(id))
+        PanelAction.ExpandAll -> vm.setAllExpanded(true)
+        PanelAction.CollapseAll -> vm.setAllExpanded(false)
+        PanelAction.Refresh -> vm.refresh()
     }
 }
 
-@Composable
-private fun Overlays(
-    overlay: Overlay?,
-    set: (Overlay?) -> Unit,
-    state: ThreadUiState,
-    vm: ThreadViewModel,
-    push: (Route) -> Unit,
-    open: (String) -> Unit,
-    copy: (String, Boolean) -> Unit,
-) {
-    val dismiss = { set(null) }
-    when (overlay) {
-        null -> Unit
-
-        is Overlay.RiskyLink -> RiskyLinkDialog(overlay.warning, onOpen = {
-            open(overlay.warning.href)
-            dismiss()
-        }, onDismiss = dismiss)
-
-        is Overlay.RemoteImages -> RemoteImagesDialog(onConfirm = {
-            vm.allowImages(overlay.messageId)
-            dismiss()
-        }, onDismiss = dismiss)
-
-        is Overlay.Unsubscribe -> UnsubscribeDialog(overlay.message, onConfirm = {
-            val url = overlay.message.unsubscribe?.url
-            if (overlay.message.unsubscribe?.method == "link" && url != null && LinkRisk.parseHttp(url) != null) open(url)
-            vm.unsubscribe(overlay.message.id)
-            dismiss()
-        }, onDismiss = dismiss)
-
-        is Overlay.Purge -> {
-            val count = if (overlay.message == null) state.thread?.messages?.size ?: 1 else 1
-            ConfirmDialog(
-                title = pluralStringResource(R.plurals.reader_purge, count, count),
-                confirmText = stringResource(R.string.reader_delete_forever),
-                danger = true,
-                onConfirm = {
-                    overlay.message?.let { vm.purgeMessage(it.id) } ?: vm.purge()
-                    dismiss()
-                },
-                onDismiss = dismiss,
-            )
-        }
-
-        is Overlay.Folders -> {
-            val accountId = overlay.message?.accountId ?: state.thread?.messages?.lastOrNull()?.accountId
-            LaunchedEffect(accountId) { accountId?.let(vm::loadFolders) }
-            val folders = accountId?.let { state.folders[it] }?.let { list ->
-                overlay.message?.let { m -> list.filter { it.path != m.folder } }
-                    ?: list
-            }
-            FolderSheet(
-                folders = folders,
-                onPick = { folder ->
-                    overlay.message?.let { vm.moveMessage(it.id, folder) } ?: vm.moveTo(folder)
-                    dismiss()
-                },
-                onDismiss = dismiss,
-            )
-        }
-
-        is Overlay.Labels -> {
-            LaunchedEffect(Unit) { vm.loadLabels() }
-            val selected = state.thread?.messages?.firstOrNull { it.id == overlay.messageId }?.labels?.mapTo(HashSet()) { it.id }.orEmpty()
-            LabelSheet(state.labels, selected, onToggle = { label, add -> vm.setLabel(overlay.messageId, label, add) }, onDismiss = dismiss)
-        }
-
-        is Overlay.FollowUp -> FollowUpSheet(
-            current = remember(overlay.message.followUp?.dueAt) {
-                overlay.message.followUp?.dueAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
-            },
-            now = remember { Instant.now() },
-            onPick = {
-                vm.remindAt(overlay.message.id, it)
-                dismiss()
-            },
-            onDismiss = dismiss,
-        )
-
-        is Overlay.Contact -> {
-            val address = overlay.address.address.orEmpty()
-            AddressSheet(
-                address = overlay.address,
-                onCopy = {
-                    copy(address, false)
-                    dismiss()
-                },
-                onFrom = {
-                    push(Route.Search(MailFilter(view = MailView.All, query = "from:$address")))
-                    dismiss()
-                },
-                onTo = {
-                    push(Route.Search(MailFilter(view = MailView.All, query = "to:$address")))
-                    dismiss()
-                },
-                onWrite = {
-                    push(Route.Compose(to = address))
-                    dismiss()
-                },
-                onDismiss = dismiss,
-            )
-        }
-    }
-}
-
-@Composable
-private fun UnsubscribeDialog(message: MessageDetail, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val info = message.unsubscribe ?: return
-    val sender = message.from.name?.takeIf { it.isNotBlank() } ?: message.from.address ?: stringResource(R.string.reader_unknown_sender)
-    val method =
-        stringResource(
-            when {
-                info.method == "link" && info.fromBody -> R.string.reader_unsub_body_link
-                info.method == "one-click" -> R.string.reader_unsub_one_click
-                info.method == "mailto" -> R.string.reader_unsub_mailto
-                else -> R.string.reader_unsub_link
-            },
-        )
-    val host = if (info.method == "link") info.url?.let { LinkRisk.parseHttp(it)?.host } else null
-    ConfirmDialog(
-        title = stringResource(R.string.reader_unsub_title, sender),
-        confirmText = stringResource(if (info.method == "link") R.string.reader_unsub_open_page else R.string.reader_unsubscribe),
-        danger = info.method != "link",
-        onConfirm = onConfirm,
-        onDismiss = onDismiss,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(method, fontSize = 14.sp)
-            host?.let {
-                Text(
-                    stringResource(R.string.reader_unsub_opens, it),
-                    fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
-        }
-    }
-}
+internal fun searchRoute(field: String, address: String) = Route.Search(MailFilter(view = MailView.All, query = "$field:$address"))
