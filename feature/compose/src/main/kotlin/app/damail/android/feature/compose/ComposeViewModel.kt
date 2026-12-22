@@ -318,18 +318,38 @@ internal class ComposeViewModel(
 
     // ---- sending ----
 
+    /**
+     * What to ask before [send]: something the mail seems to miss, or whether an agent's mail may go out. Null: nothing. A
+     * mail that would be refused is not asked about, nor is a failed one: it went through this the first time.
+     */
+    fun questionBeforeSending(): SendQuestion? {
+        val s = ready() ?: return null
+        if (!s.editable || s.uploading || s.status == DraftStatus.Failed || refusal(s) != null) return null
+        val noSubject = editor.value.subject.isBlank()
+        val noAttachment = s.attachments.isEmpty() && AttachmentMention.isIn(editor.value.body)
+        return when {
+            noSubject && noAttachment -> SendQuestion.NoSubjectNorAttachment
+            noSubject -> SendQuestion.NoSubject
+            noAttachment -> SendQuestion.NoAttachment
+            s.status == DraftStatus.Pending -> SendQuestion.Approve
+            else -> null
+        }
+    }
+
+    private fun refusal(s: ComposeUiState.Ready): ComposeMessage? {
+        val text = editor.value
+        return when {
+            s.to.isEmpty() && s.cc.isEmpty() && s.bcc.isEmpty() -> ComposeMessage.NeedRecipients
+            text.subject.isBlank() && text.body.isBlank() && s.attachments.isEmpty() -> ComposeMessage.EmptyMail
+            else -> null
+        }
+    }
+
     /** Queues the mail; [scheduledAt] null sends after the server's undo window. */
     fun send(scheduledAt: Instant? = null) {
         val s = ready() ?: return
         if (!s.editable || s.uploading) return
-        val text = editor.value
-        when {
-            s.to.isEmpty() && s.cc.isEmpty() && s.bcc.isEmpty() -> return updateReady { copy(message = ComposeMessage.NeedRecipients) }
-
-            text.subject.isBlank() && text.body.isBlank() && s.attachments.isEmpty() -> return updateReady {
-                copy(message = ComposeMessage.EmptyMail)
-            }
-        }
+        refusal(s)?.let { return updateReady { copy(message = it) } }
         updateReady { copy(send = SendPhase.Sending, message = null) }
         appScope.launch {
             try {

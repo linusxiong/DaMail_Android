@@ -2,13 +2,11 @@ package app.damail.android.feature.mail.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.ui.component.AppAlert
+import app.damail.android.core.ui.component.rememberLast
 import app.damail.android.feature.mail.R
 import app.damail.android.feature.mail.list.Question
 import app.damail.android.feature.mail.list.RowChanges
@@ -29,20 +27,15 @@ internal fun ConfirmDialog(
     destructive: Boolean = false,
     message: String? = null,
 ) {
-    val current = Words(title, confirmText, message)
-    var words by remember { mutableStateOf(current) }
-    if (show) words = current
+    val words = rememberLast(Words(title, confirmText, message).takeIf { show }) ?: return
     AppAlert(
         show = show,
         title = words.title,
         message = words.message,
         confirmText = words.confirm,
         onConfirm = {
-            // Its buttons can still be tapped while it closes.
-            if (show) {
-                onConfirm()
-                onDismiss()
-            }
+            onConfirm()
+            onDismiss()
         },
         onDismissRequest = onDismiss,
         destructive = destructive,

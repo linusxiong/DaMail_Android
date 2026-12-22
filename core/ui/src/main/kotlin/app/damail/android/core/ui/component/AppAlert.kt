@@ -84,7 +84,8 @@ fun AppAlert(
                 CapsuleButton(dismissText, onDismiss, Modifier.weight(1f), style = CapsuleStyle.Gray, height = 48.dp)
                 CapsuleButton(
                     confirmText,
-                    onConfirm,
+                    // Once: the button is still there while the card animates out, and a second tap would do it again.
+                    { if (show) onConfirm() },
                     Modifier.weight(1f),
                     enabled = confirmEnabled,
                     style = if (destructive) CapsuleStyle.Gray else CapsuleStyle.Filled,

@@ -40,7 +40,7 @@
 | 会话详情：多封邮件折叠/展开（最新、未读、定位的那封默认展开；全部展开/收起在操作面板），收件人详情，邮箱与文件夹；地址点开：写信、复制、TA 发来/发给 TA 的邮件；上一封/下一封（按打开它的列表的顺序） | `GET /api/v1/threads/:id` | ✅ 不处理合并副本（`copyThreadIds`，路由里没有「合并视图」标记） |
 | HTML 正文（WebView，禁 JS，默认拦截远程图片，可单次加载），通栏：版式邮件占满屏宽、文字类邮件留边距；纯文本正文（可选择、链接可点） | | ✅ 见 ADR 0017、0019、0028 |
 | 内嵌图片（cid）与附件列表：预览、下载、分享 | `GET /api/v1/messages/:id/attachments/:index` | ✅ 预览交给系统应用（FileProvider + 选择器）；保存到「下载」 |
-| 打开时标为已读；旗标、已读/未读、归档、删除、移动、垃圾 | `POST /api/v1/messages/batch` | ✅ 工具条作用于整个会话，操作面板作用于一封；处理完去下一封 |
+| 打开时标为已读；旗标、已读/未读、归档、删除、移动、垃圾 | `POST /api/v1/messages/batch` | ✅ 工具条作用于整个会话，操作面板作用于一封；删除、移到垃圾邮件先确认；处理完去下一封 |
 | AI 洞察：摘要（主题下面，可隐藏；没有时点「总结」）、分类、优先级、验证码（一键复制）、金额、截止日期、快递单号、待办；重新分析 | `POST /api/v1/messages/:id/reanalyze` | ✅ |
 | 翻译 / 显示原文 / 重新翻译 | `POST /api/v1/messages/:id/translate` | ✅ 503 按 `Retry-After` 暂停 |
 | 安全提示（可疑/危险、信号、SPF/DKIM/DMARC），风险链接打开前确认 | message `security` | ✅ |
@@ -60,8 +60,8 @@
 | 发件邮箱与别名选择 | `GET /api/v1/accounts` | ✅ |
 | 收件人/抄送/密送：粘贴「姓名 <地址>, …」自动拆成胶囊，联系人补全，从联系人里挑选 | `GET /api/v1/contacts`、`GET /api/admin/contacts` | ✅ 挑选面板取前 100 个，其余靠搜索 |
 | 富文本编辑（ADR 0010）与 HTML 源码模式；签名、引用开关（签名内容在网页中编辑） | `GET /api/admin/accounts`（只读签名） | ✅ |
-| 附件上传（键盘上方的曲别针，系统选择器、流式上传、进度）/删除 | `POST/DELETE /api/v1/drafts/:id/attachments` | ✅ |
-| 发送（写信页内倒计时撤销条；离开页面后到发件箱撤销）、「⋯」里稍后发送（预设 + 滚轮选择）、跟进天数 | `POST /api/v1/drafts/:id/send`、`/cancel` | ✅ |
+| 附件上传（键盘上方的曲别针，系统选择器、流式上传、进度）/删除 | `POST/DELETE /api/v1/drafts/:id/attachments` | ✅ 去掉已上传的先确认 |
+| 发送（写信页内倒计时撤销条；离开页面后到发件箱撤销）、「⋯」里稍后发送（预设 + 滚轮选择）、跟进天数 | `POST /api/v1/drafts/:id/send`、`/cancel` | ✅ 没有主题、正文说有附件却没有时先问 |
 | mailto: 打开写信（RFC 6068：收件人、`cc`、`bcc`、`subject`、`body`；Intent 附加项作补充） | `Route.Compose`、`POST /api/v1/drafts` | ✅ 见 [0021](../adr/0021-mailto-links.md)；浏览器的 `ACTION_VIEW` 需要清单再加一个过滤器 |
 
 ## 发件箱（feature:outbox）
@@ -69,7 +69,7 @@
 | 功能 | 接口 | 状态 |
 |---|---|---|
 | 待审批、待发送（含定时）、发送失败、草稿、已拒绝、最近已发送 分组 | `GET /api/v1/drafts` | ✅ |
-| 审批 Agent 写的邮件：在写信页审阅/编辑后「批准并发送」（带审阅版本号 `revision`）、拒绝（可写说明） | `POST /api/v1/drafts/:id/send`、`/reject` | ✅ |
+| 审批 Agent 写的邮件：在写信页审阅/编辑后「批准并发送」（带审阅版本号 `revision`）、拒绝（可写说明） | `POST /api/v1/drafts/:id/send`、`/reject` | ✅ 都先确认；批准后同样有撤销倒计时，撤销回来是草稿 |
 | 取消定时/撤销、重试失败（行尾按钮）、删除草稿或发送记录（左滑或长按，或在写信页里） | `/cancel`、`/send`、`DELETE` | ✅ |
 | 实时更新（SSE `drafts.updated`） | | ✅ |
 
@@ -85,7 +85,7 @@
 
 | 功能 | 接口 | 状态 |
 |---|---|---|
-| 联系人：搜索、收发计数、最近往来、备注名、忽略发件人 | `/api/admin/contacts`、`/api/admin/ignored-senders` | ✅ 底部工具条搜索、排序（按往来/按最近，可叠加「不分析」筛选）；点开后可写信、看来信、改备注、开关「不分析」；按域名新增忽略留在网页 |
+| 联系人：搜索、收发计数、最近往来、备注名、忽略发件人 | `/api/admin/contacts`、`/api/admin/ignored-senders` | ✅ 底部工具条搜索、排序（按往来/按最近，可叠加「不分析」筛选）；点开后可写信、看来信、改备注、开关「不分析」（打开会删除已有分析，先确认）；按域名新增忽略留在网页 |
 | 订阅：按邮件数/打开率/最近排序（升降序），全部/已忽略/已退订，一键退订 | `GET /api/v1/subscriptions`、`POST /api/v1/messages/:id/unsubscribe` | ✅ 底部工具条的筛选（带数量）与排序菜单（默认邮件数降序，只缓存默认顺序）；分页、退订（一键/邮件/网页）已做；列表固定近 90 天 |
 
 ## AI 助手（feature:assistant）

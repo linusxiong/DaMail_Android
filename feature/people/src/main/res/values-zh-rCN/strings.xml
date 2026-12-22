@@ -11,6 +11,11 @@
     <string name="people_write">写邮件</string>
     <string name="people_their_mail">来信</string>
     <string name="people_alias">备注名</string>
+    <string name="people_ask_ignore">不再分析 %1$s 的邮件？</string>
+    <string name="people_ask_ignore_message">已有的 AI 分析会被删除</string>
+    <string name="people_ask_ignore_confirm">不再分析</string>
+    <string name="people_ask_analyze_domain">恢复分析 %1$s 的所有邮件？</string>
+    <string name="people_ask_analyze_confirm">恢复分析</string>
     <string name="people_ignored_added">已忽略 %1$s</string>
     <string name="people_ignored_added_removed">已忽略 %1$s，删除了已有的 %2$d 条 AI 分析</string>
     <string name="people_ignored_removed">%1$s 的新邮件会恢复分析</string>

@@ -3,21 +3,30 @@ package app.damail.android.feature.assistant
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.dp
 import app.damail.android.core.model.AssistantConversationSummary
+import app.damail.android.core.ui.navigation.LocalNavigator
+import app.damail.android.core.ui.navigation.Navigator
+import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.theme.DamailTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,6 +36,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.nav.core.NavBackStack
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -147,5 +157,65 @@ class ConversationListTest {
         compose.waitForIdle()
         compose.onNodeWithText("Today").assertIsDisplayed()
         compose.onNodeWithText("Asked on the web", substring = true).assertIsDisplayed()
+    }
+
+    private val gateway = FakeGateway()
+
+    private fun showPage() {
+        gateway.list.value = conversations
+        val vm = ConversationListViewModel(gateway)
+        val navigator = Navigator(NavBackStack().also { it.add(Route.Main) })
+        val restoring = StateRestorationTester(compose).also { this.restoring = it }
+        restoring.setContent {
+            CompositionLocalProvider(LocalNavigator provides navigator) {
+                DamailTheme(dynamicColor = false) { Scaffold { ConversationListPage(vm, bottomInset = 0.dp) } }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private lateinit var restoring: StateRestorationTester
+
+    @Test
+    fun `a conversation is deleted after a yes, also when the screen was turned meanwhile`() {
+        showPage()
+        swipe("Bills")
+        compose.onNodeWithText("Delete").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Delete this conversation?").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        assertTrue(!shown("Delete this conversation?") && gateway.deletes.isEmpty())
+
+        swipe("Bills")
+        compose.onNodeWithText("Delete").performClick()
+        compose.waitForIdle()
+        restoring.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Delete this conversation?").assertIsDisplayed()
+        assertTrue(gateway.deletes.isEmpty())
+        compose.onNodeWithText("Delete").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(1L), gateway.deletes)
+        assertTrue(!shown("Delete this conversation?"))
+    }
+
+    @Test
+    fun `renaming starts from the title each time and survives a turn of the screen`() {
+        showPage()
+        swipe("Bills")
+        compose.onNodeWithText("Rename").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).performTextReplacement("Rent")
+        restoring.emulateSavedInstanceStateRestore()
+        compose.onNode(hasSetTextAction()).assertTextContains("Rent")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        swipe("Bills")
+        compose.onNodeWithText("Rename").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).assertTextContains("Bills").performTextReplacement("Rent")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(1L to "Rent"), gateway.renames)
     }
 }

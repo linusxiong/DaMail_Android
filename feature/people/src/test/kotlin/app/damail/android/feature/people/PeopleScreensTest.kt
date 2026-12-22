@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -70,11 +71,12 @@ class PeopleScreensTest {
         compose.waitForIdle()
     }
 
-    private fun contacts(query: ContactQuery = ContactQuery()) {
-        val page = DamailJson.decodeFromString(ContactPage.serializer(), Fixtures.contacts(1, Fixtures.contact("ann@example.com", "Ann")))
+    private fun contacts(query: ContactQuery = ContactQuery(), ignoredBy: String? = null) {
+        val ann = Fixtures.contact("ann@example.com", "Ann", ignored = ignoredBy != null)
+        val page = DamailJson.decodeFromString(ContactPage.serializer(), Fixtures.contacts(1, ann))
         show {
             ContactsContent(
-                state = ContactsUiState(query, page.items, page.total, refreshing = false),
+                state = ContactsUiState(query, page.items, page.total, refreshing = false, ignorePatterns = setOfNotNull(ignoredBy)),
                 events = emptyFlow(),
                 onSearch = { calls += it },
                 onSelect = { sort, ignored -> calls += sort to ignored },
@@ -130,13 +132,51 @@ class PeopleScreensTest {
         assertEquals(listOf<Any>(ContactSort.Recent to true), calls)
     }
 
-    @Test fun `the contact sheet writes, shows their mail, renames and switches analysis off`() {
+    @Test fun `switching analysis off asks first, the sheet makes room for the question`() {
         contacts()
         tap("Ann")
-        compose.onNodeWithText("Don't analyze").performClick()
+        tap("Don't analyze")
+        compose.onNodeWithText("Stop analyzing mail from ann@example.com?").assertIsDisplayed()
+        compose.onNodeWithText("Existing AI analyses will be deleted").assertIsDisplayed()
+        compose.onNodeWithText("Write").assertDoesNotExist()
+        tap("Cancel")
+        compose.onNodeWithText("Stop analyzing mail from ann@example.com?").assertDoesNotExist()
+        assertEquals(emptyList<Any>(), calls)
+        tap("Ann")
+        tap("Don't analyze")
+        assertEquals(emptyList<Any>(), calls)
+        tap("Stop analyzing")
+        assertEquals(listOf<Any>("ann@example.com" to true), calls)
+    }
+
+    @Test fun `one address is analyzed again at once`() {
+        contacts(ignoredBy = "ann@example.com")
+        tap("Ann")
+        compose.onNode(isToggleable()).performClick()
         compose.waitForIdle()
+        assertEquals(listOf<Any>("ann@example.com" to false), calls)
+    }
+
+    @Test fun `freeing a whole domain asks first`() {
+        contacts(ignoredBy = "@example.com")
+        tap("Ann")
+        compose.onNode(isToggleable()).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Analyze all mail from @example.com again?").assertIsDisplayed()
+        tap("Cancel")
+        assertEquals(emptyList<Any>(), calls)
+        tap("Ann")
+        compose.onNode(isToggleable()).performClick()
+        compose.waitForIdle()
+        tap("Analyze again")
+        assertEquals(listOf<Any>("ann@example.com" to false), calls)
+    }
+
+    @Test fun `the contact sheet writes, shows their mail and renames`() {
+        contacts()
+        tap("Ann")
         tap("Write")
-        assertEquals(listOf("ann@example.com" to true, Route.Compose(to = "ann@example.com")), calls)
+        assertEquals(listOf<Any>(Route.Compose(to = "ann@example.com")), calls)
         tap("Ann")
         tap("Their mail")
         assertEquals("from:ann@example.com", (calls.last() as Route.Search).filter.query)

@@ -52,16 +52,25 @@
 
     <string name="compose_switch_rich_title">Switch back to the visual editor?</string>
     <string name="compose_switch_rich_message">Styles the editor doesn\'t support will be removed</string>
+    <string name="compose_switch">Switch</string>
 
     <string name="compose_delete_draft">Delete draft</string>
     <string name="compose_save_draft">Save draft</string>
     <string name="compose_delete_record">Delete record</string>
     <string name="compose_delete_title">Delete this draft?</string>
+    <string name="compose_delete_message">This cannot be undone.</string>
     <string name="compose_delete_sent_title">Delete this sent record?</string>
     <string name="compose_delete_sent_message">Only the record in DaMail is deleted. The sent email is not affected</string>
     <string name="compose_reject">Reject</string>
     <string name="compose_reject_title">Reject this email?</string>
     <string name="compose_reject_note">Note (optional)</string>
+    <string name="compose_remove_title">Delete this attachment?</string>
+
+    <string name="compose_ask_no_subject">Send without a subject?</string>
+    <string name="compose_ask_no_attachment">Send without an attachment?</string>
+    <string name="compose_ask_no_subject_attachment">Send without a subject or attachment?</string>
+    <string name="compose_ask_attachment_mentioned">Your message mentions an attachment</string>
+    <string name="compose_ask_approve">Approve and send this email?</string>
 
     <string name="compose_need_recipients">Add at least one recipient</string>
     <string name="compose_empty_mail">Both the subject and the body are empty</string>

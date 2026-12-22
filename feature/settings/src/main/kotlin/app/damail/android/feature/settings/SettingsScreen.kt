@@ -41,6 +41,7 @@ import app.damail.android.core.ui.component.GroupButtonRow
 import app.damail.android.core.ui.component.GroupDefaults
 import app.damail.android.core.ui.component.GroupRow
 import app.damail.android.core.ui.component.PageScaffold
+import app.damail.android.core.ui.component.rememberLast
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.Route
@@ -172,8 +173,8 @@ fun SettingsTab(bottomInset: Dp) {
 
     AppAlert(
         show = confirmSignOut,
-        title = stringResource(R.string.settings_sign_out),
-        message = state.account?.let { "${it.username}\n${it.host}" },
+        title = stringResource(R.string.settings_sign_out_title),
+        message = rememberLast(state.account)?.let { "${it.username}\n${it.host}" },
         confirmText = stringResource(R.string.settings_sign_out),
         destructive = true,
         onConfirm = {

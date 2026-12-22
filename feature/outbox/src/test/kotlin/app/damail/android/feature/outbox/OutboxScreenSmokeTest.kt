@@ -1,23 +1,34 @@
 package app.damail.android.feature.outbox
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import app.damail.android.core.data.cache.JsonCache
+import app.damail.android.core.data.drafts.DraftRepository
 import app.damail.android.core.model.Address
 import app.damail.android.core.model.DraftStatus
 import app.damail.android.core.model.DraftSummary
+import app.damail.android.core.network.DamailJson
 import app.damail.android.core.ui.component.PageScaffold
+import app.damail.android.core.ui.navigation.LocalNavigator
+import app.damail.android.core.ui.navigation.Navigator
+import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.theme.DamailTheme
+import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -25,6 +36,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import top.yukonga.miuix.kmp.nav.core.NavBackStack
 
 /** Renders the list for real (Robolectric): sections, rows of every state and their buttons. */
 @RunWith(RobolectricTestRunner::class)
@@ -32,6 +44,7 @@ import org.robolectric.annotation.Config
 class OutboxScreenSmokeTest {
     @get:Rule
     val rule = createComposeRule()
+    private val restoring = StateRestorationTester(rule)
 
     private fun draft(
         id: Long,
@@ -122,6 +135,77 @@ class OutboxScreenSmokeTest {
         rule.waitForIdle()
         rule.onNodeWithText("Delete").performClick()
         assertEquals(listOf("reject 1", "delete 6"), calls)
+    }
+
+    private val server = Server()
+
+    private fun showPage(vararg drafts: DraftSummary) {
+        server.rows = drafts.toMutableList()
+        val repo = DraftRepository(server, NoMail(), JsonCache(MemoryDao(), DamailJson), conflictRetryDelayMs = 0)
+        val vm = OutboxViewModel(repo, emptyFlow())
+        val navigator = Navigator(NavBackStack().also { it.add(Route.Main) })
+        restoring.setContent {
+            CompositionLocalProvider(LocalNavigator provides navigator) {
+                DamailTheme(dynamicColor = false) { OutboxPage(vm) }
+            }
+        }
+        await { shown(drafts.first().subject) }
+    }
+
+    private fun shown(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    private fun await(condition: () -> Boolean) = rule.waitUntil(10_000) {
+        rule.waitForIdle()
+        condition()
+    }
+
+    private fun swipeAndTap(subject: String, button: String) {
+        rule.onNodeWithText(subject).performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        rule.onNodeWithText(button).performClick()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun `a draft is deleted after a yes, also when the screen was turned meanwhile`() {
+        showPage(draft(5, DraftStatus.Draft, "My draft"))
+        swipeAndTap("My draft", "Delete")
+        rule.onNodeWithText("Delete this draft?").assertIsDisplayed()
+        rule.onNodeWithText("This cannot be undone.").assertIsDisplayed()
+        rule.onNodeWithText("Cancel").performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Delete this draft?").assertCountEquals(0)
+        assertEquals(emptyList<String>(), server.calls)
+
+        swipeAndTap("My draft", "Delete")
+        restoring.emulateSavedInstanceStateRestore()
+        rule.onNodeWithText("Delete this draft?").assertIsDisplayed()
+        assertEquals(emptyList<String>(), server.calls)
+        rule.onNodeWithText("Delete").performClick()
+        await { server.calls == listOf("delete 5") }
+    }
+
+    @Test
+    fun `the question about a sent record keeps its words while it closes`() {
+        showPage(draft(7, DraftStatus.Sent, "Done mail"))
+        swipeAndTap("Done mail", "Delete")
+        rule.onNodeWithText("Delete this sent record?").assertIsDisplayed()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("Cancel").performClick()
+        repeat(4) { rule.mainClock.advanceTimeByFrame() }
+        rule.onNodeWithText("Delete this sent record?").assertExists()
+        rule.onAllNodesWithText("Delete this draft?").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a mail is rejected after a yes, with the note`() {
+        showPage(draft(1, DraftStatus.Pending, "Agent mail", source = "assistant"))
+        swipeAndTap("Agent mail", "Reject")
+        rule.onNodeWithText("Reject this email?").assertIsDisplayed()
+        assertEquals(emptyList<String>(), server.calls)
+        rule.onNode(hasSetTextAction()).performTextInput("Not now")
+        rule.onNodeWithText("Reject").performClick()
+        await { server.calls == listOf("reject 1 Not now") }
     }
 
     @Test

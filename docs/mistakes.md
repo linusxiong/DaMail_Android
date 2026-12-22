@@ -117,6 +117,8 @@
 - **Compose lint 的几条硬错误**（会让 `lintDebug` 失败）：composable 里读 `Locale.getDefault()`（`NonObservableLocale`）→ 用
   `LocalLocale.current.platformLocale`；`remember { 改外部对象 }`（返回 Unit）→ 用 `rememberSaveable(saver) { … }` 或 `SideEffect`。
   另外 `BasicTextField(value: String, …)` 已弃用，新代码用 `TextFieldState` 的重载（监听变化用 `snapshotFlow`）。
+- **`@Composable` 的 `key(…) { … ?: return@key }` 编译通过，类一加载就 `ClassFormatError: Illegal method name "<anonymous>"`。** 编译器把它当成非局部返回，留下一个假的方法调用，那个文件里的所有函数都用不了；
+  只有真正渲染这一页的测试看得出来。规则：在 `key` 里不用 `return@key`，写成 `if (x != null) { … }`。
 - **`ByteArray.decodeToString(throwOnInvalidSequence = true)` 抛 `CharacterCodingException`（`IOException` 的子类），不是 `IllegalArgumentException`。** 推送正文解析只接住了
   `SerializationException` 与 `IllegalArgumentException`，非 UTF-8 的垃圾数据会把异常抛进连接库的接收线程（单元测试里的「垃圾输入」用例抓到）。
   规则：处理不可信字节的解析函数，测试里要有非法 UTF-8 的用例，并对解码、反序列化的全部异常类型各写一个 `catch`。
@@ -260,9 +262,9 @@
   规则：一次性的标记放在 `key` 外面（页面级 `rememberSaveable`）。
 - **miuix 的底部弹层和对话框关完时会收键盘，不管键盘是谁弹的。** 从弹层里点「回复」，写信页在弹层还在关的时候就聚焦并弹出键盘，约 450 ms 后弹层消失，`MiuixPopupUtils` 看到键盘占着位置就 `hide()`。
   单独渲染写信页的测试看不出来：要有正在关闭的弹层，还要把键盘的 insets 派发给窗口（`ComposeKeyboardTest`）。规则：从弹层打开、又要弹键盘的页面，等弹层关完再聚焦；弹层关闭期间它还盖着页面，触摸也到不了下面。
-- **对话框关闭的 260 ms 里还在按传进来的参数重画。** 「彻底删除 3 个会话？」的数字取自多选，点确认后多选清空，关闭途中就变成「彻底删除 0 个会话？」；「全部标为已读」的未读数同理。
-  又一次：确认回调先「关闭」再「执行」，而要执行的内容就存在决定显示与否的那个状态里，关闭先把它清掉，点确认什么也没发生（屏幕测试抓到）。
-  规则：对话框记住打开时的文字，关闭途中再点不算（`feature:mail` 的 `ConfirmDialog`）；先执行再关闭。测试停掉时钟逐帧断言文字，并且一定要有「点了确认真的执行」的用例。
+- **对话框关闭的 260 ms 里还能点，文字也还在按传进来的参数重画。** 连点两下「删除」执行两次；「彻底删除 3 个会话？」的数字取自多选，点确认后多选清空，关闭途中就变成「彻底删除 0 个会话？」，
+  「发送记录」变成「草稿」。又一次：确认回调先「关闭」再「执行」，而要执行的内容就存在决定显示与否的那个状态里，关闭先把它清掉，点确认什么也没发生（屏幕测试抓到）。
+  规则：`AppAlert` 自己只认第一次确认；标题、正文、按钮状态用 `rememberLast(对象)` 取；先执行再关闭。测试停掉时钟逐帧断言文字，并且一定要有「点了确认真的执行」的用例。
 - **弹簧会越过终点，用「现在在哪一侧」拦不住另一侧的内容露出来。** 行弹回原位时第一帧被夹到 0，「哪一侧」随之归零，下一帧的 1 px 就露出了右滑的按钮（还白白组合了一次）。规则：用动画开始时的那一侧判断（`RowSwipe.slide`）。
 - **同一行里的中文标签和英文内容，内边距相同也对不齐。** 中文走后备字体，行更高、基线更低（16 sp 时差约 4 dp）；`lineHeight` 的首尾又默认被裁掉。
   规则：标签与内容用 `alignByBaseline()`；高度不能随文字变化的地方（占位的一行、富文本的每一段）给固定高度或 `LineHeightStyle(Center, Trim.None)`。

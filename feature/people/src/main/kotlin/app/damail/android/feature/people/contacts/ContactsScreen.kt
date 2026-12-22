@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -53,6 +52,7 @@ import app.damail.android.core.ui.component.PageStyle
 import app.damail.android.core.ui.component.PullRefresh
 import app.damail.android.core.ui.component.SenderAvatar
 import app.damail.android.core.ui.component.groupColor
+import app.damail.android.core.ui.component.rememberLast
 import app.damail.android.core.ui.component.rowDivider
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.MailFilter
@@ -75,12 +75,10 @@ import app.damail.android.feature.people.common.rememberListPadding
 import app.damail.android.feature.people.common.rememberOpen
 import app.damail.android.feature.people.common.rememberSnackbarState
 import kotlinx.coroutines.flow.Flow
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as UiR
 
@@ -120,6 +118,11 @@ internal fun ContactsContent(
     var sheetAddress by rememberSaveable { mutableStateOf<String?>(null) }
     var showSheet by remember { mutableStateOf(false) }
     var aliasAddress by rememberSaveable { mutableStateOf<String?>(null) }
+    var aliasText by rememberSaveable { mutableStateOf("") }
+    // The contact whose mail is no longer to be analyzed, and the one whose whole domain is to be analyzed again: each
+    // waits for a yes. Taking a single address off the list does not, it can go right back on.
+    var ignoring by rememberSaveable { mutableStateOf<String?>(null) }
+    var freeing by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbars = rememberSnackbarState()
     val ignoredAdded = stringResource(R.string.people_ignored_added)
     val ignoredWithRemoved = stringResource(R.string.people_ignored_added_removed)
@@ -200,7 +203,7 @@ internal fun ContactsContent(
         if (sheetContact != null) {
             ContactCard(
                 contact = sheetContact,
-                coveredBy = matchedIgnorePattern(sheetContact.address, state.ignorePatterns),
+                coveredBy = state.ignoredDomain(sheetContact.address),
                 busy = state.busy,
                 onWrite = {
                     showSheet = false
@@ -213,8 +216,17 @@ internal fun ContactsContent(
                 onEditAlias = {
                     showSheet = false
                     aliasAddress = sheetContact.address
+                    aliasText = sheetContact.alias.orEmpty()
                 },
-                onSetIgnored = { onSetIgnored(sheetContact.address, it) },
+                onSetIgnored = { ignore ->
+                    val address = sheetContact.address
+                    if (!ignore && state.ignoredDomain(address) == null) {
+                        onSetIgnored(address, false)
+                    } else {
+                        showSheet = false
+                        if (ignore) ignoring = address else freeing = address
+                    }
+                },
             )
         }
     }
@@ -222,13 +234,42 @@ internal fun ContactsContent(
     val aliasContact = contacts?.firstOrNull { it.address == aliasAddress }
     AliasDialog(
         contact = aliasContact,
+        text = aliasText,
+        onText = { aliasText = it },
         onDismiss = { aliasAddress = null },
-        onSave = { alias ->
-            aliasContact?.let { onSaveAlias(it.address, alias) }
+        onSave = {
+            aliasContact?.let { onSaveAlias(it.address, aliasText) }
             aliasAddress = null
         },
     )
+    AppAlert(
+        show = ignoring != null,
+        title = stringResource(R.string.people_ask_ignore, rememberLast(ignoring).orEmpty()),
+        message = stringResource(R.string.people_ask_ignore_message),
+        confirmText = stringResource(R.string.people_ask_ignore_confirm),
+        onConfirm = {
+            ignoring?.let { onSetIgnored(it, true) }
+            ignoring = null
+        },
+        onDismissRequest = { ignoring = null },
+        destructive = true,
+    )
+    val domain = freeing?.let(state::ignoredDomain)
+    AppAlert(
+        show = domain != null,
+        title = stringResource(R.string.people_ask_analyze_domain, rememberLast(domain).orEmpty()),
+        confirmText = stringResource(R.string.people_ask_analyze_confirm),
+        onConfirm = {
+            freeing?.let { onSetIgnored(it, false) }
+            freeing = null
+        },
+        onDismissRequest = { freeing = null },
+    )
 }
+
+/** The `@domain` entry because of which [address] is not analyzed; null when it is on the list itself, or not at all. */
+private fun ContactsUiState.ignoredDomain(address: String): String? =
+    matchedIgnorePattern(address, ignorePatterns)?.takeIf { it != address.lowercase() }
 
 private fun emptyText(state: ContactsUiState): Int = when {
     state.shown.text.isNotBlank() -> R.string.people_contacts_no_match
@@ -354,7 +395,7 @@ private fun ContactCard(
                 checked = contact.ignored,
                 onCheckedChange = onSetIgnored,
                 // A domain entry covers many senders; say which one so switching it off is not a surprise.
-                summary = coveredBy?.takeIf { it != contact.address.lowercase() },
+                summary = coveredBy,
                 enabled = !busy,
                 divider = false,
             )
@@ -379,16 +420,16 @@ private fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit) {
 
 /** Saving an empty name removes the alias. */
 @Composable
-private fun AliasDialog(contact: ContactRow?, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    var text by remember(contact?.address) { mutableStateOf(contact?.alias.orEmpty()) }
+private fun AliasDialog(contact: ContactRow?, text: String, onText: (String) -> Unit, onDismiss: () -> Unit, onSave: () -> Unit) {
+    val shown = rememberLast(contact)
     AppAlert(
         show = contact != null,
         title = stringResource(R.string.people_alias),
         confirmText = stringResource(UiR.string.common_save),
-        confirmEnabled = text.trim() != contact?.alias.orEmpty(),
-        onConfirm = { onSave(text) },
+        confirmEnabled = text.trim() != shown?.alias.orEmpty(),
+        onConfirm = onSave,
         onDismissRequest = onDismiss,
     ) {
-        AlertTextField(text, { text = it.take(100) }, contact?.let { it.name ?: it.address }.orEmpty())
+        AlertTextField(text, { onText(it.take(100)) }, shown?.let { it.name ?: it.address }.orEmpty())
     }
 }

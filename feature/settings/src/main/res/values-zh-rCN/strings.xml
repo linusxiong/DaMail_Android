@@ -9,6 +9,7 @@
     <string name="settings_notifications">通知</string>
     <string name="settings_about">关于 DaMail</string>
     <string name="settings_sign_out">退出登录</string>
+    <string name="settings_sign_out_title">退出登录？</string>
     <string name="settings_on">已开启</string>
     <string name="settings_off">已关闭</string>
     <string name="settings_follow_system">跟随系统</string>
@@ -109,6 +110,7 @@
     <string name="settings_diag_github">在 GitHub 反馈</string>
     <string name="settings_diag_clear">清除全部</string>
     <string name="settings_diag_clear_title">清除全部报告？</string>
+    <string name="settings_diag_delete_title">删除这份报告？</string>
     <string name="settings_diag_send_ok">已发送</string>
     <string name="settings_diag_send_failed">发送失败</string>
     <string name="settings_diag_share_title">分享报告</string>

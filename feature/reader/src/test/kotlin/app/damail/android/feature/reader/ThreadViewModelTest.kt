@@ -203,10 +203,10 @@ class ThreadViewModelTest {
 
     @Test fun `trash skips messages already in the trash and purge deletes only those`() = kotlinx.coroutines.test.runTest(dispatcher) {
         val vm = loaded(thread(message(1), message(2, folder = "Trash", special = "\\Trash")))
-        vm.trash()
+        vm.remove(vm.removal(Removal.Kind.Trash, null)!!)
         advanceUntilIdle()
         assertEquals(Triple(listOf(1L), MessageAction.Trash, null), reader.acted.last())
-        vm.purge()
+        vm.remove(vm.removal(Removal.Kind.Purge, null)!!)
         advanceUntilIdle()
         assertEquals(Triple(listOf(2L), MessageAction.Delete, null), reader.acted.last())
     }
@@ -220,7 +220,7 @@ class ThreadViewModelTest {
 
     @Test fun `junk and not-junk pick the right messages`() = kotlinx.coroutines.test.runTest(dispatcher) {
         val vm = loaded(thread(message(1), message(2, folder = "Junk", special = "\\Junk")))
-        vm.junk()
+        vm.remove(vm.removal(Removal.Kind.Junk, null)!!)
         advanceUntilIdle()
         assertEquals(Triple(listOf(1L), MessageAction.Junk, null), reader.acted.last())
         vm.notJunk()
@@ -241,7 +241,7 @@ class ThreadViewModelTest {
         kotlinx.coroutines.test.runTest(dispatcher) {
             val vm = loaded(thread(message(1)))
             reader.refreshError = DamailException.Http(404, "gone")
-            vm.trash()
+            vm.remove(vm.removal(Removal.Kind.Trash, null)!!)
             advanceUntilIdle()
             assertTrue(vm.state.value.leave)
             assertFalse(vm.state.value.working)
@@ -252,13 +252,71 @@ class ThreadViewModelTest {
 
     @Test fun `message level delete closes only when it was the only message`() = kotlinx.coroutines.test.runTest(dispatcher) {
         val vm = loaded(thread(message(1), message(2)))
-        vm.trashMessage(1)
+        vm.remove(vm.removal(Removal.Kind.Trash, 1)!!)
         advanceUntilIdle()
         assertFalse(vm.state.value.leave)
         val single = loaded(thread(message(5)))
-        single.trashMessage(5)
+        single.remove(single.removal(Removal.Kind.Trash, 5)!!)
         advanceUntilIdle()
         assertTrue(single.state.value.leave)
+    }
+
+    @Test fun `a question counts what it applies to and does nothing by itself`() = kotlinx.coroutines.test.runTest(dispatcher) {
+        val trashed = message(3, folder = "Trash", special = "\\Trash")
+        val vm = loaded(thread(message(1), message(2), trashed))
+        val all = vm.removal(Removal.Kind.Trash, null)
+        assertEquals(Removal(Removal.Kind.Trash, listOf(1, 2), conversation = true), all)
+        assertEquals(Removal(Removal.Kind.Junk, listOf(2)), vm.removal(Removal.Kind.Junk, 2))
+        assertEquals(Removal(Removal.Kind.Purge, listOf(3)), vm.removal(Removal.Kind.Purge, 3))
+        assertNull("already there", vm.removal(Removal.Kind.Trash, 3))
+        assertNull("not in the conversation", vm.removal(Removal.Kind.Trash, 9))
+        // A conversation of one is simply this mail.
+        assertFalse(loaded(thread(message(5))).removal(Removal.Kind.Trash, null)!!.conversation)
+        advanceUntilIdle()
+        assertTrue(reader.acted.isEmpty())
+    }
+
+    @Test fun `what arrives while the question is open stays, and is still to be read here`() = kotlinx.coroutines.test.runTest(
+        dispatcher,
+    ) {
+        val vm = loaded(thread(message(1), message(2)))
+        val asked = vm.removal(Removal.Kind.Trash, null)!!
+        reader.network = thread(message(1), message(2), message(3))
+        vm.refresh()
+        advanceUntilIdle()
+        vm.remove(asked)
+        advanceUntilIdle()
+        assertEquals(Triple(listOf(1L, 2L), MessageAction.Trash, null), reader.acted.last())
+        assertFalse(vm.state.value.leave)
+    }
+
+    @Test fun `what is gone when the answer comes is left alone`() = kotlinx.coroutines.test.runTest(dispatcher) {
+        val trashed = message(2, folder = "Trash", special = "\\Trash")
+        val vm = loaded(thread(message(1), trashed))
+        val delete = vm.removal(Removal.Kind.Trash, 1)!!
+        val purge = vm.removal(Removal.Kind.Purge, 2)!!
+        // Meanwhile elsewhere: the first was deleted, the second taken out of Trash.
+        reader.network = thread(message(2))
+        vm.refresh()
+        advanceUntilIdle()
+        vm.remove(delete)
+        vm.remove(purge)
+        advanceUntilIdle()
+        assertTrue(reader.acted.isEmpty())
+        assertFalse(vm.state.value.working)
+        assertFalse(vm.state.value.leave)
+    }
+
+    @Test fun `trash picked as a folder goes to that folder`() = kotlinx.coroutines.test.runTest(dispatcher) {
+        val vm = loaded(thread(message(1), message(2)))
+        val trash = Folder(id = 9, accountId = 1, path = "Trash", name = "Trash", specialUse = "\\Trash")
+        assertEquals(Removal.Kind.Trash, trash.removal)
+        assertEquals(Removal.Kind.Junk, trash.copy(specialUse = "\\Junk").removal)
+        assertNull(trash.copy(specialUse = "\\Archive").removal)
+        vm.remove(vm.removal(Removal.Kind.Trash, null, trash)!!)
+        advanceUntilIdle()
+        assertEquals(Triple(listOf(1L, 2L), MessageAction.Move, 9L), reader.acted.last())
+        assertTrue(vm.state.value.leave)
     }
 
     @Test fun `dismissing a needs-reply flag updates the insight`() = kotlinx.coroutines.test.runTest(dispatcher) {

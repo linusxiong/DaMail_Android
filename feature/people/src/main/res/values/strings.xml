@@ -11,6 +11,11 @@
     <string name="people_write">Write</string>
     <string name="people_their_mail">Their mail</string>
     <string name="people_alias">Nickname</string>
+    <string name="people_ask_ignore">Stop analyzing mail from %1$s?</string>
+    <string name="people_ask_ignore_message">Existing AI analyses will be deleted</string>
+    <string name="people_ask_ignore_confirm">Stop analyzing</string>
+    <string name="people_ask_analyze_domain">Analyze all mail from %1$s again?</string>
+    <string name="people_ask_analyze_confirm">Analyze again</string>
     <string name="people_ignored_added">Ignoring %1$s</string>
     <string name="people_ignored_added_removed">Ignoring %1$s. AI analyses removed: %2$d</string>
     <string name="people_ignored_removed">New mail from %1$s will be analyzed again</string>

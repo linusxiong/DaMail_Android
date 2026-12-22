@@ -9,6 +9,7 @@
     <string name="settings_notifications">Notifications</string>
     <string name="settings_about">About DaMail</string>
     <string name="settings_sign_out">Sign out</string>
+    <string name="settings_sign_out_title">Sign out?</string>
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
     <string name="settings_follow_system">System</string>
@@ -113,6 +114,7 @@
     <string name="settings_diag_github">Report on GitHub</string>
     <string name="settings_diag_clear">Clear all</string>
     <string name="settings_diag_clear_title">Clear all reports?</string>
+    <string name="settings_diag_delete_title">Delete this report?</string>
     <string name="settings_diag_send_ok">Sent</string>
     <string name="settings_diag_send_failed">Couldn\'t send</string>
     <string name="settings_diag_share_title">Share report</string>

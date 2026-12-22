@@ -2,12 +2,10 @@ package app.damail.android.feature.assistant
 
 import android.widget.Toast
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -57,6 +56,7 @@ import app.damail.android.core.ui.component.PageStyle
 import app.damail.android.core.ui.component.PullRefresh
 import app.damail.android.core.ui.component.RowChevron
 import app.damail.android.core.ui.component.glass.GlassIconButton
+import app.damail.android.core.ui.component.rememberLast
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.MainTab
@@ -66,12 +66,10 @@ import app.damail.android.core.ui.theme.AppleColors
 import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.core.ui.util.userMessage
 import kotlinx.coroutines.delay
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.DropdownDefaults
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.popup.OverlayDropdownPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.Duration
@@ -79,13 +77,13 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import app.damail.android.core.ui.R as CoreR
 
-/** What the open dialog is about; kept after dismissal so the dialog can finish its exit animation. */
-internal enum class DialogKind { Rename, Delete }
-
 /** Assistant tab root: the conversations, newest first. Tap opens; a swipe or a long press offers rename and delete. */
 @Composable
-fun AssistantTab(bottomInset: Dp) {
-    val vm = graphViewModel { ConversationListViewModel(it.assistantRepository()) }
+fun AssistantTab(bottomInset: Dp) =
+    ConversationListPage(graphViewModel { ConversationListViewModel(it.assistantRepository()) }, bottomInset)
+
+@Composable
+internal fun ConversationListPage(vm: ConversationListViewModel, bottomInset: Dp) {
     val state by vm.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     val context = LocalContext.current
@@ -106,24 +104,15 @@ fun AssistantTab(bottomInset: Dp) {
         }
     }
 
-    var dialogTarget by remember { mutableStateOf<AssistantConversationSummary?>(null) }
-    var dialogKind by remember { mutableStateOf(DialogKind.Rename) }
-    var dialogShown by remember { mutableStateOf(false) }
-
-    val showDialog: (DialogKind, AssistantConversationSummary) -> Unit =
-        remember {
-            { kind, conversation ->
-                dialogTarget = conversation
-                dialogKind = kind
-                dialogShown = true
-            }
-        }
+    // The conversation a dialog is about, by id: it survives a rotation, and closes when the conversation is gone.
+    var renaming by rememberSaveable { mutableStateOf<Long?>(null) }
+    var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     val actions =
         remember(vm, navigator) {
             ConversationActions(
                 onOpen = { navigator.push(Route.AssistantChat(conversationId = it)) },
-                onRename = { showDialog(DialogKind.Rename, it) },
-                onDelete = { showDialog(DialogKind.Delete, it) },
+                onRename = { renaming = it.id },
+                onDelete = { deleting = it.id },
                 knownExcerpt = vm::knownExcerpt,
                 excerpt = vm::excerpt,
             )
@@ -150,26 +139,20 @@ fun AssistantTab(bottomInset: Dp) {
         }
     }
 
-    val target = dialogTarget
-    if (target != null) {
-        when (dialogKind) {
-            DialogKind.Rename ->
-                RenameDialog(
-                    show = dialogShown,
-                    current = target.title,
-                    onConfirm = { vm.rename(target.id, it) },
-                    onDismiss = { dialogShown = false },
-                )
-
-            DialogKind.Delete ->
-                DeleteDialog(
-                    show = dialogShown,
-                    title = target.title,
-                    onConfirm = { vm.delete(target.id) },
-                    onDismiss = { dialogShown = false },
-                )
-        }
-    }
+    val toRename = state.conversations?.firstOrNull { it.id == renaming }
+    RenameDialog(
+        show = toRename != null,
+        current = toRename?.title.orEmpty(),
+        onConfirm = { title -> toRename?.let { vm.rename(it.id, title) } },
+        onDismiss = { renaming = null },
+    )
+    val toDelete = state.conversations?.firstOrNull { it.id == deleting }
+    DeleteDialog(
+        show = toDelete != null,
+        title = toDelete?.title.orEmpty(),
+        onConfirm = { toDelete?.let { vm.delete(it.id) } },
+        onDismiss = { deleting = null },
+    )
 }
 
 /** What a row can do; one instance per screen so rows are skipped while it is unchanged. */
@@ -369,12 +352,19 @@ private fun RowMenu(
 
 @Composable
 internal fun RenameDialog(show: Boolean, current: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
-    var title by remember(current, show) { mutableStateOf(current) }
+    // Both stay as they are while the dialog closes; the field starts from the current title each time it opens.
+    val before = rememberLast(current.takeIf { show }).orEmpty()
+    var title by rememberSaveable { mutableStateOf("") }
+    var opened by rememberSaveable { mutableStateOf(false) }
+    if (opened != show) {
+        opened = show
+        if (show) title = current
+    }
     AppAlert(
         show = show,
         title = stringResource(R.string.assistant_rename_title),
         confirmText = stringResource(CoreR.string.common_save),
-        confirmEnabled = title.isNotBlank() && title.trim() != current,
+        confirmEnabled = title.isNotBlank() && title.trim() != before,
         onConfirm = {
             onConfirm(title)
             onDismiss()
@@ -389,7 +379,7 @@ internal fun RenameDialog(show: Boolean, current: String, onConfirm: (String) ->
 internal fun DeleteDialog(show: Boolean, title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) = AppAlert(
     show = show,
     title = stringResource(R.string.assistant_delete_title),
-    message = title,
+    message = rememberLast(title.takeIf { show }),
     confirmText = stringResource(CoreR.string.common_delete),
     onConfirm = {
         onConfirm()

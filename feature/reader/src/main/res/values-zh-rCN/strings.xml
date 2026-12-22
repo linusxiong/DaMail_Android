@@ -38,8 +38,8 @@
     <string name="reader_show_all">显示全部</string>
     <string name="reader_images_blocked">已拦截远程图片</string>
     <string name="reader_show_images">显示图片</string>
-    <string name="reader_images_title">确认显示远程图片？</string>
-    <string name="reader_images_dangerous">这封邮件被标记为高风险钓鱼邮件。加载远程图片可能向发件人暴露你已打开邮件及网络信息，确定要显示吗？</string>
+    <string name="reader_images_title">显示远程图片？</string>
+    <string name="reader_images_dangerous">这封邮件疑似钓鱼，加载图片会让发件人知道你打开了它</string>
     <string name="reader_images_confirm">仍要显示</string>
     <string name="reader_translate">翻译</string>
     <string name="reader_translating">翻译中…</string>
@@ -103,7 +103,7 @@
     <string name="reader_signal_attachment_macro">附件「%1$s」是含宏文档，打开前请确认发件人可信</string>
     <string name="reader_signal_urgency">正文包含紧迫催促或停用账号等措辞</string>
     <string name="reader_signal_first_contact">此前从未收到过这个发件地址的邮件</string>
-    <string name="reader_link_title">确认打开可疑链接？</string>
+    <string name="reader_link_title">打开可疑链接？</string>
     <string name="reader_link_dangerous">这封邮件被标记为高风险钓鱼邮件，继续访问可能泄露账号密码或个人信息</string>
     <string name="reader_link_url">目标网址</string>
     <string name="reader_link_target">实际跳转到</string>
@@ -180,7 +180,17 @@
     <plurals name="reader_message_count">
         <item quantity="other">%1$d 封邮件</item>
     </plurals>
-    <plurals name="reader_purge">
-        <item quantity="other">彻底删除这 %1$d 封邮件？</item>
+    <string name="reader_ask_delete">删除这封邮件？</string>
+    <plurals name="reader_ask_delete_thread">
+        <item quantity="other">删除这个会话的 %1$d 封邮件？</item>
+    </plurals>
+    <string name="reader_ask_junk">将这封邮件移到垃圾邮件？</string>
+    <plurals name="reader_ask_junk_thread">
+        <item quantity="other">将这个会话的 %1$d 封邮件移到垃圾邮件？</item>
+    </plurals>
+    <string name="reader_ask_purge_message">无法恢复</string>
+    <string name="reader_ask_purge">彻底删除这封邮件？</string>
+    <plurals name="reader_ask_purge_thread">
+        <item quantity="other">彻底删除这个会话的 %1$d 封邮件？</item>
     </plurals>
 </resources>
