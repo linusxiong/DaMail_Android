@@ -25,6 +25,9 @@
   把 Retrofit 方法泛型签名里的类型改成 `Object`，请求发出前就抛 `Unable to create converter`。发布前只验证过调试版和崩溃流程。
   规则：`app/proguard-rules.pro` 保留所有 `@Serializable` 类；CI 与发布流程在 `assembleRelease` 后运行
   `tools/check-release-signatures.py`；发版前把 release 包装到模拟器，至少走一遍登录、列表批量操作、阅读页操作、概览、设置。
+- **功能模块里调用 `SettingsStore.setX()` 报 `Cannot access class 'androidx.datastore.preferences.core.Preferences'`。** 这些函数的返回类型来自 `edit {}`，
+  是 `Preferences`。规则：该模块加 `implementation(libs.androidx.datastore.preferences)`（目录里已有）。
+
 ## 资源与文案
 
 - **Material Symbols 的 XML 视口不统一（960 或 24），`<vector>` 标签在哪一行闭合也不固定。** 按单一格式写的
@@ -215,6 +218,10 @@
 - **在布局阶段从 `LazyListState.layoutInfo` 取视口、内边距算尺寸，总是晚一帧。** `layoutInfo` 是上一次测量的结果；助手的最新回答用它算「屏幕剩余高度」做最小高度，
   键盘收起那一帧内边距已经变了、回答还是旧高度，列表被「内容不够长」往回夹，问题被带离顶部 300 dp（Robolectric 测试暴露）。
   规则：随内边距变的量，用交给列表的同一次组合里已知的内边距（作为修饰符参数）加上不随它变的视口高度；`layoutInfo` 只用来观察结果（是否在末尾、视口变了没有）。
+- **一张「卡片」由多个惰性行拼成时，行的增减不能用 `animateItem`。** 每行各自位移、各自淡入淡出，过程中卡片裂成几块、行互相叠在一起，静止截图看不出来，
+  录屏逐帧看才发现（邮箱页进出编辑）。规则：同一张卡里的行增减用一个共享的动画值改行高（`layout` 里读），下面的内容自然跟着走；`animateItem` 只用在整组折叠。
+  动画改完要逐帧看：`adb exec-out screenrecord --output-format=raw-frames --size 180x404 -` 取原始帧，挑出有变化的拼成一张图。
+  原始帧很大，尺寸要小、自己计时停掉录制，不要用 `--time-limit` 等它结束。
 
 ## 网络与接口
 

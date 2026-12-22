@@ -9,9 +9,10 @@ android {
 
 dependencies {
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.datastore.preferences)
     testImplementation(libs.retrofit)
     testImplementation(libs.retrofit.kotlinx.serialization)
-    // The drawer is tested through the real composition (Robolectric), as the reader's overlays are.
+    // The mailboxes page is tested through the real composition (Robolectric), as the reader's overlays are.
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.compose.ui.test.manifest)
 }

@@ -93,9 +93,17 @@ fun GroupItem(first: Boolean, last: Boolean, modifier: Modifier = Modifier, cont
     )
 }
 
-/** Title above a card. [trailing] holds a small control (a chevron that folds the section, a clear button). */
+/**
+ * Title above a card. [badge] sits right after the title (a warning mark); [trailing] holds a small control at the end
+ * (a chevron that folds the section, a clear button).
+ */
 @Composable
-fun GroupHeader(text: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
+fun GroupHeader(
+    text: String,
+    modifier: Modifier = Modifier,
+    badge: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
     Row(
         modifier
             .fillMaxWidth()
@@ -107,16 +115,19 @@ fun GroupHeader(text: String, modifier: Modifier = Modifier, trailing: (@Composa
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text,
-            modifier = Modifier.weight(1f).semantics { heading() },
-            fontSize = 16.sp,
-            lineHeight = 21.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text,
+                modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+                fontSize = 16.sp,
+                lineHeight = 21.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            badge?.invoke()
+        }
         trailing?.invoke()
     }
 }
