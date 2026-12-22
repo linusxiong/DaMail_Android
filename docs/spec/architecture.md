@@ -63,7 +63,7 @@ val vm = graphViewModel { MailListViewModel(it.mailRepository(), filter) }
 |---|---|---|
 | `accounts` `folders` `labels` `categories` `stats` | 共享读取（reader 的移动、标签面板只读） | mail |
 | `search:history` | 最近搜索（最多 8 条） | mail |
-| `threads:<view>:<account>:<folder>:<q>` | 列表第一页；「主要」标签在后面加 `:-<排除的分类>`，存的是排除后的行 | mail |
+| `threads:<view>:<account>:<folder>:<q>` | 列表第一页。几次查询合并的列表，`<q>` 是用 `\|` 连起来的各次查询，没有查询的是 `!`。去掉行的列表后面还有规则：「主要」是 `:-<别处的分类>,#<别处的标签 id>`，用户的分类标签是 `:~<排在前面的标签页的标签 id>*<本页的>/<后面的>`（以 `ThreadQuery.kt` 的 `TabRules.key` 为准），存的是去掉后的行。内容变了键就变，旧规则的缓存不会再被读到 | mail |
 | `thread:<threadId>` | 会话详情 | reader |
 | `drafts` | 草稿列表 | outbox |
 | `overview` `analytics:<days>` `reports` `report:<id>` | | home |

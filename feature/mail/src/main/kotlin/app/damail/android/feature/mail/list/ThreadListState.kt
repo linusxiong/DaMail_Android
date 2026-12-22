@@ -1,8 +1,8 @@
 package app.damail.android.feature.mail.list
 
-import app.damail.android.core.model.ThreadPage
 import app.damail.android.core.model.ThreadSummary
 import app.damail.android.core.ui.navigation.MailFilter
+import app.damail.android.feature.mail.data.SortedPage
 import app.damail.android.feature.mail.data.ThreadQuery
 import app.damail.android.feature.mail.data.toQuery
 
@@ -64,14 +64,13 @@ data class ThreadListState(
 
 /**
  * Installs one page from the server: the list's [first], or the one that continues at [ThreadListState.readTo]. The page
- * is the truth for the stretch it covers (from there to its own last row, before anything [ThreadQuery.accepts] drops),
+ * is the truth for the stretch it covers (from there to its [SortedPage.end], other tabs' rows included),
  * so rows in that stretch that it does not have are gone. Rows further down stay, rows equal to what was there keep
  * their instance (unchanged rows do not recompose), and the selection loses rows that are gone.
  */
-internal fun mergePage(cur: ThreadListState, page: ThreadPage, first: Boolean): ThreadListState {
+internal fun mergePage(cur: ThreadListState, page: SortedPage, first: Boolean): ThreadListState {
     val old = cur.items
-    val query = cur.query
-    val end = page.items.lastOrNull()?.position
+    val end = page.end
     val above =
         when {
             first -> emptyList()
@@ -81,7 +80,7 @@ internal fun mergePage(cur: ThreadListState, page: ThreadPage, first: Boolean): 
     val seen = above.mapTo(HashSet()) { it.threadId }
     val oldById = old.associateBy { it.threadId }
     val fresh =
-        page.items.filter { query.accepts(it) && seen.add(it.threadId) }.map { f -> oldById[f.threadId]?.takeIf { it == f } ?: f }
+        page.rows.filter { seen.add(it.threadId) }.map { f -> oldById[f.threadId]?.takeIf { it == f } ?: f }
     // A row the page has and the tab does not want may still sit further down under its previous date.
     page.items.forEach { seen += it.threadId }
     val below =

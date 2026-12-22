@@ -26,6 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.damail.android.core.data.AppGraph
 import app.damail.android.core.data.cache.JsonCache
+import app.damail.android.core.data.settings.InboxTabColor
+import app.damail.android.core.data.settings.InboxTabIcon
+import app.damail.android.core.data.settings.InboxTabSpec
 import app.damail.android.core.model.AccountSummary
 import app.damail.android.core.model.CountPair
 import app.damail.android.core.model.Folder
@@ -57,6 +60,7 @@ import app.damail.android.core.ui.theme.DamailTheme
 import app.damail.android.feature.mail.FakeCacheDao
 import app.damail.android.feature.mail.data.MailRepository
 import app.damail.android.feature.mail.threads
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -239,6 +243,37 @@ class MailListScreenTest {
         compose.onNodeWithText("Categories").performClick()
         waitFor(hasContentDescription("Primary"))
         waitForGone(hasText("Subject t2"))
+    }
+
+    @Test fun `the menu leads to the page where the tabs are edited`() {
+        show()
+        waitFor(hasContentDescription("Promotions"))
+        compose.onNodeWithContentDescription("More").performClick()
+        waitFor(hasText("Edit categories…"))
+        compose.onNodeWithText("Edit categories…").performClick()
+        until("the page") { backStack.last() == Route.InboxTabs }
+    }
+
+    @Test fun `tabs changed on another page are there at once`() {
+        show()
+        waitFor(hasContentDescription("Promotions"))
+        compose.onNodeWithContentDescription("Promotions").performClick()
+        waitForGone(hasText("Subject t1"))
+        val ads = InboxTabSpec("ads", "Ads", InboxTabIcon.Label, InboxTabColor.Orange, categories = setOf("marketing"))
+        runBlocking { graph.settingsStore.setInboxTabs(listOf(ads)) }
+        waitFor(hasContentDescription("Ads"))
+        waitForGone(hasContentDescription("Promotions"))
+        compose.onNodeWithContentDescription("Primary").assertIsSelected()
+        waitFor(hasText("Subject t1"))
+        waitForGone(hasText("Subject t2"))
+        // The question before everything is marked names the user's tab.
+        compose.onNodeWithContentDescription("Ads").performClick()
+        waitFor(hasText("Subject t2"))
+        waitForGone(hasText("Subject t1"))
+        compose.onNodeWithContentDescription("More").performClick()
+        waitFor(hasText("Mark all as read"))
+        compose.onNodeWithText("Mark all as read").performClick()
+        waitFor(hasText("Ads", substring = true) and hasText("read", substring = true))
     }
 
     @Test fun `the filter button shows unread mail only and replaces the search field`() {

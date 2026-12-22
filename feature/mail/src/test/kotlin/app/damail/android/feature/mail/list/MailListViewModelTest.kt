@@ -2,10 +2,18 @@ package app.damail.android.feature.mail.list
 
 import app.cash.turbine.test
 import app.damail.android.core.data.cache.JsonCache
+import app.damail.android.core.data.settings.DefaultInboxTabs
+import app.damail.android.core.data.settings.InboxTabIcon
+import app.damail.android.core.data.settings.InboxTabSpec
+import app.damail.android.core.data.settings.TAB_PROMOTIONS
+import app.damail.android.core.data.settings.TAB_TRANSACTIONS
+import app.damail.android.core.data.settings.TAB_UPDATES
+import app.damail.android.core.data.settings.withTab
 import app.damail.android.core.model.AccountStatus
 import app.damail.android.core.model.AccountSummary
 import app.damail.android.core.model.CountPair
 import app.damail.android.core.model.Folder
+import app.damail.android.core.model.InsightBrief
 import app.damail.android.core.model.Label
 import app.damail.android.core.model.LiveEvent
 import app.damail.android.core.model.MailBatchResult
@@ -21,17 +29,20 @@ import app.damail.android.core.model.SemanticSearchResult
 import app.damail.android.core.model.SyncResponse
 import app.damail.android.core.model.ThreadBatchRequest
 import app.damail.android.core.model.ThreadPage
+import app.damail.android.core.model.ThreadSummary
 import app.damail.android.core.network.DamailJson
 import app.damail.android.core.network.api.MailActionsApi
 import app.damail.android.core.network.api.MailApi
 import app.damail.android.core.ui.navigation.MailFilter
 import app.damail.android.feature.mail.FakeCacheDao
 import app.damail.android.feature.mail.data.MailRepository
+import app.damail.android.feature.mail.thread
 import app.damail.android.feature.mail.threads
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -50,6 +61,8 @@ import org.junit.Before
 import org.junit.Test
 
 private class FakeMailApi : MailApi {
+    var labels = emptyList<Label>()
+
     var accountStatus = AccountStatus.Idle
     var accountsCalls = 0
     var statsCalls = 0
@@ -57,8 +70,8 @@ private class FakeMailApi : MailApi {
     val queries = mutableListOf<String?>()
     var categories = emptyMap<String, CountPair>()
 
-    /** Asked with limit = 1 or `is:unread`: does this tab hold unread mail? */
-    var unreadIn: (String) -> Boolean = { false }
+    /** The unread mail of the inbox; the searches for it. */
+    var unread = emptyList<ThreadSummary>()
     val probes = mutableListOf<String>()
     var page = ThreadPage(threads(3), null)
 
@@ -72,7 +85,7 @@ private class FakeMailApi : MailApi {
 
     override suspend fun folders(): List<Folder> = emptyList()
 
-    override suspend fun labels(): List<Label> = emptyList()
+    override suspend fun labels(): List<Label> = labels
 
     override suspend fun stats(): MailStats {
         statsCalls++
@@ -89,7 +102,7 @@ private class FakeMailApi : MailApi {
     ): ThreadPage {
         if (query.orEmpty().endsWith("is:unread")) {
             probes += query.orEmpty()
-            return ThreadPage(if (unreadIn(query.orEmpty())) threads(1, unread = true) else emptyList(), null)
+            return ThreadPage(unread, null)
         }
         threadCalls += Triple(view, accountId, folderId)
         queries += query
@@ -139,12 +152,14 @@ class MailListViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    private val specs = MutableStateFlow(DefaultInboxTabs)
     private val categories = MutableStateFlow(true)
     private val dao = FakeCacheDao()
 
     private fun viewModel(filter: MailFilter = MailFilter()): MailListViewModel {
         val repo = MailRepository(api, actions, JsonCache(dao, DamailJson), io = dispatcher)
-        return MailListViewModel(repo, live, filter, categories, saveCategories = { categories.value = it }, liveDebounceMillis = 500)
+        val tabs = combine(specs, categories) { specs, on -> specs.takeIf { on } }
+        return MailListViewModel(repo, live, filter, tabs, saveCategories = { categories.value = it }, liveDebounceMillis = 500)
     }
 
     @Test
@@ -214,16 +229,16 @@ class MailListViewModelTest {
         val state = open().state.value
         assertNull(state.tabs)
         assertFalse(state.canHaveTabs)
-        assertEquals(InboxTab.All, state.list.tab)
+        assertEquals(TAB_ALL, state.list.tab.id)
     }
 
     @Test
     fun `an inbox opens on primary, and directly so once the counters are on the device`() = runTest(dispatcher) {
         api.categories = mapOf("marketing" to CountPair(4, 2))
-        assertEquals(InboxTab.Primary, open().state.value.tabs?.selected) // first run: the counters come from the server
+        assertEquals(TAB_PRIMARY, open().state.value.tabs?.selected) // first run: the counters come from the server
         api.queries.clear()
         val vm = open()
-        assertEquals(InboxTab.Primary, vm.state.value.list.tab)
+        assertEquals(TAB_PRIMARY, vm.state.value.list.tab.id)
         assertEquals(listOf<String?>(null), api.queries) // read once, not first as a plain list
     }
 
@@ -244,18 +259,18 @@ class MailListViewModelTest {
         assertFalse(categories.value)
         assertNull(vm.state.value.tabs)
         assertTrue(vm.state.value.canHaveTabs)
-        assertEquals(InboxTab.All, vm.state.value.list.tab)
+        assertEquals(TAB_ALL, vm.state.value.list.tab.id)
         assertNull(open().state.value.tabs) // also for the next inbox
         vm.showCategories(true)
         advanceUntilIdle()
-        assertEquals(InboxTab.Primary, vm.state.value.tabs?.selected)
+        assertEquals(TAB_PRIMARY, vm.state.value.tabs?.selected)
     }
 
     @Test
     fun `live events refresh the tab that is shown`() = runTest(dispatcher) {
         api.categories = mapOf("marketing" to CountPair(4, 2))
         val vm = open()
-        vm.setTab(InboxTab.Promotions)
+        vm.setTab(TAB_PROMOTIONS)
         advanceUntilIdle()
         api.queries.clear()
         live.tryEmit(LiveEvent.NewMessages(accountId = 1, folderId = 10, count = 1))
@@ -263,26 +278,99 @@ class MailListViewModelTest {
         assertEquals(listOf<String?>("category:marketing"), api.queries)
     }
 
+    private fun unread(id: String, category: String) = thread(id, unread = true).copy(insight = InsightBrief(category = category))
+
     @Test
     fun `tabs with unread mail are dotted, the shown one and the whole inbox never`() = runTest(dispatcher) {
         api.categories = mapOf("marketing" to CountPair(4, 2), "finance" to CountPair(3, 0), "social" to CountPair(5, 1))
         // The counters include other folders: the unread social mail is not in the inbox.
-        api.unreadIn = { "category:marketing" in it || "category:" !in it }
+        api.unread = listOf(unread("t1", "marketing"), unread("t2", "work"))
         val vm = open()
-        assertEquals(setOf(InboxTab.Promotions), vm.state.value.tabs?.unread)
-        assertTrue(api.probes.none { "finance" in it }) // the counters already rule it out
-        vm.setTab(InboxTab.Promotions)
+        assertEquals(setOf(TAB_PROMOTIONS), vm.state.value.tabs?.unread)
+        assertEquals(1, api.probes.size) // one look at the inbox for all of them
+        vm.setTab(TAB_PROMOTIONS)
         advanceUntilIdle()
-        assertEquals(setOf(InboxTab.Primary), vm.state.value.tabs?.unread)
+        assertEquals(setOf(TAB_PRIMARY), vm.state.value.tabs?.unread)
         // Going back asks nothing again while the counters are the same.
-        val asked = api.probes.size
-        vm.setTab(InboxTab.Primary)
+        vm.setTab(TAB_PRIMARY)
         advanceUntilIdle()
-        assertEquals(asked, api.probes.size)
+        assertEquals(1, api.probes.size)
         api.categories = mapOf("marketing" to CountPair(4, 0), "social" to CountPair(5, 1))
+        api.unread = emptyList()
         vm.refresh()
         advanceUntilIdle()
-        assertEquals(emptySet<InboxTab>(), vm.state.value.tabs?.unread)
+        assertEquals(emptySet<String>(), vm.state.value.tabs?.unread)
+    }
+
+    // ---- tabs changed by the user ----
+
+    private val trips = InboxTabSpec("trips", "Trips", categories = setOf("shipping"), labels = setOf(5))
+
+    @Test
+    fun `a changed tab stays open and is read under its new rules`() = runTest(dispatcher) {
+        api.categories = mapOf("marketing" to CountPair(4, 2))
+        api.labels = listOf(Label(5, "City trips"))
+        specs.value = DefaultInboxTabs.withTab(trips)
+        val vm = open()
+        vm.setTab("trips")
+        advanceUntilIdle()
+        assertEquals(listOf("category:shipping", "label:\"City trips\""), api.queries.takeLast(2))
+        api.queries.clear()
+        specs.value = specs.value.withTab(trips.copy(name = "Journeys", categories = emptySet()))
+        advanceUntilIdle()
+        assertEquals("trips", vm.state.value.tabs?.selected)
+        assertEquals("trips", vm.state.value.list.tab.id)
+        assertEquals("Journeys", vm.state.value.tabs?.specs?.last()?.name)
+        assertEquals(listOf<String?>("label:\"City trips\""), api.queries)
+    }
+
+    @Test
+    fun `another name or icon reads nothing again`() = runTest(dispatcher) {
+        api.categories = mapOf("marketing" to CountPair(4, 2))
+        val vm = open()
+        api.queries.clear()
+        specs.value = specs.value.map { it.copy(name = "Tab ${it.id}", icon = InboxTabIcon.Folder) }
+        advanceUntilIdle()
+        assertEquals(
+            listOf("Tab $TAB_TRANSACTIONS", "Tab $TAB_UPDATES", "Tab $TAB_PROMOTIONS"),
+            vm.state.value.tabs?.specs?.map {
+                it.name
+            },
+        )
+        assertTrue(api.queries.isEmpty())
+    }
+
+    @Test
+    fun `without the tab that was open the inbox is on primary again`() = runTest(dispatcher) {
+        api.categories = mapOf("marketing" to CountPair(4, 2))
+        val vm = open()
+        vm.setTab(TAB_PROMOTIONS)
+        advanceUntilIdle()
+        specs.value = specs.value.filter { it.id != TAB_PROMOTIONS }
+        advanceUntilIdle()
+        assertEquals(TAB_PRIMARY, vm.state.value.tabs?.selected)
+        assertEquals(TAB_PRIMARY, vm.state.value.list.tab.id)
+        assertEquals(2, vm.state.value.tabs?.specs?.size)
+    }
+
+    @Test
+    fun `a label deleted on the web no longer counts, a renamed one is asked for by its new name`() = runTest(dispatcher) {
+        api.categories = mapOf("marketing" to CountPair(4, 2))
+        api.labels = listOf(Label(5, "Travel"))
+        specs.value = DefaultInboxTabs.withTab(trips)
+        val vm = open()
+        vm.setTab("trips")
+        advanceUntilIdle()
+        api.labels = listOf(Label(5, "Trips"))
+        api.queries.clear()
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf<String?>("category:shipping", "label:Trips"), api.queries.takeLast(2))
+        api.labels = emptyList()
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals("category:shipping", api.queries.last())
+        assertEquals("trips", vm.state.value.list.tab.id)
     }
 
     @Test

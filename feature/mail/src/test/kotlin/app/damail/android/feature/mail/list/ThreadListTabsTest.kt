@@ -1,14 +1,21 @@
 package app.damail.android.feature.mail.list
 
+import app.damail.android.core.data.settings.DefaultInboxTabs
+import app.damail.android.core.data.settings.InboxTabSpec
+import app.damail.android.core.data.settings.TAB_PROMOTIONS
+import app.damail.android.core.data.settings.TAB_TRANSACTIONS
+import app.damail.android.core.data.settings.withTab
 import app.damail.android.core.model.InsightBrief
+import app.damail.android.core.model.Label
 import app.damail.android.core.model.ThreadAction
 import app.damail.android.core.model.ThreadPage
 import app.damail.android.core.model.ThreadSummary
 import app.damail.android.core.network.DamailException
 import app.damail.android.core.ui.navigation.MailFilter
+import app.damail.android.feature.mail.FakeInbox
+import app.damail.android.feature.mail.FakeMail
 import app.damail.android.feature.mail.FakeThreadSource
 import app.damail.android.feature.mail.data.PAGE_SIZE
-import app.damail.android.feature.mail.data.ThreadQuery
 import app.damail.android.feature.mail.threads
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -28,9 +35,13 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class ThreadListTabsTest {
     private val source = FakeThreadSource()
+    private val tabs = inboxTabs(DefaultInboxTabs, emptyList())
+    private val primary = tabs.first()
+    private val transactions = tabs.first { it.id == TAB_TRANSACTIONS }
+    private val promotions = tabs.first { it.id == TAB_PROMOTIONS }
 
     private fun TestScope.primary() = ThreadListController(source, this, MailFilter(), reconcileDelayMillis = 100, autoLoad = false).also {
-        it.start(InboxTab.Primary)
+        it.start(primary)
         advanceUntilIdle()
     }
 
@@ -153,7 +164,7 @@ class ThreadListTabsTest {
         mailbox(pages = 9) { it % 5 == 0 }
         primary()
         val (query, page) = source.cachedWrites.last()
-        assertEquals(InboxTab.Primary.without, query.without)
+        assertEquals(primary.rules, query.rules)
         assertEquals(14, page.items.size)
         assertEquals("p7", page.nextCursor)
     }
@@ -174,8 +185,8 @@ class ThreadListTabsTest {
 
     /** The server's view of an inbox with four rows. */
     private fun server(rows: List<ThreadSummary>) {
-        source.answer = { query: ThreadQuery, _ ->
-            val q = query.q.orEmpty()
+        source.answer = { search, _, _ ->
+            val q = search.orEmpty()
             val asked = Regex("category:(\\S+)").findAll(q).map { it.groupValues[1] }.toSet()
             ThreadPage(rows.filter { (asked.isEmpty() || it.insight?.category in asked) && ("is:unread" !in q || it.unread) }, null)
         }
@@ -189,16 +200,16 @@ class ThreadListTabsTest {
         server(mixed)
         val c = primary()
         assertEquals(listOf("t1", "t4"), c.ids)
-        c.setTab(InboxTab.Promotions)
+        c.setTab(promotions)
         assertEquals(ListPhase.Loading, c.state.value.phase)
         advanceUntilIdle()
         assertEquals(listOf("t2"), c.ids)
-        c.setTab(InboxTab.Primary)
+        c.setTab(primary)
         assertEquals(listOf("t1", "t4"), c.ids) // no loading in between
         val requests = source.pageRequests.size
         advanceUntilIdle()
         assertEquals(requests + 1, source.pageRequests.size) // but read again
-        assertNull(source.pageRequests.last().first.q)
+        assertNull(source.searches.last())
     }
 
     @Test
@@ -210,7 +221,7 @@ class ThreadListTabsTest {
         c.setUnreadOnly(true)
         advanceUntilIdle()
         assertEquals(4, c.state.value.items.size)
-        c.setTab(InboxTab.Primary) // never shown with the unread filter
+        c.setTab(primary) // never shown with the unread filter
         assertEquals(ListPhase.Ready, c.state.value.phase)
         assertEquals(listOf("t1", "t4"), c.ids)
         assertTrue(c.state.value.unreadOnly)
@@ -253,20 +264,20 @@ class ThreadListTabsTest {
         val c = primary()
         val seen = mutableListOf<ThreadListState>()
         val watch = launch(UnconfinedTestDispatcher(testScheduler)) { c.state.collect { seen += it } }
-        c.setTab(InboxTab.Promotions)
+        c.setTab(promotions)
         advanceUntilIdle()
         watch.cancel()
-        val tab = seen.filter { it.tab == InboxTab.Promotions }
+        val tab = seen.filter { it.tab == promotions }
         assertFalse("the first look: ${tab.first()}", tab.first().lookedUp)
         assertTrue(tab.any { it.phase == ListPhase.Loading && it.lookedUp })
 
         source.cached = ThreadPage(mixed.take(1), null)
         seen.clear()
         val again = launch(UnconfinedTestDispatcher(testScheduler)) { c.state.collect { seen += it } }
-        c.setTab(InboxTab.Transactions)
+        c.setTab(transactions)
         advanceUntilIdle()
         again.cancel()
-        assertTrue("no wait with a copy", seen.none { it.tab == InboxTab.Transactions && it.phase == ListPhase.Loading && it.lookedUp })
+        assertTrue("no wait with a copy", seen.none { it.tab == transactions && it.phase == ListPhase.Loading && it.lookedUp })
     }
 
     @Test
@@ -278,7 +289,7 @@ class ThreadListTabsTest {
         server(mixed.drop(1))
         c.act(RowAction.Archive, setOf("t1"))
         c.act(RowAction.Read, setOf("t4"))
-        c.setTab(InboxTab.Primary)
+        c.setTab(primary)
         assertEquals(listOf("t4"), c.ids)
         assertFalse(c.state.value.items.single().unread)
         advanceUntilIdle()
@@ -295,7 +306,7 @@ class ThreadListTabsTest {
         c.act(RowAction.Archive, setOf("t1"))
         advanceUntilIdle()
         assertEquals(4, c.state.value.items.size)
-        c.setTab(InboxTab.Primary)
+        c.setTab(primary)
         advanceUntilIdle()
         assertEquals(listOf("t1", "t4"), c.ids)
     }
@@ -304,10 +315,10 @@ class ThreadListTabsTest {
     fun `an answer for the tab that was left is dropped`() = runTest {
         server(mixed)
         val c = ThreadListController(source, this, MailFilter(), autoLoad = false)
-        c.start(InboxTab.Primary)
-        c.setTab(InboxTab.Transactions)
+        c.start(primary)
+        c.setTab(transactions)
         advanceUntilIdle()
-        assertEquals(InboxTab.Transactions, c.state.value.tab)
+        assertEquals(transactions, c.state.value.tab)
         assertEquals(listOf("t3"), c.ids)
     }
 
@@ -318,7 +329,7 @@ class ThreadListTabsTest {
         source.markReadCount = 2
         c.markAllRead()
         advanceUntilIdle()
-        assertEquals(InboxTab.Primary.without, source.markReads.single().without)
+        assertEquals(primary.rules, source.markReads.single().rules)
     }
 
     @Test
@@ -352,5 +363,148 @@ class ThreadListTabsTest {
         c.act(RowAction.Read)
         assertFalse(c.state.value.selecting)
         advanceUntilIdle()
+    }
+
+    // ---- the user's own tabs ----
+
+    private val travel = Label(5, "Travel")
+    private val trips = InboxTabSpec("trips", "Trips", categories = setOf("shipping"), labels = setOf(5))
+    private val withTrips = inboxTabs(DefaultInboxTabs.withTab(trips), listOf(travel))
+
+    private fun List<InboxTab>.tab(id: String) = first { it.id == id }
+
+    /** Four hundred mails: every third one shipping, every fifth one Travel, every seventh one marketing, the rest is work. */
+    private fun inbox() = FakeInbox(
+        (1L..400L).map { i ->
+            val category = if (i % 3 == 0L) {
+                "shipping"
+            } else if (i % 7 == 0L) {
+                "marketing"
+            } else {
+                "work"
+            }
+            FakeMail(i, category = category, labels = if (i % 5 == 0L) setOf(5) else emptySet(), unread = i % 2 == 0L)
+        },
+        listOf(travel),
+    ).also { source.answer = it::threads }
+
+    private fun ids(range: LongProgression, keep: (Long) -> Boolean) = range.filter(keep).map { "t$it" }
+
+    @Test
+    fun `a tab of categories and labels grows downwards only, in one order`() = runTest {
+        inbox()
+        val c = ThreadListController(source, this, MailFilter(), autoLoad = false)
+        c.start(withTrips.tab("trips"))
+        advanceUntilIdle()
+        val expected = ids(400L downTo 1L) { it % 3 == 0L || it % 5 == 0L }
+        var before = c.ids
+        assertEquals(expected.take(before.size), before)
+        while (c.state.value.nextCursor != null) {
+            c.loadMore()
+            advanceUntilIdle()
+            assertEquals("nothing gets in between", before, c.ids.take(before.size))
+            assertTrue(c.ids.size > before.size)
+            before = c.ids
+        }
+        assertEquals(expected, before)
+    }
+
+    @Test
+    fun `a refresh of such a tab keeps what was read further down and where it goes on`() = runTest {
+        val inbox = inbox()
+        val c = ThreadListController(source, this, MailFilter(), autoLoad = false)
+        c.start(withTrips.tab("trips"))
+        advanceUntilIdle()
+        c.loadMore()
+        advanceUntilIdle()
+        val before = c.state.value
+        inbox.mails = inbox.mails.filterNot { it.id == 399L } + FakeMail(401, labels = setOf(5)) // one left, one arrived
+        c.refresh(userInitiated = false)
+        advanceUntilIdle()
+        assertEquals(listOf("t401") + before.items.map { it.threadId }.minus("t399"), c.ids)
+        assertEquals(before.nextCursor, c.state.value.nextCursor)
+        assertSame(before.items.last(), c.state.value.items.last())
+    }
+
+    @Test
+    fun `offline such a tab shows what it had`() = runTest {
+        inbox()
+        source.remembers = true
+        val first = ThreadListController(source, this, MailFilter(), autoLoad = false)
+        first.start(withTrips.tab("trips"))
+        advanceUntilIdle()
+        source.pageFailure = DamailException.Network(java.io.IOException("offline"))
+        val later = ThreadListController(source, this, MailFilter(), autoLoad = false)
+        later.start(withTrips.tab("trips"))
+        advanceUntilIdle()
+        assertEquals(ListPhase.Ready, later.state.value.phase)
+        assertEquals(first.ids.take(PAGE_SIZE), later.ids)
+        // Under other rules that copy is worth nothing.
+        later.setTabs(tabs, primary)
+        advanceUntilIdle()
+        assertEquals(ListPhase.Failed, later.state.value.phase)
+    }
+
+    @Test
+    fun `the unread filter works in a tab with labels`() = runTest {
+        inbox()
+        val c = ThreadListController(source, this, MailFilter(), initialUnreadOnly = true, autoLoad = false)
+        c.start(withTrips.tab("trips"))
+        advanceUntilIdle()
+        val expected = ids(400L downTo 1L) { it % 2 == 0L && (it % 3 == 0L || it % 5 == 0L) }
+        assertEquals(expected.take(c.ids.size), c.ids)
+        assertEquals(setOf("category:shipping is:unread", "label:Travel is:unread"), source.searches.toSet())
+    }
+
+    @Test
+    fun `a tab whose labels are all gone is empty, not the whole inbox`() = runTest {
+        inbox()
+        val c = primary()
+        source.searches.clear()
+        val gone = inboxTabs(listOf(InboxTabSpec("x", "X", labels = setOf(9))), listOf(travel))
+        c.setTabs(gone, gone.tab("x"))
+        advanceUntilIdle()
+        assertTrue(c.ids.isEmpty())
+        assertEquals(ListPhase.Ready, c.state.value.phase)
+        assertNull(c.state.value.nextCursor)
+        assertTrue("${source.searches}", source.searches.isEmpty())
+    }
+
+    @Test
+    fun `a changed tab stays open under its new rules, starting from the rows that still belong to it`() = runTest {
+        inbox()
+        val c = primary()
+        c.setTabs(withTrips, withTrips.tab("trips"))
+        advanceUntilIdle()
+        c.setTab(withTrips.tab(TAB_PROMOTIONS))
+        advanceUntilIdle()
+        c.setTab(withTrips.tab("trips"))
+        advanceUntilIdle()
+
+        val less = inboxTabs(DefaultInboxTabs.withTab(trips.copy(categories = emptySet())), listOf(travel))
+        c.setTabs(less, less.tab("trips"))
+        assertEquals("trips", c.state.value.tab.id)
+        assertEquals(ListPhase.Ready, c.state.value.phase)
+        assertTrue(c.state.value.items.all { it.labels.isNotEmpty() })
+        assertFalse(c.state.value.settled)
+        advanceUntilIdle()
+        assertEquals(ids(400L downTo 1L) { it % 5 == 0L }.take(PAGE_SIZE), c.ids.take(PAGE_SIZE))
+        // The lists of the other tabs were read under the old rules: nothing of them is shown again.
+        c.setTab(less.first())
+        advanceUntilIdle()
+        assertEquals(ids(400L downTo 1L) { it % 3 != 0L && it % 5 != 0L && it % 7 != 0L }.take(12), c.ids.take(12))
+    }
+
+    @Test
+    fun `mail of a tab that was removed is back in primary`() = runTest {
+        inbox()
+        val c = ThreadListController(source, this, MailFilter(), autoLoad = false)
+        c.start(withTrips.first())
+        advanceUntilIdle()
+        assertFalse("t400" in c.ids)
+        val none = inboxTabs(emptyList(), listOf(travel))
+        c.setTabs(none, none.first())
+        advanceUntilIdle()
+        assertEquals(ids(400L downTo 351L) { true }, c.ids.take(PAGE_SIZE))
     }
 }

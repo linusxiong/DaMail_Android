@@ -84,6 +84,7 @@
     <string name="mail_menu_unread_only">只看未读</string>
     <string name="mail_menu_categories">分类</string>
     <string name="mail_menu_list_view">列表视图</string>
+    <string name="mail_menu_edit_tabs">编辑分类…</string>
     <string name="mail_filter_by">筛选条件：</string>
     <string name="mail_load_more">加载更多</string>
     <plurals name="mail_unread_n">

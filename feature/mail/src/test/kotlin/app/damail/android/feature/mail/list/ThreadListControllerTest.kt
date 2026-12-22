@@ -302,6 +302,6 @@ class ThreadListControllerTest {
         assertEquals(page1, c.state.value.items)
         c.setUnreadOnly(true)
         advanceUntilIdle()
-        assertEquals("is:unread", source.pageRequests.last().first.q)
+        assertEquals("is:unread", source.searches.last())
     }
 }

@@ -89,6 +89,7 @@
     <string name="mail_menu_unread_only">Unread only</string>
     <string name="mail_menu_categories">Categories</string>
     <string name="mail_menu_list_view">List view</string>
+    <string name="mail_menu_edit_tabs">Edit categories…</string>
     <string name="mail_filter_by">Filtered by:</string>
     <string name="mail_load_more">Load more</string>
     <plurals name="mail_unread_n">

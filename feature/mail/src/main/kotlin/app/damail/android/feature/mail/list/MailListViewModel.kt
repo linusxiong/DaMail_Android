@@ -2,12 +2,13 @@ package app.damail.android.feature.mail.list
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.damail.android.core.data.settings.DefaultInboxTabs
+import app.damail.android.core.data.settings.InboxTabSpec
 import app.damail.android.core.model.LiveEvent
 import app.damail.android.core.network.DamailException
 import app.damail.android.core.ui.navigation.MailFilter
 import app.damail.android.feature.mail.data.MailNav
 import app.damail.android.feature.mail.data.MailRepository
-import app.damail.android.feature.mail.data.toQuery
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -17,11 +18,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Everything a mailbox page draws. [nav] keeps its identity until a counter or name really changes. */
@@ -43,33 +43,43 @@ data class MailListUiState(
 )
 
 /**
- * A mailbox page: one thread list plus the shared navigation data. [categories] is the stored choice between tabs and
- * one plain list, [saveCategories] changes it.
+ * A mailbox page: one thread list plus the shared navigation data. [inboxTabs] are the stored tabs between "Primary" and
+ * "All Mail", null when the user prefers one plain list; [saveCategories] changes that choice.
  */
 class MailListViewModel(
     private val repo: MailRepository,
     liveEvents: Flow<LiveEvent>,
     initialFilter: MailFilter,
-    private val categories: Flow<Boolean> = flowOf(true),
+    private val inboxTabs: Flow<List<InboxTabSpec>?> = flowOf(DefaultInboxTabs),
     private val saveCategories: suspend (Boolean) -> Unit = {},
     private val liveDebounceMillis: Long = LIVE_DEBOUNCE_MILLIS,
 ) : ViewModel() {
     private val filter = initialFilter
 
     /** Until the stored choice has been read: tabs, the default. Going back and forth would make the page jump. */
-    private val assumed = splits(repo.nav.value, enabled = true)
-    private val controller = ThreadListController(repo, viewModelScope, initialFilter, initialTab = tabFor(assumed), autoLoad = false)
+    private val assumed = hasInboxTabs(filter, repo.nav.value)
+    private val controller =
+        ThreadListController(
+            repo,
+            viewModelScope,
+            initialFilter,
+            initialTab = if (assumed) InboxTab(TAB_PRIMARY) else InboxTab.All,
+            autoLoad = false,
+        )
     private val syncRequested = MutableStateFlow(false)
 
-    /** Tabs with unread mail; null while the list has no tabs. */
-    private val tabUnread = MutableStateFlow(emptySet<InboxTab>().takeIf { assumed })
+    /** The tabs over the list; null while it has none. */
+    private var tabs: List<InboxTab>? = null
+
+    /** The same for the row of tabs. Which one is selected is up to the list. */
+    private val tabRow = MutableStateFlow(InboxTabs(specs = null, selected = TAB_PRIMARY).takeIf { assumed })
 
     val state: StateFlow<MailListUiState> =
-        combine(controller.state, repo.nav, syncRequested, tabUnread, ::buildState)
+        combine(controller.state, repo.nav, syncRequested, tabRow, ::buildState)
             .stateIn(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-                buildState(controller.state.value, repo.nav.value, false, tabUnread.value),
+                buildState(controller.state.value, repo.nav.value, false, tabRow.value),
             )
 
     val events: Flow<ListEvent> = controller.events
@@ -77,72 +87,78 @@ class MailListViewModel(
     private var liveFlush: Job? = null
     private var listDirty = false
 
-    /** The unread answers of the tabs, each with the counters it was given for. */
-    private val knownUnread = HashMap<InboxTab, Pair<List<Int?>, Boolean>>()
+    /** The tabs with unread mail, and what the answer was given for. */
+    private var knownUnread: Pair<Any, Set<String>>? = null
 
     init {
         viewModelScope.launch {
-            // Which tab opens depends on the stored choice and on the counters, both on the device after the first run.
+            // Which tabs there are depends on the stored choice and on the counters, both on the device after the first run.
+            val specs = inboxTabs.first()
             repo.loadCachedNav()
-            val split = splits(repo.nav.value, categories.first())
-            controller.start(tabFor(split))
-            launch { followTabs(split) }
+            showTabs(specs.takeIf { hasInboxTabs(filter, repo.nav.value) }, repo.nav.value)
+            controller.start(tabs?.first() ?: InboxTab.All)
+            launch { followTabs() }
             repo.refreshNav(minAgeMillis = NAV_MIN_AGE_MILLIS)
         }
         viewModelScope.launch { liveEvents.collect(::onLive) }
     }
 
-    private fun buildState(list: ThreadListState, nav: MailNav, requested: Boolean, unread: Set<InboxTab>?): MailListUiState =
-        MailListUiState(
-            list = list,
-            nav = nav,
-            context = listContext(list.filter, nav),
-            syncing = requested,
-            tabs = unread?.let { InboxTabs(list.tab, it - list.tab) },
-            canHaveTabs = hasInboxTabs(list.filter, nav),
-        )
+    private fun buildState(list: ThreadListState, nav: MailNav, requested: Boolean, tabs: InboxTabs?): MailListUiState = MailListUiState(
+        list = list,
+        nav = nav,
+        context = listContext(list.filter, nav),
+        syncing = requested,
+        tabs = tabs?.copy(selected = list.tab.id, unread = tabs.unread - list.tab.id),
+        canHaveTabs = hasInboxTabs(list.filter, nav),
+    )
 
     // ---- inbox tabs ----
 
-    private fun splits(nav: MailNav, enabled: Boolean) = enabled && hasInboxTabs(filter, nav)
-
-    private fun tabFor(split: Boolean) = if (split) InboxTab.Primary else InboxTab.All
-
-    /** Shows or hides the tabs as the setting and the counters say, and keeps their unread dots current. */
-    private suspend fun followTabs(splitAtStart: Boolean) {
-        val split = combine(repo.nav, categories, ::splits).distinctUntilChanged()
-        val selected = controller.state.map { it.tab }.distinctUntilChanged()
-        var before = splitAtStart
-        combine(split, repo.nav, selected, ::Triple).collectLatest { (on, nav, tab) ->
-            if (before != on) controller.setTab(tabFor(on))
-            before = on
-            if (!on) {
-                tabUnread.value = null
-            } else {
-                if (tabUnread.value == null) tabUnread.value = emptySet()
-                val unread = InboxTab.entries.filterTo(HashSet()) { it != InboxTab.All && it != tab && hasUnread(it, nav) }
-                tabUnread.value = unread
+    /** Shows or hides the tabs as the settings and the counters say, and keeps their unread dots current. */
+    private suspend fun followTabs() {
+        combine(repo.nav, inboxTabs, ::Pair).collectLatest { (nav, stored) ->
+            val had = tabs
+            val specs = stored.takeIf { hasInboxTabs(filter, nav) }
+            showTabs(specs, nav)
+            val now = tabs
+            if (now != had) {
+                if (now == null) {
+                    controller.setTab(InboxTab.All)
+                } else {
+                    // The tab that is shown stays, also under other rules. When it is gone, or there were none: "Primary".
+                    val shown = controller.state.value.tab.id.takeIf { had != null }
+                    controller.setTabs(now, now.firstOrNull { it.id == shown } ?: now.first())
+                }
+            }
+            if (now != null) {
+                val unread = unreadTabs(now, nav)
+                tabRow.update { it?.copy(unread = unread) }
             }
         }
     }
 
-    /**
-     * Whether [tab] holds unread mail. The counters cover all folders, so they can only rule it out; otherwise the inbox
-     * is asked, once per change of the counters.
-     */
-    private suspend fun hasUnread(tab: InboxTab, nav: MailNav): Boolean {
-        val stats = nav.stats?.categories.orEmpty()
-        val counters = (tab.categories.ifEmpty { tab.without }).sorted().map { stats[it]?.unread } + unreadCount(filter, nav)
-        if (counters.last() == 0 || (tab.without.isEmpty() && counters.dropLast(1).all { (it ?: 0) == 0 })) return false
-        knownUnread[tab]?.let { (at, answer) -> if (at == counters) return answer }
+    private fun showTabs(specs: List<InboxTabSpec>?, nav: MailNav) {
+        tabs = specs?.let { inboxTabs(it, nav.labels) }
+        tabRow.update { row -> specs?.let { InboxTabs(it, TAB_PRIMARY, row?.unread.orEmpty()) } }
+    }
+
+    /** Asked once per change of the counters. An answer that did not come leaves the dots as they are. */
+    private suspend fun unreadTabs(tabs: List<InboxTab>, nav: MailNav): Set<String> {
+        val total = unreadCount(filter, nav)
+        if (total == 0) return emptySet()
+        val at = listOf(tabs, total, nav.stats?.categories?.mapValues { it.value.unread }, nav.stats?.labels?.mapValues { it.value.unread })
+        knownUnread?.let { (then, unread) -> if (then == at) return unread }
         return try {
-            repo.hasUnread(filter.toQuery(tab = tab)).also { knownUnread[tab] = counters to it }
+            repo.tabsWithUnread(filter, tabs).also { knownUnread = at to it }
         } catch (_: DamailException) {
-            false
+            tabRow.value?.unread.orEmpty()
         }
     }
 
-    fun setTab(tab: InboxTab) = controller.setTab(tab)
+    /** Shows the tab with this [id]. */
+    fun setTab(id: String) {
+        tabs?.firstOrNull { it.id == id }?.let(controller::setTab)
+    }
 
     /** Tabs or one plain list, for every inbox and remembered. */
     fun showCategories(on: Boolean) {
