@@ -7,10 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.damail.android.core.data.session.SessionState
-import app.damail.android.core.data.settings.AppSettings
 import app.damail.android.core.ui.LocalAppGraph
 import app.damail.android.core.ui.navigation.MailtoLink
 import app.damail.android.core.ui.navigation.Route
@@ -27,16 +26,19 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val graph = (application as DamailApplication).graph
+        val app = application as DamailApplication
+        val graph = app.graph
         // Only the launch intent: a recreated activity (rotation, language change) must not replay it.
         if (savedInstanceState == null) handleIntent(intent)
 
-        // Keep the system splash until the stored session is known (no sign-in screen flash).
+        // Keep the system splash until the stored session and settings are known and the first screen is composed with them: no
+        // flash of the sign-in screen, of the default theme, or of an empty window.
+        var composed = false
         val content = findViewById<android.view.View>(android.R.id.content)
         content.viewTreeObserver.addOnPreDrawListener(
             object : ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
-                    if (graph.session.state.value is SessionState.Loading) return false
+                    if (!composed) return false
                     content.viewTreeObserver.removeOnPreDrawListener(this)
                     return true
                 }
@@ -44,11 +46,14 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            val settings by graph.settingsStore.settings.collectAsStateWithLifecycle(AppSettings())
-            CompositionLocalProvider(LocalAppGraph provides graph, LocalDiagnosticsDebugTools provides debugCrashTools) {
-                DamailTheme(settings) {
-                    AppRoot(pendingRoute)
+            val settings by app.settings.collectAsStateWithLifecycle()
+            settings?.let {
+                CompositionLocalProvider(LocalAppGraph provides graph, LocalDiagnosticsDebugTools provides debugCrashTools) {
+                    DamailTheme(it) {
+                        AppRoot(pendingRoute)
+                    }
                 }
+                SideEffect { composed = true }
             }
         }
     }
