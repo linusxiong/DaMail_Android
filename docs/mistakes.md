@@ -75,6 +75,8 @@
   规则：每一步前用 `uiautomator dump` 按文字/`content-desc` 找控件再点（脚本里带等待），返回用点「返回」按钮而不是返回键，
   找不到就停；应用冷启动在机器负载高时要等几十秒，先等到标签栏出现再操作（两次）。第二次是批量造搜索记录：点了输入框的 × 后焦点丢了，
   后面的 `input text` 和回车落到页面上，回车把搜索页关掉、又打开了抽屉。输入前也要点一下输入框，并在循环里每轮确认还在目标页面。
+  第三次是 `uimode` 切换：Activity 重建后选中的标签回到「邮件」，脚本接着按固定坐标左滑「助手」里的行，把测试实例的一封邮件滑进了垃圾箱（已移回）。
+  规则：切主题、重启之后先重新进入目标页面并确认，滑动的坐标从刚取到的 `dump` 里算，不写死；一步找不到就让整个脚本退出，不要继续往下跑。
 - **在模拟器上制造 ANR 用固定的 `sleep` 数秒会错过。** 主线程阻塞期间 `adb shell input tap` 每次要一秒以上，「+8 秒」其实是二十多秒后；
   ANR 对话框只在 ANR 宣告后出现约 13 秒，阻塞 20 秒的应用在这之前自己恢复，没有 `REASON_ANR`，连续几次都白做。
   规则：阻塞 45 秒；点完后轮询 logcat 里的 `Application Not Responding: <包名>`，出现后立刻 `uiautomator dump` 找「Close app」再点
@@ -166,6 +168,8 @@
   规则：没有内容的块不要组合（`if (has) FlowRow { … }`），不要靠它自己「空了就没有宽度」。
 - **`Text(fontSize = …)` 的改动要看真机截图的行距才算数**：邮件行密度靠去掉 `spacedBy`、统一 padding 才真正变矮（行高 313px → 273px），
   只改字号只缩了一点；改完用同一屏对比截图量行距。
+  含中文的一行也会比 `lineHeight` 高（回退字体的行框更高，约 +2 sp），同一个列表里中文行就比英文行高一截。规则：要等高的行给每一行文字 `heightIn(min = …)`（按 sp 换算），种子数据里中英文标题都要有。
+- **`OverlayDropdownPopup` 对齐的是它父布局的右缘**：直接放在通栏的行里，菜单就贴住屏幕边（助手会话列表的长按菜单）。规则：在行里包一层 `Box(Modifier.matchParentSize().padding(horizontal = PageMargin))` 再放菜单。
 
 - **miuix `TextField` 带 `leadingIcon` 时，文字框没有起始内边距，文字紧贴图标；图标矢量的「墨迹」大小也各不相同。** 搜索页的占位字离放大镜只有 3 dp，
   右侧星花（矢量占满 24 dp 视口，墨迹 22 dp）比放大镜（墨迹 18 dp）大一圈；`TextButton` 放进没有水平 padding 的 `Row` 贴到屏幕右缘。
@@ -284,6 +288,7 @@
 - **mockwebserver3 与旧版 API 不同**：`server.close()`（没有 `shutdown`），`RecordedRequest.body` 是 `ByteString`（`.utf8()`）。
 - **Robolectric 的 Compose 测试默认屏幕只有约 470dp 高**，`LazyColumn` 下半部分的行根本不会被组合，`assertIsDisplayed()` 报「not displayed」。
   规则：测试类加 `@Config(qualifiers = "w411dp-h2400dp-xxhdpi")`。
+- **测试里打开 miuix 的弹出菜单报 `No NavigationEventDispatcher was provided`**：模块的测试 classpath 上 `androidx.activity` 太旧。规则：模块加 `testImplementation(libs.androidx.activity.compose)`（`feature:reader`、`feature:assistant` 已有）。
 - **一个测试里 `compose.setContent` 只能调一次**（第二次抛 `IllegalStateException`）。要比较多种主题，把变体并排放进同一个 `Column` 里一起组合。
 - **Robolectric 里文字宽度几乎为 0**：不带 `fillMaxWidth()` 的 `Column` 只有几像素宽，`onRoot().performTouchInput { swipeUp() }` 落在它旁边，
   列表「滚不动」其实是测试没点到它（几乎被当成产品 bug）。规则：被滚动的容器加 `fillMaxSize()`，并先写一个「裸 Column 能滚」的对照用例。

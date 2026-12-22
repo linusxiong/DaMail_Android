@@ -61,4 +61,8 @@
         <item quantity="other">正在思考… %1$d 秒</item>
     </plurals>
     <string name="assistant_scroll_to_bottom">回到底部</string>
+    <string name="assistant_today">今天</string>
+    <string name="assistant_yesterday">昨天</string>
+    <string name="assistant_past_week">过去 7 天</string>
+    <string name="assistant_earlier">更早</string>
 </resources>

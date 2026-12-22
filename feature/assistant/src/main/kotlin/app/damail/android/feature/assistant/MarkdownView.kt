@@ -263,7 +263,7 @@ private fun citationAnnotator(link: Color): MarkdownAnnotator {
 private fun rememberMarkdownColors(): MarkdownColors {
     val scheme = MiuixTheme.colorScheme
     val text = scheme.onSurface
-    val code = scheme.surfaceContainer
+    val code = blockColor()
     val inlineCode = scheme.surfaceContainerHighest
     val divider = scheme.dividerLine
     val dark = scheme.background.luminance() < DARK_LUMINANCE

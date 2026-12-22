@@ -2,20 +2,25 @@ package app.damail.android.feature.assistant
 
 import android.content.ClipData
 import android.widget.Toast
-import androidx.compose.foundation.layout.Box
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -26,16 +31,20 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import app.damail.android.core.ui.component.ErrorState
+import app.damail.android.core.ui.component.GroupCard
+import app.damail.android.core.ui.component.GroupRow
 import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.PageScaffold
+import app.damail.android.core.ui.component.PageStyle
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.Route
 import app.damail.android.core.ui.navigation.rememberPop
+import app.damail.android.core.ui.theme.DamailIcons
+import app.damail.android.core.ui.theme.LocalGroupColor
 import app.damail.android.core.ui.util.userMessage
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as CoreR
 
 /** One chat. The ViewModel is scoped to the route, so a running answer survives recomposition and rotation. */
@@ -110,22 +119,13 @@ fun ChatScreen(route: Route.AssistantChat) {
         subtitle = modelSubtitle(choices, resolved),
         onBack = pop,
         largeTitle = false,
+        style = PageStyle.Plain,
         actions = {
             if (choices != null && resolved != null && hasModelMenu) {
-                ModelMenu(
-                    choices,
-                    resolved,
-                    onModel = vm::selectModel,
-                    onEffort = vm::selectEffort,
-                    modifier = Modifier.padding(end = if (hasMenu) 0.dp else 12.dp),
-                )
+                ModelMenu(choices, resolved, onModel = vm::selectModel, onEffort = vm::selectEffort)
             }
             if (hasMenu) {
-                ChatMenu(
-                    onRename = { showDialog(DialogKind.Rename) },
-                    onDelete = { showDialog(DialogKind.Delete) },
-                    modifier = Modifier.padding(end = 12.dp),
-                )
+                ChatMenu(onRename = { showDialog(DialogKind.Rename) }, onDelete = { showDialog(DialogKind.Delete) })
             }
         },
         bottomBar = {
@@ -179,20 +179,43 @@ fun ChatScreen(route: Route.AssistantChat) {
 private fun Suggestions(withContext: Boolean, padding: PaddingValues, onPick: (String) -> Unit) {
     val items =
         listOf(
-            stringResource(R.string.assistant_suggest_bills) to stringResource(R.string.assistant_suggest_bills_prompt),
-            stringResource(R.string.assistant_suggest_reply) to stringResource(R.string.assistant_suggest_reply_prompt),
-            stringResource(R.string.assistant_suggest_digest) to stringResource(R.string.assistant_suggest_digest_prompt),
+            Suggestion(DamailIcons.Receipt, R.string.assistant_suggest_bills, R.string.assistant_suggest_bills_prompt),
+            Suggestion(DamailIcons.Reply, R.string.assistant_suggest_reply, R.string.assistant_suggest_reply_prompt),
+            Suggestion(DamailIcons.Report, R.string.assistant_suggest_digest, R.string.assistant_suggest_digest_prompt),
             if (withContext) {
-                stringResource(R.string.assistant_suggest_draft_this) to stringResource(R.string.assistant_suggest_draft_this_prompt)
+                Suggestion(DamailIcons.Pencil, R.string.assistant_suggest_draft_this, R.string.assistant_suggest_draft_this_prompt)
             } else {
-                stringResource(R.string.assistant_suggest_draft) to stringResource(R.string.assistant_suggest_draft_prompt)
+                Suggestion(DamailIcons.Pencil, R.string.assistant_suggest_draft, R.string.assistant_suggest_draft_prompt)
             },
         )
-    Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-        Column {
-            Card(Modifier.padding(horizontal = 12.dp)) {
-                items.forEach { (title, prompt) -> BasicComponent(title = title, onClick = { onPick(prompt) }) }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        CompositionLocalProvider(LocalGroupColor provides blockColor()) {
+            GroupCard {
+                items.forEachIndexed { index, item ->
+                    val prompt = stringResource(item.prompt)
+                    GroupRow(
+                        title = stringResource(item.title),
+                        icon = item.icon,
+                        divider = index < items.lastIndex,
+                        onClick = { onPick(prompt) },
+                    )
+                }
             }
         }
     }
+}
+
+private class Suggestion(val icon: ImageVector, @param:StringRes val title: Int, @param:StringRes val prompt: Int)
+
+/**
+ * Background of a block set into the white chat page (code, tables, suggestions): the card color, or the grouped page's
+ * grey where cards are as white as the page (the light default palette).
+ */
+@Composable
+internal fun blockColor(): Color {
+    val colors = MiuixTheme.colorScheme
+    return if (colors.surfaceContainer == colors.background) colors.surface else colors.surfaceContainer
 }

@@ -83,6 +83,37 @@ CONVERSATIONS = [
 ]
 
 
+# Short ones spread over time, for the sections of the conversation list: (title, question, answer, hours ago).
+DATED = [
+    ("需要回复的邮件", "有哪些邮件在等我回复？", "有 **两封** 在等你：周五的设计评审需要确认参会 [#{0}]，物业的停水通知需要登记 [#{1}]。", 3),
+    ("Tokyo trip: flights, hotel and the train from the airport", "Summarize the travel mails",
+     "Flight EX 216 leaves on Jan 18 at 09:40 [#{2}].\n\n- Hotel: two nights, breakfast included\n- Train: every 30 minutes", 26),
+    ("停止的回答", "把上个月的邮件都总结一遍", "", 30),
+    ("Invoice for December", "Is the December invoice paid?", "Not yet: $24.00 is due on the 28th [#{3}].", 75),
+    ("周报草稿", "帮我写一份周报", "## 本周进展\n\n1. 同步里程碑已完成\n2. 新版首页进入评审", 130),
+    ("租房合同里的关键日期", "合同什么时候到期？", "合同在 **2027-03-31** 到期，需要提前 30 天书面通知。", 24 * 20),
+    ("Old newsletters", "What can I delete?", "Everything from *Open Source Weekly* before June has been read.", 24 * 420),
+]
+
+
+def seed_dated(ids, user_id):
+    for title, question, answer, hours in DATED:
+        reply = {"role": "assistant", "content": answer.format(*ids), "thinking": "先看最近的邮件，再按时间整理。", "thinkingMs": 4200}
+        if not answer:
+            reply = {"role": "assistant", "content": "", "error": "已停止"}
+        psql(
+            "delete from assistant_conversations where title = :'title';"
+            " insert into assistant_conversations (user_id, title, messages, updated_at)"
+            " values (:'uid', :'title', :'msgs'::jsonb, now() - make_interval(hours => :hours));",
+            {
+                "title": title,
+                "uid": user_id,
+                "hours": hours,
+                "msgs": json.dumps([{"role": "user", "content": question}, reply], ensure_ascii=False),
+            },
+        )
+
+
 def main():
     ids = message_ids(8)
     user_id = int(psql("select id from users order by id limit 1;").strip())
@@ -100,7 +131,8 @@ def main():
             " insert into assistant_conversations (user_id, title, messages) values (:'uid', :'title', :'msgs'::jsonb);",
             {"title": title, "uid": user_id, "msgs": json.dumps(messages, ensure_ascii=False)},
         )
-    print(f"seeded {len(CONVERSATIONS)} conversations with citations of messages {ids[:6]} and unknown {UNKNOWN_ID}")
+    seed_dated(ids, user_id)
+    print(f"seeded {len(CONVERSATIONS)} + {len(DATED)} conversations with citations of messages {ids[:6]} and unknown {UNKNOWN_ID}")
 
 
 main()

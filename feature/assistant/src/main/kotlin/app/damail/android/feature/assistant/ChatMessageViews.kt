@@ -98,9 +98,8 @@ internal fun ChatMessageRow(message: ChatMessage, isLast: Boolean, actions: Chat
 }
 
 /**
- * The question: a neutral grey bubble like ChatGPT's and Claude's, not the saturated primary container.
- * It takes at most 85% of the row (and always leaves the 48 dp start gap); the email it was asked about
- * stays inside, in a subdued colour.
+ * The question: a bubble in the primary color with white text, like one's own messages in iMessage. It takes at most
+ * 85% of the row (and always leaves the 48 dp start gap); the email it was asked about stays inside, above the text.
  */
 @Composable
 private fun UserBubble(text: String, context: AssistantContext?, onOpenThread: (String) -> Unit) {
@@ -110,7 +109,7 @@ private fun UserBubble(text: String, context: AssistantContext?, onOpenThread: (
             Modifier
                 .bubbleWidth()
                 .clip(RoundedCornerShape(BUBBLE_CORNER))
-                .background(colors.surfaceContainerHighest)
+                .background(colors.primary)
                 .padding(horizontal = BUBBLE_PADDING_H, vertical = BUBBLE_PADDING_V),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -120,17 +119,17 @@ private fun UserBubble(text: String, context: AssistantContext?, onOpenThread: (
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(DamailIcons.Mail, contentDescription = null, Modifier.size(16.dp), tint = colors.onSurfaceVariantSummary)
+                    Icon(DamailIcons.Mail, contentDescription = null, Modifier.size(16.dp), tint = colors.onPrimary)
                     Text(
                         context.subject.ifBlank { stringResource(R.string.assistant_no_subject) },
-                        color = colors.onSurfaceVariantSummary,
+                        color = colors.onPrimary,
                         fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            Text(text, color = colors.onSurface, fontSize = 16.sp, lineHeight = 22.sp)
+            Text(text, color = colors.onPrimary, fontSize = 16.sp, lineHeight = 22.sp)
         }
     }
 }
