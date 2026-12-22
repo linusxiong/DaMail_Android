@@ -56,12 +56,12 @@ import top.yukonga.miuix.kmp.basic.Text
  * page records its own content separately for its top bar.
  */
 @Composable
-fun MainScreen() {
+internal fun MainScreen(quiet: QuietTime) {
     val navigator = LocalNavigator.current
     val tabs = MainTab.entries
     val pagerState = rememberPagerState(initialPage = navigator.tab.ordinal) { tabs.size }
     FollowSelectedTab(pagerState, navigator.tab)
-    val preloaded = rememberPreloadedPages(tabs.size - 1)
+    val preloaded = rememberPreloadedPages(tabs.size - 1, quiet)
     val backdrop = rememberPageBackdrop()
     val navigationBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val inset = GlassTabBarDefaults.occupied(navigationBarInset)
