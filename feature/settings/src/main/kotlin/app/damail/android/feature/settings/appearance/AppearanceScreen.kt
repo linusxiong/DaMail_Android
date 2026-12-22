@@ -49,9 +49,8 @@ import top.yukonga.miuix.kmp.basic.Text
 private const val SWATCHES_PER_ROW = 6
 
 /**
- * Color mode, Monet (with its seed color and pure black page), blur, and the category tabs of the inbox. Applied live
- * because `MainActivity` observes the same settings. The seed and pure black only matter with Monet on, so
- * they are shown only then (as in KernelSU).
+ * Color mode, Monet (with its seed color and pure black page) and blur. Applied live because `MainActivity` observes the
+ * same settings. The seed and pure black only matter with Monet on, so they are shown only then (as in KernelSU).
  */
 @Composable
 fun AppearanceScreen() {
@@ -84,16 +83,6 @@ fun AppearanceScreen() {
                         title = stringResource(R.string.settings_blur),
                         checked = settings.blur,
                         onCheckedChange = vm::setBlur,
-                        divider = false,
-                    )
-                }
-            }
-            item(key = "inbox", contentType = "card") {
-                SettingsCard {
-                    GroupSwitchRow(
-                        title = stringResource(R.string.settings_mail_categories),
-                        checked = settings.mailCategories,
-                        onCheckedChange = vm::setMailCategories,
                         divider = false,
                     )
                 }

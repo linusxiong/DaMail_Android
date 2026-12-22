@@ -100,6 +100,13 @@ sealed interface Route : NavKey {
     // feature:settings (continued): the app language (Android 13+)
     @Serializable
     data object LanguageSettings : Route
+
+    // feature:mail (continued): the tabs over the inbox, and one of them; null = a new one
+    @Serializable
+    data object InboxTabs : Route
+
+    @Serializable
+    data class InboxTabEdit(val id: String? = null) : Route
 }
 
 /** What a thread list shows. Maps 1:1 to GET /api/v1/threads query parameters. */

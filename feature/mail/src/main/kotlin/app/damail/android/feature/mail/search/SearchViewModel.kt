@@ -11,6 +11,7 @@ import app.damail.android.feature.mail.data.joinQuery
 import app.damail.android.feature.mail.list.ListContext
 import app.damail.android.feature.mail.list.ListEvent
 import app.damail.android.feature.mail.list.RowAction
+import app.damail.android.feature.mail.list.RowChanges
 import app.damail.android.feature.mail.list.ThreadListController
 import app.damail.android.feature.mail.list.ThreadListState
 import app.damail.android.feature.mail.list.listContext
@@ -94,6 +95,9 @@ class SearchViewModel(private val repo: MailRepository, initialScope: MailFilter
             )
 
     val events: Flow<ListEvent> = controller.events
+
+    /** Everything that is done to results goes through here; some of it is asked first. */
+    val changes = RowChanges(controller) { repo.nav.value }
 
     init {
         viewModelScope.launch {
@@ -208,13 +212,10 @@ class SearchViewModel(private val repo: MailRepository, initialScope: MailFilter
 
     fun clearSelection() = controller.clearSelection()
 
-    fun act(action: RowAction, ids: Set<String>? = null) = controller.act(action, ids)
+    fun act(action: RowAction, ids: Set<String>? = null) = changes.act(action, ids)
 
     /** Moves results ([ids], default: the selection) to a folder of their mailbox. */
-    fun move(folderId: Long, ids: Set<String>? = null) {
-        val list = controller.state.value
-        controller.move(ids ?: list.selected, folderId, listContext(list.filter, repo.nav.value).movesOutOf)
-    }
+    fun move(folderId: Long, ids: Set<String>? = null) = changes.move(folderId, ids)
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

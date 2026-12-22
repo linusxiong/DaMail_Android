@@ -65,6 +65,13 @@ SSE。事件：`ready`、`ping`（25 秒）、`messages.new {accountId, folderId
 
 - `GET /api/v1/threads`：`view` 只在没有 `account`/`folder` 时随请求发送（和网页一致）；有 `q` 且没有 `view` 时服务端按「全部」搜。
   每页 `limit=50`，`nextCursor` 为 `null` 表示到底。`view=waiting` 不分页（忽略 `limit`/`cursor`，`nextCursor` 恒为 `null`）。
+- **搜索条件比较的是单封邮件，不是会话。** 会话只要有一封匹配就出现，行的 `lastDate`、`latestMessageId`、`insight` 是**最新的匹配邮件**的；
+  而 `labels`、`unread`、`flagged`、`messageCount` 是**整个会话**的，包括已发送、归档里的邮件。由此：
+  - 行上有标签 X，不等于 `view=inbox&q=label:X` 能查到它（标签可能只在已发送的那封上）；行上的分类 a 则一定能用 `category:a` 查到。
+  - 同一会话在 `label:X` 里的位置是最新一封带 X 的邮件的位置，可能比在收件箱里靠后；`label:X is:unread` 要求**同一封**既带 X 又未读。
+  - 一个会话的几封邮件分类不同时，会出现在几个 `category:` 查询里。
+- 条件的组合：`category:a category:b` 是「或」；`label:a label:b`、`category:a label:b` 是「且」。`-label:a` 能排除（同样按单封邮件），`-category:a` 不起作用。
+- 标签名按任一语言的名称精确比较，不分大小写。带空格的必须写成 `label:"a b"`，不带空格而含引号的直接写；既有空格又有引号的写不出来（换另一种语言的名称）。
 - 跨邮箱视图（没有 `account`/`folder`）里同一封邮件收到多个邮箱会合成一行：`copyThreadIds` 列出被并入的其他会话，
   对这一行做批量操作时 `threadIds` 要带上它们（网页的 `withCopies`）。
 - `GET /api/v1/categories` → `[{key, name, description, i18n, color, builtin}]`，`name` 已按 `x-damail-locale` 本地化；
@@ -77,7 +84,7 @@ SSE。事件：`ready`、`ping`（25 秒）、`messages.new {accountId, folderId
 |---|---|---|---|
 | POST | `/api/v1/threads/batch` | `{threadIds: string[1..500], action}` | `{updated?, moved?, deleted?, destination?, ids?: number[]}` |
 | POST | `/api/v1/messages/batch` | `{ids: number[], action, folderId?}` | 同上 |
-| POST | `/api/v1/threads/mark-read` | `{view?, account?, folder?, q?}`（和会话列表同一组筛选） | `{updated}` |
+| POST | `/api/v1/threads/mark-read` | `{view?, account?, folder?, q?}`（和会话列表同一组筛选；只标记匹配的邮件，不给 `q` 就是整个视图） | `{updated}` |
 | POST | `/api/v1/search/semantic` | `{q: string(1..500), limit?: 1..50}` | `{intent, filters, keywords: string[][], relaxed: none\|keywords\|filters, candidates, items: SemanticItem[]}` |
 | POST | `/api/admin/accounts/sync` | 无 | `{ok, count}` |
 | POST | `/api/admin/accounts/:id/sync` | 无 | `{ok}` |

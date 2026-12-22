@@ -51,16 +51,25 @@
 
     <string name="compose_switch_rich_title">切回可视化编辑？</string>
     <string name="compose_switch_rich_message">编辑器不支持的样式会被去掉</string>
+    <string name="compose_switch">切换</string>
 
     <string name="compose_delete_draft">删除草稿</string>
     <string name="compose_save_draft">存储草稿</string>
     <string name="compose_delete_record">删除记录</string>
     <string name="compose_delete_title">删除这份草稿？</string>
+    <string name="compose_delete_message">无法恢复</string>
     <string name="compose_delete_sent_title">删除这条发送记录？</string>
     <string name="compose_delete_sent_message">只删除 DaMail 里的记录，已发出的邮件不受影响</string>
     <string name="compose_reject">拒绝</string>
     <string name="compose_reject_title">拒绝这封邮件？</string>
     <string name="compose_reject_note">说明（可选）</string>
+    <string name="compose_remove_title">删除这个附件？</string>
+
+    <string name="compose_ask_no_subject">没有主题，仍要发送？</string>
+    <string name="compose_ask_no_attachment">没有附件，仍要发送？</string>
+    <string name="compose_ask_no_subject_attachment">没有主题和附件，仍要发送？</string>
+    <string name="compose_ask_attachment_mentioned">正文提到了附件</string>
+    <string name="compose_ask_approve">批准并发送这封邮件？</string>
 
     <string name="compose_need_recipients">请填写收件人</string>
     <string name="compose_empty_mail">主题和正文都是空的</string>

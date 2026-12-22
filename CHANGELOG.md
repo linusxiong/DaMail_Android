@@ -17,6 +17,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
     bottom, round swipe buttons (more, flag, archive) with a full swipe to archive, and "Select" for several mails at once.
   - Search, composer, overview, reports, contacts, subscriptions, outbox, assistant, settings and sign-in share the same bars, lists,
     sheets and dialogs. Settings has its own page for the language.
+- New: compose the inbox tabs yourself, in Settings → Inbox categories or from the ⋯ menu of the inbox: add, rename, reorder and delete them,
+  pick an icon and a color, and choose which AI categories and labels belong to each. A label wins over the AI category. The choice is kept
+  on the phone.
+- New: the app asks before it deletes, moves to junk, clears the search history, stops analyzing a sender or approves an agent's draft,
+  wherever you do it. It also asks before sending without a subject, or without the attachment the text mentions.
 - New: move mails to a folder from the list and the search results too, one or several at once; so far only the reader could.
 - Changed: tapping a sender's picture opens the mail; to select, use "Select" or a long press. Unread mails have a blue dot instead of
   bold text. Starred is now called Flagged. After deleting or archiving in the reader the next mail opens.

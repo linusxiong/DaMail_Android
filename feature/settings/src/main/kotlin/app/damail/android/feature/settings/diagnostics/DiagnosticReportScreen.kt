@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -14,6 +17,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.crash.ReportStatus
+import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.core.ui.component.GroupDefaults
 import app.damail.android.core.ui.component.GroupRow
 import app.damail.android.core.ui.component.PageScaffold
@@ -44,6 +48,7 @@ fun DiagnosticReportScreen(id: String) {
     val scope = rememberCoroutineScope()
     val pop = rememberPop()
     val report = state.report
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
     val sentText = stringResource(R.string.settings_diag_send_ok)
     val failedText = stringResource(R.string.settings_diag_send_failed)
@@ -84,10 +89,7 @@ fun DiagnosticReportScreen(id: String) {
                             iconTint = MiuixTheme.colorScheme.error,
                             titleColor = MiuixTheme.colorScheme.error,
                             divider = false,
-                            onClick = {
-                                vm.delete()
-                                pop()
-                            },
+                            onClick = { confirmDelete = true },
                         )
                     }
                 }
@@ -107,4 +109,17 @@ fun DiagnosticReportScreen(id: String) {
             }
         }
     }
+
+    AppAlert(
+        show = confirmDelete,
+        title = stringResource(R.string.settings_diag_delete_title),
+        confirmText = stringResource(UiR.string.common_delete),
+        destructive = true,
+        onConfirm = {
+            confirmDelete = false
+            vm.delete()
+            pop()
+        },
+        onDismissRequest = { confirmDelete = false },
+    )
 }

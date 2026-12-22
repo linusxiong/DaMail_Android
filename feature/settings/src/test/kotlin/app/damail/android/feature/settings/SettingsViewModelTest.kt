@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -48,11 +49,13 @@ class SettingsViewModelTest {
             assertEquals(AccountInfo("alice", "mail.example.com:8443/damail"), state.account)
             assertEquals(AppLanguage.ZhCn, state.language)
             assertEquals(ThemeMode.System, state.themeMode)
-            settings.value = AppSettings(themeMode = ThemeMode.Dark, notifications = false)
+            assertTrue("the inbox is split into categories by default", state.mailCategories)
+            settings.value = AppSettings(themeMode = ThemeMode.Dark, notifications = false, mailCategories = false)
             advanceUntilIdle()
             val updated = expectMostRecentItem()
             assertEquals(ThemeMode.Dark, updated.themeMode)
             assertFalse(updated.notifications)
+            assertFalse(updated.mailCategories)
         }
     }
 

@@ -18,6 +18,10 @@ import app.damail.android.core.network.DamailException
 import app.damail.android.core.network.api.MailActionsApi
 import app.damail.android.core.network.api.MailApi
 import app.damail.android.core.network.apiCall
+import app.damail.android.core.ui.navigation.MailFilter
+import app.damail.android.feature.mail.list.InboxTab
+import app.damail.android.feature.mail.list.TAB_ALL
+import app.damail.android.feature.mail.list.TAB_PRIMARY
 import app.damail.android.feature.mail.list.ThreadSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -149,20 +153,22 @@ class MailRepository(
         cache.get(query.cacheKey, ThreadPage.serializer())
     }
 
-    override suspend fun page(query: ThreadQuery, cursor: String?): ThreadPage {
-        val page =
-            apiCall {
-                api.threads(
-                    view = query.view,
-                    accountId = query.accountId,
-                    folderId = query.folderId,
-                    query = query.q,
-                    cursor = cursor,
-                    limit = PAGE_SIZE,
-                )
-            }
-        // A stripped list caches what is left of several pages; its controller does that.
-        if (cursor == null && query.without.isEmpty()) cachePage(query, page)
+    private val pager = ThreadPager { query, search, cursor, limit ->
+        apiCall {
+            api.threads(
+                view = query.view,
+                accountId = query.accountId,
+                folderId = query.folderId,
+                query = search,
+                cursor = cursor,
+                limit = limit,
+            )
+        }
+    }
+
+    override suspend fun page(query: ThreadQuery, cursor: String?): SortedPage {
+        val page = pager.page(query, cursor)
+        if (cursor == null && query.rules == null) cachePage(query, ThreadPage(page.items, page.nextCursor))
         return page
     }
 
@@ -211,38 +217,35 @@ class MailRepository(
     }
 
     override suspend fun markRead(query: ThreadQuery): Int {
-        if (query.without.isEmpty()) {
-            return apiCall {
-                actions.markRead(MarkReadRequest(view = query.view, account = query.accountId, folder = query.folderId, q = query.q))
-            }.updated
+        // Without a search the endpoint would take the whole inbox.
+        if (query.searches.isEmpty()) return 0
+        if (query.rules == null) {
+            val scope = MarkReadRequest(query.view, query.accountId, query.folderId, query.searches.single())
+            return apiCall { actions.markRead(scope) }.updated
         }
-        // The endpoint cannot leave categories out: collect the unread threads that belong to the list and mark those.
-        val ids = LinkedHashSet<String>()
-        var cursor: String? = null
-        for (i in 0 until MARK_READ_PAGES) {
-            val page = unreadPage(query, cursor, MARK_READ_PAGE_SIZE)
-            page.items.filter(query::accepts).forEach {
-                ids += it.threadId
-                ids += it.copyThreadIds
-            }
-            cursor = page.nextCursor ?: break
-        }
+        // The endpoint knows nothing of the tabs: collect the unread conversations the list shows and mark those.
+        val ids = pager.unread(query)
         return ids.chunked(BATCH_MAX).sumOf { apiCall { actions.threadsBatch(ThreadBatchRequest(it, ThreadAction.Read)) }.updated }
     }
 
-    private suspend fun unreadPage(query: ThreadQuery, cursor: String?, limit: Int): ThreadPage = apiCall {
-        api.threads(
-            view = query.view,
-            accountId = query.accountId,
-            folderId = query.folderId,
-            query = if (query.q.orEmpty().contains(UNREAD_QUERY)) query.q else joinQuery(query.q, UNREAD_QUERY),
-            cursor = cursor,
-            limit = limit,
+    /** Ids of those of the [tabs] over the inbox [filter] that hold unread mail; "All Mail" is not looked at. */
+    suspend fun tabsWithUnread(filter: MailFilter, tabs: List<InboxTab>): Set<String> {
+        val stats = _nav.value.stats
+
+        // The counters cover all folders: they can only rule a tab out.
+        fun mayHave(tab: InboxTab) = tab.own.let { own ->
+            own != null &&
+                (
+                    own.categories.any { (stats?.categories?.get(it)?.unread ?: 0) > 0 } ||
+                        own.labels.any { (stats?.labels?.get("$it")?.unread ?: 0) > 0 }
+                    )
+        }
+        return pager.tabsWithUnread(
+            primary = filter.toQuery(tab = tabs.first { it.id == TAB_PRIMARY }),
+            rest = tabs.filter { it.id != TAB_PRIMARY && it.id != TAB_ALL && mayHave(it) }.associate { it.id to filter.toQuery(tab = it) },
+            primaryId = TAB_PRIMARY,
         )
     }
-
-    override suspend fun hasUnread(query: ThreadQuery): Boolean =
-        unreadPage(query, cursor = null, limit = if (query.without.isEmpty()) 1 else PAGE_SIZE).items.any(query::accepts)
 
     override suspend fun sync(accountId: Long?) {
         apiCall { if (accountId == null) actions.syncAll() else actions.syncAccount(accountId) }
@@ -297,8 +300,6 @@ class MailRepository(
 
         /** Most threads or messages one batch request takes (zod schemas in the server's v1.ts). */
         const val BATCH_MAX = 500
-        const val MARK_READ_PAGES = 50
-        const val MARK_READ_PAGE_SIZE = 100
         val FoldersLeftAlone = setOf("\\Sent", "\\Drafts", MailNav.JUNK, MailNav.TRASH)
         val ACCOUNTS = ListSerializer(AccountSummary.serializer())
         val FOLDERS = ListSerializer(Folder.serializer())

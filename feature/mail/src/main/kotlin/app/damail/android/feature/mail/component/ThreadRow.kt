@@ -186,7 +186,7 @@ internal fun ThreadRow(
                     )
 
                     else -> add(
-                        SwipeButton(DamailIcons.Delete, texts.delete, AppleColors.Red, removes = true) {
+                        SwipeButton(DamailIcons.Delete, texts.delete, AppleColors.Red, asks = true) {
                             callbacks.onSwipe(style.swipeAway, id)
                         },
                     )

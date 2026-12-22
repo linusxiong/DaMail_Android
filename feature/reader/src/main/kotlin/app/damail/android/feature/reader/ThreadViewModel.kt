@@ -192,18 +192,33 @@ class ThreadViewModel(
 
     fun archive() = perform(MessageAction.Archive, inboxIds(), leave = true)
 
-    /** Moves to Trash; messages already in Trash are untouched. Use [purge] to delete for good. */
-    fun trash() = perform(MessageAction.Trash, nonTrashIds(), leave = true)
-
-    fun purge() = perform(MessageAction.Delete, trashIds(), leave = true)
-
-    fun junk() = perform(MessageAction.Junk, nonJunkIds(), leave = true)
-
     fun notJunk() = perform(MessageAction.Inbox, junkIds(), leave = true)
 
     fun moveTo(folder: Folder) {
         val ids = _state.value.thread?.messages.orEmpty().filter { it.folder != folder.path }.map { it.id }
         perform(MessageAction.Move, ids, folderId = folder.id, leave = true)
+    }
+
+    // ---- what needs a yes first: delete, delete for good, move to Junk ----
+
+    /** What [kind] would take away: one message, or all of the conversation it applies to ([messageId] null). Null: nothing. */
+    fun removal(kind: Removal.Kind, messageId: Long?, folder: Folder? = null): Removal? {
+        val messages = _state.value.thread?.messages.orEmpty()
+        val ids = messages.filter { (messageId == null || it.id == messageId) && kind.concerns(it) }.map { it.id }
+        if (ids.isEmpty()) return null
+        return Removal(kind, ids, conversation = messageId == null && messages.size > 1, folderId = folder?.id)
+    }
+
+    /** Does what the user agreed to, as far as it still applies: the mail may have been dealt with elsewhere meanwhile. */
+    fun remove(removal: Removal) {
+        val (asked, others) = _state.value.thread?.messages.orEmpty().partition { it.id in removal.ids }
+        perform(
+            action = if (removal.folderId == null) removal.kind.action else MessageAction.Move,
+            ids = asked.filter(removal.kind::concerns).map { it.id },
+            folderId = removal.folderId,
+            // Mail that came in while the question was open is still to be read here.
+            leave = if (removal.conversation) others.none(removal.kind::concerns) else others.isEmpty(),
+        )
     }
 
     // ---- message-level actions ----
@@ -221,12 +236,6 @@ class ThreadViewModel(
 
     fun archiveMessage(messageId: Long) = perform(MessageAction.Archive, listOf(messageId), leave = isOnlyMessage(messageId))
 
-    fun trashMessage(messageId: Long) = perform(MessageAction.Trash, listOf(messageId), leave = isOnlyMessage(messageId))
-
-    fun purgeMessage(messageId: Long) = perform(MessageAction.Delete, listOf(messageId), leave = isOnlyMessage(messageId))
-
-    fun junkMessage(messageId: Long) = perform(MessageAction.Junk, listOf(messageId), leave = isOnlyMessage(messageId))
-
     fun notJunkMessage(messageId: Long) = perform(MessageAction.Inbox, listOf(messageId), leave = isOnlyMessage(messageId))
 
     fun moveMessage(messageId: Long, folder: Folder) =
@@ -236,13 +245,7 @@ class ThreadViewModel(
 
     private fun inboxIds() = _state.value.thread?.messages.orEmpty().filter { it.inInbox }.map { it.id }
 
-    private fun trashIds() = _state.value.thread?.messages.orEmpty().filter { it.inTrash }.map { it.id }
-
-    private fun nonTrashIds() = _state.value.thread?.messages.orEmpty().filter { !it.inTrash }.map { it.id }
-
     private fun junkIds() = _state.value.thread?.messages.orEmpty().filter { it.inJunk }.map { it.id }
-
-    private fun nonJunkIds() = _state.value.thread?.messages.orEmpty().filter { !it.inJunk }.map { it.id }
 
     /**
      * Runs a batch action. With [patch] the change shows immediately and is rolled back on failure;

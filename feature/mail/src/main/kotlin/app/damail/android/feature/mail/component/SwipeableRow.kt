@@ -71,12 +71,16 @@ private val Lead = 12.dp
 private val Trail = 14.dp
 private val LabelGap = 4.dp
 
-/** A round button behind a row. [removes]: the row slides out before the action runs. */
+/**
+ * A round button behind a row. [removes]: the row slides out before the action runs. [asks]: the action begins with a
+ * question, so the row goes back to its place first; one that is halfway out would look as if it was gone already.
+ */
 internal class SwipeButton(
     val icon: ImageVector,
     val label: String,
     val color: Color,
     val removes: Boolean = false,
+    val asks: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -213,6 +217,10 @@ internal class RowSwipe(
 
     /** Does what a tapped button or a full swipe (let go at [velocity]) stands for; a row that is about to go slides out first. */
     fun run(button: SwipeButton, velocity: Float = 0f) {
+        if (button.asks) {
+            close(velocity, then = button.onClick)
+            return
+        }
         group.release(this)
         if (!button.removes) {
             button.onClick()
@@ -225,7 +233,7 @@ internal class RowSwipe(
             scope.launch {
                 // On with the speed of the finger, and done once nothing of the row is left to see: a spring creeps through
                 // its last pixels for longer than it took to get there, and only then would the gap close.
-                slide(width * side, (velocity * side).coerceAtLeast(0f) * side, threshold = width * GONE_FRACTION)
+                slide(width * side, (velocity * side).coerceAtLeast(0f) * side, threshold = width * NEAR_FRACTION)
                 button.onClick()
                 // Normally the row is gone by now. If the list kept it, bring it back.
                 delay(COME_BACK_MILLIS)
@@ -234,21 +242,26 @@ internal class RowSwipe(
             }
     }
 
-    fun close(velocity: Float = 0f) {
+    /** Slides the row back. [then] runs when it is as good as there, unless it is taken hold of again on the way. */
+    fun close(velocity: Float = 0f, then: (() -> Unit)? = null) {
         group.release(this)
         armed = false
-        if (offset != 0f) animateTo(0f, velocity)
+        if (offset != 0f) animateTo(0f, velocity, then) else then?.invoke()
     }
 
-    private fun animateTo(target: Float, velocity: Float) {
+    private fun animateTo(target: Float, velocity: Float, then: (() -> Unit)? = null) {
         job?.cancel()
-        job = scope.launch { slide(target, velocity) }
+        job = scope.launch { slide(target, velocity, then = then) }
     }
 
-    private suspend fun slide(target: Float, velocity: Float, threshold: Float = 0.5f) {
+    private suspend fun slide(target: Float, velocity: Float, threshold: Float = 0.5f, then: (() -> Unit)? = null) {
+        val from = side
+        var waiting = then
         animate(offset, target, velocity, spring(dampingRatio = 0.9f, stiffness = 420f, visibilityThreshold = threshold)) { value, _ ->
             // A spring may overshoot; the buttons of the other side must not flash up when a row closes.
-            move(if (target == 0f && value * side < 0) 0f else value.coerceIn(-width, width))
+            move(if (target == 0f && value * from < 0) 0f else value.coerceIn(-width, width))
+            // The last pixels take the spring as long as the way there.
+            if (abs(offset - target) <= width * NEAR_FRACTION) waiting?.also { waiting = null }?.invoke()
         }
     }
 
@@ -264,8 +277,8 @@ internal class RowSwipe(
     private companion object {
         const val COME_BACK_MILLIS = 600L
 
-        /** Part of the width from the edge at which a row that slides out counts as gone. */
-        const val GONE_FRACTION = 0.01f
+        /** Part of the width from where it is going at which a sliding row counts as there. */
+        const val NEAR_FRACTION = 0.01f
     }
 }
 

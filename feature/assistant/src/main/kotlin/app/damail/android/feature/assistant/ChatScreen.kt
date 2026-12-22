@@ -119,12 +119,8 @@ fun ChatScreen(route: Route.AssistantChat) {
     // Back in front (from the background or another screen): pick up questions asked on the web meanwhile.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(vm, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.refresh() } }
-    var dialog by remember { mutableStateOf<DialogKind?>(null) }
-    var dialogShown by remember { mutableStateOf(false) }
-    val showDialog: (DialogKind) -> Unit = { kind ->
-        dialog = kind
-        dialogShown = true
-    }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
 
     val choices = state.choices
     val resolved = state.resolved
@@ -141,7 +137,7 @@ fun ChatScreen(route: Route.AssistantChat) {
                 ModelMenu(choices, resolved, onModel = vm::selectModel, onEffort = vm::selectEffort)
             }
             if (hasMenu) {
-                ChatMenu(onRename = { showDialog(DialogKind.Rename) }, onDelete = { showDialog(DialogKind.Delete) })
+                ChatMenu(onRename = { renaming = true }, onDelete = { deleting = true })
             }
         },
         bottomBar = {
@@ -160,26 +156,8 @@ fun ChatScreen(route: Route.AssistantChat) {
         ChatContent(chat, actions, padding, onReload = vm::reload, onAsk = { vm.send(it) })
     }
 
-    val kind = dialog
-    if (kind != null) {
-        when (kind) {
-            DialogKind.Rename ->
-                RenameDialog(
-                    show = dialogShown,
-                    current = state.title.orEmpty(),
-                    onConfirm = vm::rename,
-                    onDismiss = { dialogShown = false },
-                )
-
-            DialogKind.Delete ->
-                DeleteDialog(
-                    show = dialogShown,
-                    title = state.title.orEmpty(),
-                    onConfirm = vm::delete,
-                    onDismiss = { dialogShown = false },
-                )
-        }
-    }
+    RenameDialog(show = renaming, current = state.title.orEmpty(), onConfirm = vm::rename, onDismiss = { renaming = false })
+    DeleteDialog(show = deleting, title = state.title.orEmpty(), onConfirm = vm::delete, onDismiss = { deleting = false })
 }
 
 /**

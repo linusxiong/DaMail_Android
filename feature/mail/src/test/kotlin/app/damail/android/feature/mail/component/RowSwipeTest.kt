@@ -30,8 +30,11 @@ class RowSwipeTest {
         override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
     }
 
-    /** Runs [block] with a row that has been pulled [pulled] of its width to the left; the row's action notes the time. */
-    private fun swiped(pulled: Float, block: TestScope.(RowSwipe, done: () -> Long?) -> Unit) = runTest {
+    /**
+     * Runs [block] with a row that has been pulled [pulled] of its width to the left; the row's action notes the time.
+     * [asks]: an action that starts with a question instead of one that takes the row away.
+     */
+    private fun swiped(pulled: Float, asks: Boolean = false, block: TestScope.(RowSwipe, done: () -> Long?) -> Unit) = runTest {
         val scope = CoroutineScope(coroutineContext + TestMonotonicFrameClock(this) + Job())
         var done: Long? = null
         val density = Density(2.625f)
@@ -39,7 +42,7 @@ class RowSwipeTest {
         row.width = WIDTH
         row.spec = SwipeSpec(hasStart = true, endCount = 3, endCommits = true)
         val icon = ImageVector.Builder("none", 1.dp, 1.dp, 1f, 1f).build()
-        row.commit = SwipeButton(icon, "Archive", Color.Red, removes = true) { done = testScheduler.currentTime }
+        row.commit = SwipeButton(icon, "Archive", Color.Red, removes = !asks, asks = asks) { done = testScheduler.currentTime }
         row.start()
         row.drag.dispatchRawDelta(-WIDTH * pulled)
         try {
@@ -85,5 +88,49 @@ class RowSwipeTest {
         repeat(60) { frame() }
         assertEquals("let go towards its place, it returns", 0f, row.offset, 0f)
         assertEquals(null, done())
+    }
+
+    @Test fun `a row that has to ask goes back first, on from the speed of the finger`() = swiped(0.65f, asks = true) { row, done ->
+        val let = row.offset
+        row.stop(velocity = -3000f)
+        frame()
+        frame()
+        assertTrue("it turns round instead of starting from a standstill: from $let to ${row.offset}", row.offset < let)
+        while (done() == null && testScheduler.currentTime < 2000) {
+            assertTrue("asked at ${row.offset}", row.offset > -WIDTH)
+            frame()
+        }
+        assertTrue("asked after ${done()} ms", (done() ?: Long.MAX_VALUE) <= 300)
+        assertEquals("in its place", 0f, row.offset, WIDTH * 0.01f)
+        repeat(60) { frame() }
+        assertEquals(0f, row.offset, 0f)
+        assertEquals(0, row.side)
+    }
+
+    @Test fun `a row on its way back to ask can be taken hold of, and then does not ask`() = swiped(0.65f, asks = true) { row, done ->
+        row.stop(velocity = 0f)
+        repeat(4) { frame() }
+        row.start()
+        repeat(60) { frame() }
+        assertTrue("held at ${row.offset}", row.offset < 0f)
+        assertEquals(null, done())
+    }
+
+    @Test fun `it asks once`() {
+        var asked = 0
+        swiped(0.65f, asks = true) { row, _ ->
+            row.run(SwipeButton(row.commit!!.icon, "Delete", Color.Red, asks = true) { asked++ })
+            repeat(100) { frame() }
+        }
+        assertEquals(1, asked)
+    }
+
+    @Test fun `a row thrown back into its place does not show the buttons of the other side`() = swiped(0.65f, asks = true) { row, done ->
+        row.stop(velocity = 9000f)
+        repeat(60) {
+            frame()
+            assertTrue("side ${row.side} at ${row.offset}", row.side <= 0)
+        }
+        assertTrue(done() != null)
     }
 }

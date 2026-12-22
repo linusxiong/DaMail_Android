@@ -6,10 +6,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -110,5 +113,38 @@ class GlassRedrawTest {
         val move = mutableFloatStateOf(0f)
         show(mutableFloatStateOf(0f), move)
         assertEquals(5, drawsWhile(move))
+    }
+
+    /** Like [GlassSource]: being positioned again is no reason to draw. */
+    private val still =
+        object : Backdrop by counting {
+            override val isCoordinatesDependent = false
+        }
+
+    private fun drawsWhenColorChanges(content: @Composable (Color) -> Unit): Int {
+        val color = mutableStateOf(Color.Gray)
+        compose.setContent {
+            view = LocalView.current
+            DamailTheme(blur = true) { content(color.value) }
+        }
+        frame()
+        val first = drawn
+        assertTrue("the glass was never drawn", first > 0)
+        compose.runOnIdle { color.value = Color.Blue }
+        frame()
+        return drawn - first
+    }
+
+    // On the newer version too: there the library does not draw again just because its modifier was updated.
+    @Test
+    @Config(sdk = [32, 35])
+    fun `glass that changes its tint is drawn again`() {
+        assertEquals(1, drawsWhenColorChanges { Box(Modifier.glass(still, it).size(48.dp)) })
+    }
+
+    @Test
+    @Config(sdk = [32, 35])
+    fun `the band behind a bar is drawn again in a new page color`() {
+        assertEquals(1, drawsWhenColorChanges { GradientBar(still, it) { Box(Modifier.size(48.dp)) } })
     }
 }

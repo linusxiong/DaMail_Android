@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import app.damail.android.core.model.Address
 import app.damail.android.core.model.Draft
+import app.damail.android.core.model.DraftAttachment
 import app.damail.android.core.model.DraftStatus
 import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.theme.DamailTheme
@@ -244,6 +245,97 @@ class ComposeFormSmokeTest {
     }
 
     @Test
+    fun `a mail without a subject is asked about, and only goes after a yes`() {
+        val (vm, api) = viewModel(draft { copy(to = listOf(Address(address = "bob@local.test")), body = "x", bodyHtml = "<p>x</p>") })
+        val restoring = StateRestorationTester(rule)
+        restoring.setContent { Page(vm) }
+        rule.onNodeWithContentDescription("Send").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Send without a subject?").assertIsDisplayed()
+        assertTrue(api.sendRequests.isEmpty())
+
+        rule.onNodeWithText("Cancel").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Send without a subject?").assertDoesNotExist()
+        assertTrue(api.sendRequests.isEmpty())
+        assertEquals(DraftStatus.Draft, ready(vm).status)
+
+        rule.onNodeWithContentDescription("Send").performClick()
+        rule.waitForIdle()
+        restoring.emulateSavedInstanceStateRestore()
+        rule.onNodeWithText("Send without a subject?").assertIsDisplayed()
+        rule.onNodeWithText("Send").performClick()
+        rule.waitForIdle()
+        assertEquals(1, api.sendRequests.size)
+        rule.onNodeWithText("Undo").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an announced attachment that is missing is asked about`() {
+        val (vm, api) = viewModel(
+            draft {
+                copy(
+                    to = listOf(Address(address = "bob@local.test")),
+                    subject = "Plan",
+                    body = "The plan is attached.",
+                    bodyHtml = "<p>The plan is attached.</p>",
+                )
+            },
+        )
+        show(vm)
+        rule.onNodeWithContentDescription("Send").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Send without an attachment?").assertIsDisplayed()
+        rule.onNodeWithText("Your message mentions an attachment").assertIsDisplayed()
+        assertTrue(api.sendRequests.isEmpty())
+        rule.onNodeWithText("Send").performClick()
+        rule.waitForIdle()
+        assertEquals(1, api.sendRequests.size)
+    }
+
+    @Test
+    fun `sending again after a failure does not ask`() {
+        val (vm, api) = viewModel(
+            draft {
+                copy(status = DraftStatus.Failed, to = listOf(Address(address = "bob@local.test")), body = "x", bodyHtml = "<p>x</p>")
+            },
+        )
+        show(vm)
+        rule.onNodeWithText("Send again").performClick()
+        rule.waitForIdle()
+        assertEquals(1, api.sendRequests.size)
+    }
+
+    @Test
+    fun `a file is taken off the mail only after a yes`() {
+        val files = listOf(DraftAttachment("7/a.pdf", "a.pdf"), DraftAttachment("7/b.pdf", "b.pdf"))
+        val (vm, api) = viewModel(draft { copy(subject = "Files", attachments = files) })
+        show(vm)
+        rule.onAllNodes(hasContentDescription("Remove"))[1].performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Delete this attachment?").assertIsDisplayed()
+        rule.onAllNodesWithText("b.pdf").assertCountEquals(2)
+        rule.onNodeWithText("Cancel").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Delete this attachment?").assertDoesNotExist()
+        assertEquals(2, ready(vm).attachments.size)
+
+        rule.onAllNodes(hasContentDescription("Remove"))[1].performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Delete").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("a.pdf"), ready(vm).attachments.map { it.filename })
+        assertEquals(listOf("DELETE_ATT 7/1"), api.calls.filter { it.startsWith("DELETE_ATT") })
+        // The last one takes the cards with it, but not the question about it.
+        rule.onNodeWithContentDescription("Remove").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Delete").performClick()
+        rule.waitForIdle()
+        assertTrue(ready(vm).attachments.isEmpty())
+        rule.onNodeWithText("Delete this attachment?").assertDoesNotExist()
+    }
+
+    @Test
     fun `closing an unchanged draft just leaves`() {
         val (vm, _) = viewModel(draft { copy(subject = "Old one", bodyHtml = "<p>x</p>", body = "x") })
         show(vm)
@@ -311,7 +403,12 @@ class ComposeFormSmokeTest {
         show(vm)
         rule.onNodeWithText("Awaiting approval · AI assistant").assertIsDisplayed()
         rule.onNodeWithText("Weekly update").assertIsDisplayed()
-        rule.onNodeWithText("Approve and send").assertIsEnabled()
+        rule.onNodeWithText("Approve and send").assertIsEnabled().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Approve and send this email?").assertIsDisplayed()
+        rule.onNodeWithText("Cancel").performClick()
+        rule.waitForIdle()
+        assertTrue(api.sendRequests.isEmpty())
         rule.onNodeWithContentDescription("More").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Reject").performClick()
@@ -321,6 +418,20 @@ class ComposeFormSmokeTest {
         rule.waitForIdle()
         assertTrue(api.calls.any { it.startsWith("REJECT 7") })
         assertEquals(1, left)
+    }
+
+    @Test
+    fun `approving sends after a yes`() {
+        val (vm, api) = viewModel(
+            draft { copy(status = DraftStatus.Pending, to = listOf(Address(address = "bob@local.test")), subject = "Report") },
+        )
+        show(vm)
+        rule.onNodeWithText("Approve and send").performClick()
+        rule.waitForIdle()
+        assertTrue(api.sendRequests.isEmpty())
+        rule.onNodeWithText("Send").performClick()
+        rule.waitForIdle()
+        assertEquals(1, api.sendRequests.size)
     }
 
     @Test

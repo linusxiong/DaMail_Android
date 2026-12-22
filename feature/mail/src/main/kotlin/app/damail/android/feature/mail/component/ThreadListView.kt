@@ -91,7 +91,7 @@ internal fun ThreadListView(
     LaunchedEffect(state.selecting) { if (state.selecting) swipes.close() }
     // A different list starts at the top, with its own scroll position; the tabs of an inbox keep theirs.
     key(state.filter) {
-        rememberSaveableStateHolder().SaveableStateProvider("${state.tab}:${state.unreadOnly}") {
+        rememberSaveableStateHolder().SaveableStateProvider("${state.tab.id}:${state.unreadOnly}") {
             val listState = rememberLazyListState()
             ScrollToTopOnTabReselect(listState)
             StayAtTopOnNewMail(listState)
@@ -205,7 +205,7 @@ private fun rememberRowStyle(state: ThreadListState, context: ListContext, nav: 
             texts = texts,
             names = names,
             showSource = showSource,
-            hiddenCategories = tab.categories + listOfNotNull(categoryOfQuery(filter.query)),
+            hiddenCategories = tab.own?.categories.orEmpty() + listOfNotNull(categoryOfQuery(filter.query)),
             swipe = SwipeSpec(hasStart = true, endCount = if (context.inTrash) 2 else 3, endCommits = !context.inTrash),
             // Trash has no swipe to delete: what happens there is for good and is confirmed (action sheet, multi-select).
             swipeAway =

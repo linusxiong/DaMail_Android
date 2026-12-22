@@ -73,8 +73,20 @@
     <string name="mail_action_dismiss_reply">无需回复</string>
     <string name="mail_action_restore_reply">恢复需要回复</string>
     <string name="mail_action_junk">移到垃圾邮件</string>
-    <plurals name="mail_delete_forever_title">
-        <item quantity="other">彻底删除 %1$d 个会话？</item>
+
+    <!-- questions -->
+    <string name="mail_confirm_delete">删除这封邮件？</string>
+    <plurals name="mail_confirm_delete_n">
+        <item quantity="other">删除 %1$d 封邮件？</item>
+    </plurals>
+    <string name="mail_confirm_delete_forever">彻底删除这封邮件？</string>
+    <plurals name="mail_confirm_delete_forever_n">
+        <item quantity="other">彻底删除 %1$d 封邮件？</item>
+    </plurals>
+    <string name="mail_confirm_no_way_back">无法恢复</string>
+    <string name="mail_confirm_junk">将这封邮件移到垃圾邮件？</string>
+    <plurals name="mail_confirm_junk_n">
+        <item quantity="other">将 %1$d 封邮件移到垃圾邮件？</item>
     </plurals>
 
     <!-- menu and notices -->
@@ -84,6 +96,7 @@
     <string name="mail_menu_unread_only">只看未读</string>
     <string name="mail_menu_categories">分类</string>
     <string name="mail_menu_list_view">列表视图</string>
+    <string name="mail_menu_edit_tabs">编辑分类…</string>
     <string name="mail_filter_by">筛选条件：</string>
     <string name="mail_load_more">加载更多</string>
     <plurals name="mail_unread_n">
@@ -96,7 +109,7 @@
     <string name="mail_tab_updates">动态</string>
     <string name="mail_tab_promotions">推广</string>
     <string name="mail_tab_all">所有邮件</string>
-    <string name="mail_mark_all_read_title">把「%1$s」里的未读邮件都标为已读？</string>
+    <string name="mail_mark_all_read_title">把「%1$s」全部标为已读？</string>
     <plurals name="mail_mark_all_read_title_n">
         <item quantity="other">把「%2$s」里 %1$d 封未读邮件标为已读？</item>
     </plurals>
@@ -113,6 +126,7 @@
     <string name="mail_search_quick">快捷筛选</string>
     <string name="mail_search_recent">最近搜索</string>
     <string name="mail_search_clear_history">清空记录</string>
+    <string name="mail_search_clear_title">清除所有搜索记录？</string>
     <string name="mail_search_remove_recent">删除这条记录</string>
     <string name="mail_search_conditions">条件</string>
     <string name="mail_search_remove_condition">去掉条件：%1$s</string>

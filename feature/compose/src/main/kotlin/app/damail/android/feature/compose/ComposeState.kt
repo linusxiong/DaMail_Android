@@ -49,6 +49,9 @@ internal sealed interface ComposeMessage {
     data object DraftChanged : ComposeMessage
 }
 
+/** What a mail is held up for until the user says yes. Any other goes at once: it can be taken back for a few seconds. */
+internal enum class SendQuestion { NoSubject, NoAttachment, NoSubjectNorAttachment, Approve }
+
 internal sealed interface ComposeUiState {
     data object Loading : ComposeUiState
 

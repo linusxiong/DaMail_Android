@@ -41,6 +41,7 @@ import app.damail.android.core.ui.component.GroupButtonRow
 import app.damail.android.core.ui.component.GroupDefaults
 import app.damail.android.core.ui.component.GroupRow
 import app.damail.android.core.ui.component.PageScaffold
+import app.damail.android.core.ui.component.rememberLast
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.LocalNavigator
 import app.damail.android.core.ui.navigation.Route
@@ -116,6 +117,14 @@ fun SettingsTab(bottomInset: Dp) {
                         chevron = true,
                         onClick = { navigator.push(Route.Appearance) },
                     )
+                    GroupRow(
+                        title = stringResource(R.string.settings_mail_categories),
+                        icon = DamailIcons.Category,
+                        iconBackground = AppleColors.Orange,
+                        value = stringResource(if (state.mailCategories) R.string.settings_on else R.string.settings_off),
+                        chevron = true,
+                        onClick = { navigator.push(Route.InboxTabs) },
+                    )
                     LanguageRow(value = if (state.perAppLanguage) state.language.label() else null)
                     GroupRow(
                         title = stringResource(R.string.settings_notifications),
@@ -164,8 +173,8 @@ fun SettingsTab(bottomInset: Dp) {
 
     AppAlert(
         show = confirmSignOut,
-        title = stringResource(R.string.settings_sign_out),
-        message = state.account?.let { "${it.username}\n${it.host}" },
+        title = stringResource(R.string.settings_sign_out_title),
+        message = rememberLast(state.account)?.let { "${it.username}\n${it.host}" },
         confirmText = stringResource(R.string.settings_sign_out),
         destructive = true,
         onConfirm = {

@@ -261,6 +261,35 @@ class ComposeViewModelTest {
         advanceUntilIdle()
         assertEquals(ComposeMessage.EmptyMail, f.ready.message)
         assertTrue(api.sendRequests.isEmpty())
+        f.vm.onBody("Hi", "<p>Hi</p>")
+        assertNull(f.ready.message)
+    }
+
+    @Test
+    fun `a mail that seems to miss something is asked about before it goes`() = runTest(dispatcher) {
+        fun ask(block: Draft.() -> Draft): SendQuestion? {
+            val f = open(FakeDraftsApi().apply { put(existing(block = block)) }, ComposeArgs(draftId = 7))
+            return f.vm.questionBeforeSending().also { assertTrue(f.api.sendRequests.isEmpty()) }
+        }
+        val file = DraftAttachment("7/a.pdf", "a.pdf")
+        assertNull(ask { this })
+        assertEquals(SendQuestion.NoSubject, ask { copy(subject = " ") })
+        assertEquals(SendQuestion.NoAttachment, ask { copy(body = "Please find attached the plan") })
+        assertNull(ask { copy(body = "Please find attached the plan", attachments = listOf(file)) })
+        assertEquals(SendQuestion.NoSubjectNorAttachment, ask { copy(subject = "", body = "合同见附件") })
+        assertEquals(SendQuestion.Approve, ask { copy(status = DraftStatus.Pending) })
+        // One question, about what is missing: its answer sends the mail just the same.
+        assertEquals(SendQuestion.NoSubject, ask { copy(status = DraftStatus.Pending, subject = "") })
+    }
+
+    @Test
+    fun `a mail that is refused or was tried before is not asked about`() = runTest(dispatcher) {
+        fun ask(block: Draft.() -> Draft) =
+            open(FakeDraftsApi().apply { put(existing(block = block)) }, ComposeArgs(draftId = 7)).vm.questionBeforeSending()
+        assertNull(ask { copy(subject = "", to = emptyList()) })
+        assertNull(ask { copy(subject = "", body = "") })
+        assertNull(ask { copy(subject = "", status = DraftStatus.Failed) })
+        assertNull(ask { copy(subject = "", status = DraftStatus.Sent) })
     }
 
     @Test

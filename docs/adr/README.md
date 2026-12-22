@@ -30,6 +30,7 @@
 | [0026](0026-unifiedpush.md) | UnifiedPush：服务端 Web Push 渠道，经 gCompat-UP、ntfy 等分发器实时收到新邮件 | Accepted |
 | [0027](0027-in-app-updates.md) | 应用内更新：读自建 F-Droid 源，交给系统安装器 | Accepted |
 | [0028](0028-apple-mail-design.md) | 界面全面对齐 Apple 邮件（iOS 26）：邮箱页、分类标签、通栏正文、底部工具条 | Accepted |
+| [0029](0029-custom-inbox-tabs.md) | 收件箱分类由用户自己组合：每页由 AI 分类和标签组成，存在手机上 | Accepted |
 
 ## 模板
 

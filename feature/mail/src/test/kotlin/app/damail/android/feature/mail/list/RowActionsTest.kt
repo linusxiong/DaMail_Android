@@ -104,7 +104,7 @@ class RowActionsTest {
         val query = MailFilter(view = MailView.All, accountId = 3, query = "category:work").toQuery(unreadOnly = true)
         assertEquals("all", query.view)
         assertEquals(3L, query.accountId)
-        assertEquals("category:work is:unread", query.q)
+        assertEquals(listOf("category:work is:unread"), query.searches)
         assertNull(MailFilter(view = null).toQuery().view)
         assertNull(joinQuery(null, "  ", ""))
     }

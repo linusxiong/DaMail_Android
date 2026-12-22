@@ -30,6 +30,7 @@
     <string name="outbox_reject_title">Reject this email?</string>
     <string name="outbox_reject_note">Note (optional)</string>
     <string name="outbox_delete_title">Delete this draft?</string>
+    <string name="outbox_delete_message">This cannot be undone.</string>
     <string name="outbox_delete_sent_title">Delete this sent record?</string>
     <string name="outbox_delete_sent_message">Only the record in DaMail is deleted. The sent email is not affected</string>
 </resources>

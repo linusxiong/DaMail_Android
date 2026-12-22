@@ -49,7 +49,7 @@ internal class SelectionFacts(selected: List<ThreadSummary>) {
 
 /**
  * Toolbar while threads are selected, one glass capsule: mark (a menu with flag, read state, needs-reply and junk),
- * archive (or back to the inbox from junk), move, delete (for good in Trash; the caller confirms that).
+ * archive (or back to the inbox from junk), move, delete (for good in Trash).
  *
  * Inside a page's `bottomToolbar` it only needs its width as [modifier]. A page without that toolbar passes the inset
  * below the bar as [bottomPadding] and gets the toolbar's margins. [onSelectAll]: offered in the menu where the page has

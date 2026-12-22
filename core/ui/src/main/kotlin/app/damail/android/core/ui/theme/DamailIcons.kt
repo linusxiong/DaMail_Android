@@ -105,4 +105,5 @@ object DamailIcons {
     val Key: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_key)
     val Payments: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_payments)
     val Shipping: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_local_shipping)
+    val DragHandle: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_drag_handle)
 }

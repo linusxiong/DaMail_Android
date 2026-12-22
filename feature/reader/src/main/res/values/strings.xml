@@ -39,7 +39,7 @@
     <string name="reader_images_blocked">Images blocked</string>
     <string name="reader_show_images">Show images</string>
     <string name="reader_images_title">Load remote images?</string>
-    <string name="reader_images_dangerous">This email is flagged as high-risk phishing. Loading remote images can let the sender know you opened the email. Continue?</string>
+    <string name="reader_images_dangerous">This email looks like phishing. Loading images tells the sender you opened it</string>
     <string name="reader_images_confirm">Show anyway</string>
     <string name="reader_translate">Translate</string>
     <string name="reader_translating">Translating…</string>
@@ -181,8 +181,20 @@
         <item quantity="one">%1$d message</item>
         <item quantity="other">%1$d messages</item>
     </plurals>
-    <plurals name="reader_purge">
-        <item quantity="one">Permanently delete this email?</item>
-        <item quantity="other">Permanently delete these %1$d emails?</item>
+    <string name="reader_ask_delete">Delete this email?</string>
+    <plurals name="reader_ask_delete_thread">
+        <item quantity="one">Delete %1$d email in this conversation?</item>
+        <item quantity="other">Delete %1$d emails in this conversation?</item>
+    </plurals>
+    <string name="reader_ask_junk">Move this email to Junk?</string>
+    <plurals name="reader_ask_junk_thread">
+        <item quantity="one">Move %1$d email in this conversation to Junk?</item>
+        <item quantity="other">Move %1$d emails in this conversation to Junk?</item>
+    </plurals>
+    <string name="reader_ask_purge_message">This cannot be undone.</string>
+    <string name="reader_ask_purge">Permanently delete this email?</string>
+    <plurals name="reader_ask_purge_thread">
+        <item quantity="one">Permanently delete %1$d email in this conversation?</item>
+        <item quantity="other">Permanently delete %1$d emails in this conversation?</item>
     </plurals>
 </resources>

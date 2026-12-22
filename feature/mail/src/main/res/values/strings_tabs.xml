@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the pages that change the tabs over the inbox -->
+    <string name="mail_tabs_title">Inbox categories</string>
+    <string name="mail_tabs_none">None</string>
+    <string name="mail_tabs_add">Add category</string>
+    <string name="mail_tabs_restore">Restore defaults</string>
+    <string name="mail_tabs_restore_title">Restore the default categories?</string>
+    <string name="mail_tabs_restore_confirm">Restore</string>
+    <string name="mail_tabs_move_up">Move up</string>
+    <string name="mail_tabs_move_down">Move down</string>
+    <string name="mail_tabs_position">%1$d of %2$d</string>
+
+    <string name="mail_tabs_new">New category</string>
+    <string name="mail_tabs_edit">Edit category</string>
+    <string name="mail_tabs_name">Name</string>
+    <string name="mail_tabs_ai">AI categories</string>
+    <string name="mail_tabs_delete">Delete category</string>
+    <string name="mail_tabs_delete_title">Delete “%1$s”?</string>
+    <string name="mail_tabs_delete_message">Its mail stays in the inbox.</string>
+    <string name="mail_tabs_discard_title">Discard this category?</string>
+    <string name="mail_tabs_discard">Discard</string>
+
+    <string name="mail_tabs_color_yellow">Yellow</string>
+    <string name="mail_tabs_color_gray">Gray</string>
+    <string name="mail_tabs_icon_cart">Shopping cart</string>
+    <string name="mail_tabs_icon_chat">Chat bubble</string>
+    <string name="mail_tabs_icon_megaphone">Megaphone</string>
+    <string name="mail_tabs_icon_person">Person</string>
+    <string name="mail_tabs_icon_group">People</string>
+    <string name="mail_tabs_icon_calendar">Calendar</string>
+    <string name="mail_tabs_icon_receipt">Receipt</string>
+    <string name="mail_tabs_icon_truck">Truck</string>
+    <string name="mail_tabs_icon_money">Money</string>
+    <string name="mail_tabs_icon_key">Key</string>
+    <string name="mail_tabs_icon_flag">Flag</string>
+    <string name="mail_tabs_icon_tag">Tag</string>
+    <string name="mail_tabs_icon_folder">Folder</string>
+    <string name="mail_tabs_icon_code">Code</string>
+    <string name="mail_tabs_icon_exclamation">Exclamation mark</string>
+</resources>
