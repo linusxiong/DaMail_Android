@@ -17,7 +17,7 @@
     <string name="mail_tabs_ai">AI 分类</string>
     <string name="mail_tabs_delete">删除分类</string>
     <string name="mail_tabs_delete_title">删除「%1$s」？</string>
-    <string name="mail_tabs_delete_message">里面的邮件会回到「主要」</string>
+    <string name="mail_tabs_delete_message">邮件会留在收件箱</string>
     <string name="mail_tabs_discard_title">放弃这个新分类？</string>
     <string name="mail_tabs_discard">放弃</string>
 

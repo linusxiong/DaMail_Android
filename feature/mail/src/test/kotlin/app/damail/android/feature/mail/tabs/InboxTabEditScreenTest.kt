@@ -111,7 +111,7 @@ class InboxTabEditScreenTest {
         show(TAB_UPDATES)
         page.button("Delete category").performClick()
         page.awaitText("Delete “Updates”?")
-        compose.onNodeWithText("Its mail goes back to “Primary”.").assertExists()
+        compose.onNodeWithText("Its mail stays in the inbox.").assertExists()
         page.button("Cancel").performClick()
         page.awaitGone("Delete “Updates”?")
         assertEquals(3, page.stored().inboxTabs.size)

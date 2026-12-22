@@ -17,7 +17,7 @@
     <string name="mail_tabs_ai">AI categories</string>
     <string name="mail_tabs_delete">Delete category</string>
     <string name="mail_tabs_delete_title">Delete “%1$s”?</string>
-    <string name="mail_tabs_delete_message">Its mail goes back to “Primary”.</string>
+    <string name="mail_tabs_delete_message">Its mail stays in the inbox.</string>
     <string name="mail_tabs_discard_title">Discard this category?</string>
     <string name="mail_tabs_discard">Discard</string>
 

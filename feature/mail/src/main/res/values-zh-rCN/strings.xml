@@ -109,7 +109,7 @@
     <string name="mail_tab_updates">动态</string>
     <string name="mail_tab_promotions">推广</string>
     <string name="mail_tab_all">所有邮件</string>
-    <string name="mail_mark_all_read_title">把「%1$s」里的未读邮件都标为已读？</string>
+    <string name="mail_mark_all_read_title">把「%1$s」全部标为已读？</string>
     <plurals name="mail_mark_all_read_title_n">
         <item quantity="other">把「%2$s」里 %1$d 封未读邮件标为已读？</item>
     </plurals>
