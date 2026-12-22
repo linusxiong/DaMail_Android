@@ -221,9 +221,9 @@ private fun Details(row: OutboxRow, labels: OutboxLabels, modifier: Modifier) {
             Line(d.subject.ifBlank { labels.noSubject }, modifier = Modifier.weight(1f, fill = false))
             if (d.attachmentCount > 0) Icon(DamailIcons.Attach, null, Modifier.size(15.dp), tint = colors.onSurfaceVariantSummary)
         }
-        preview?.let { Line(it, colors.onSurfaceVariantSummary, maxLines = 2) }
+        preview?.let { Line(it, color = colors.onSurfaceVariantSummary, maxLines = 2) }
         d.error?.takeIf { it.isNotBlank() }?.let {
-            Line(it, if (row.state == RowState.Sent) colors.onSurfaceVariantSummary else colors.error, maxLines = 3, small = true)
+            Line(it, color = if (row.state == RowState.Sent) colors.onSurfaceVariantSummary else colors.error, maxLines = 3, small = true)
         }
         val state = stateLabel(row, labels)
         val stateColor = stateColor(row.state).takeOrElse { colors.onSurfaceVariantSummary }
@@ -250,7 +250,7 @@ private fun Details(row: OutboxRow, labels: OutboxLabels, modifier: Modifier) {
 }
 
 @Composable
-private fun Line(text: String, color: Color = Color.Unspecified, modifier: Modifier = Modifier, maxLines: Int = 1, small: Boolean = false) {
+private fun Line(text: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified, maxLines: Int = 1, small: Boolean = false) {
     Text(
         text,
         modifier = modifier,

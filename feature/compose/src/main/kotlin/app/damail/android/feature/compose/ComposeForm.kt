@@ -53,6 +53,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
@@ -171,12 +172,16 @@ private fun FirstFocus(ready: ComposeUiState.Ready, form: ComposeFormState, onTa
 @Composable
 private fun Title(ready: ComposeUiState.Ready, subject: TextFieldState) {
     val typed = subject.text
-    Column(Modifier.fillMaxWidth().padding(horizontal = PageMargin).padding(top = 6.dp, bottom = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = PageMargin).padding(top = 4.dp, bottom = 8.dp)) {
         Text(
             if (typed.isBlank()) modeTitle(ready.mode) else typed.toString(),
             modifier = Modifier.semantics { heading() },
+            // Untrimmed, so the page does not move when a Latin subject replaces the Chinese title.
+            style = MiuixTheme.textStyles.main.copy(
+                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+            ),
             fontSize = 24.sp,
-            lineHeight = 30.sp,
+            lineHeight = 32.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

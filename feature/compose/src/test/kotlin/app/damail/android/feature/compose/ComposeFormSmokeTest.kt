@@ -257,7 +257,10 @@ class ComposeFormSmokeTest {
         rule.onNodeWithText("Tomorrow 08:00").performClick()
         rule.waitForIdle()
         assertNotNull(api.sendRequests.single().sendAt)
-        rule.onNodeWithText("Cancel schedule").assertIsDisplayed()
+        rule.onNodeWithText("Cancel schedule").performClick()
+        rule.waitForIdle()
+        assertEquals(DraftStatus.Draft, api.drafts.getValue(7).status)
+        rule.onNodeWithContentDescription("Send").assertIsEnabled()
     }
 
     @Test
