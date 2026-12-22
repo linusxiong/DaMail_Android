@@ -42,6 +42,8 @@ internal class ScreenActions(
     /** The panel with everything that can be done with one message. */
     val showPanel: (MessageDetail) -> Unit,
     val copy: (text: String, sensitive: Boolean) -> Unit,
+    /** Settings: whether mails show their summary. */
+    val showSummaries: (Boolean) -> Unit,
 )
 
 /**
@@ -59,6 +61,8 @@ internal fun MessageItem(
     imagesAllowed: Boolean,
     showOriginal: Boolean,
     translating: Boolean,
+    summarizing: Boolean,
+    showSummary: Boolean,
     downloading: Set<String>,
     vm: ThreadViewModel,
     screen: ScreenActions,
@@ -73,6 +77,11 @@ internal fun MessageItem(
         val translation = message.translation?.takeIf { !showOriginal }
         val cards = Modifier.padding(start = PageMargin, end = PageMargin, top = 12.dp)
         message.security?.let { SecurityBanner(it, cards) }
+        val summary =
+            remember(message.id, vm, screen) {
+                SummaryActions(screen.showSummaries, analyze = { vm.reanalyze(message.id) }, copy = { screen.copy(it, false) })
+            }
+        MessageSummary(message, showSummary, summarizing, summary, cards)
         message.insight?.let { insight ->
             val copy = remember(screen) { { text: String -> screen.copy(text, true) } }
             Facts(insight.extracted, copy, cards)

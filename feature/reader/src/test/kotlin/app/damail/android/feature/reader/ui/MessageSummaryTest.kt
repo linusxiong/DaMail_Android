@@ -24,33 +24,37 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
-class ConversationHeadTest {
+class MessageSummaryTest {
     @get:Rule val compose = createComposeRule()
     private val calls = mutableListOf<String>()
 
     /** The page keeps whether summaries are shown; this stands in for the setting. */
-    private fun show(messages: List<MessageDetail>, shown: Boolean = true, working: Boolean = false) = compose.setContent {
+    private fun show(message: MessageDetail, shown: Boolean = true, working: Boolean = false) = compose.setContent {
         var visible by remember { mutableStateOf(shown) }
-        val actions =
-            SummaryActions(show = { visible = true }, hide = { visible = false }, analyze = { calls += "analyze" }, copy = { calls += it })
-        DamailTheme { Scaffold { ConversationHead(messages, visible, working, actions) } }
+        val actions = SummaryActions(show = { visible = it }, analyze = { calls += "analyze" }, copy = { calls += it })
+        DamailTheme { Scaffold { MessageSummary(message, visible, working, actions) } }
     }
 
-    private fun summarized(id: Long, text: String) = message(id, html = null, insight = Insight(summary = text))
+    private val summarized = message(1, html = null, insight = Insight(summary = " The invoice is attached. "))
 
-    @Test fun `a summary the server has is there without asking`() {
-        show(listOf(summarized(1, "The invoice is attached.")))
-        compose.onNodeWithText("1 message").assertExists()
+    private fun choose(item: String) {
+        compose.onNodeWithContentDescription("Summary options").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(item).performClick()
+        compose.waitForIdle()
+    }
+
+    @Test fun `a summary the server has is there without asking, and its menu copies it`() {
+        show(summarized)
         compose.onNodeWithText("The invoice is attached.").assertExists()
         compose.onAllNodesWithText("Summarize").assertCountEquals(0)
+        choose("Copy")
+        assertEquals(listOf("The invoice is attached."), calls)
     }
 
     @Test fun `hidden summaries come back with the button, without a new analysis`() {
-        show(listOf(summarized(1, "The invoice is attached.")))
-        compose.onNodeWithContentDescription("Summary options").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Hide summary").performClick()
-        compose.waitForIdle()
+        show(summarized)
+        choose("Hide summary")
         compose.onAllNodesWithText("The invoice is attached.").assertCountEquals(0)
         compose.onNodeWithText("Summarize").performClick()
         compose.waitForIdle()
@@ -59,28 +63,19 @@ class ConversationHeadTest {
     }
 
     @Test fun `without a summary the button has one written`() {
-        show(listOf(message(1, html = null)), shown = false)
+        show(message(1, html = null), shown = false)
         compose.onNodeWithText("Summarize").performClick()
         assertEquals(listOf("analyze"), calls)
     }
 
     @Test fun `while it is written the button makes way`() {
-        show(listOf(message(1, html = null)), working = true)
+        show(message(1, html = null), working = true)
         compose.onNodeWithText("Summarizing…").assertExists()
         compose.onAllNodesWithText("Summarize").assertCountEquals(0)
     }
 
-    @Test fun `a conversation says who wrote what, the newest first to stay, and a tap shows the rest`() {
-        show((1L..4L).map { summarized(it, "Point $it") })
-        compose.onNodeWithText("4 messages").assertExists()
-        compose.onAllNodesWithText("Sender 1  Point 1").assertCountEquals(0)
-        compose.onNodeWithText("Sender 4  Point 4").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Sender 1  Point 1").assertExists()
-    }
-
-    @Test fun `the copy names the senders of a conversation only`() {
-        assertEquals("Point 1", summaryText(listOf(summarized(1, " Point 1 "))))
-        assertEquals("Sender 1: Point 1\nSender 2: Point 2", summaryText(listOf(summarized(1, "Point 1"), summarized(2, "Point 2"))))
+    @Test fun `a mail of one's own is not offered a summary`() {
+        show(message(1, html = null).copy(folderSpecialUse = "\\Sent"))
+        compose.onAllNodesWithText("Summarize").assertCountEquals(0)
     }
 }

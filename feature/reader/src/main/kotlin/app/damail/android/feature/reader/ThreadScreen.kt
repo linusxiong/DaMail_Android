@@ -69,7 +69,6 @@ import app.damail.android.feature.reader.html.HtmlPreparer
 import app.damail.android.feature.reader.security.LinkRisk
 import app.damail.android.feature.reader.security.LinkWarning
 import app.damail.android.feature.reader.share.ShareFiles
-import app.damail.android.feature.reader.ui.ConversationHead
 import app.damail.android.feature.reader.ui.MessageItem
 import app.damail.android.feature.reader.ui.MessagePanel
 import app.damail.android.feature.reader.ui.OverlayState
@@ -77,10 +76,8 @@ import app.damail.android.feature.reader.ui.PanelAction
 import app.damail.android.feature.reader.ui.PanelContext
 import app.damail.android.feature.reader.ui.ScreenActions
 import app.damail.android.feature.reader.ui.SubjectLine
-import app.damail.android.feature.reader.ui.SummaryActions
 import app.damail.android.feature.reader.ui.rememberCopier
 import app.damail.android.feature.reader.ui.softFill
-import app.damail.android.feature.reader.ui.summaryTarget
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -120,8 +117,10 @@ fun ThreadScreen(route: Route.Thread) {
     val copiedText = stringResource(UiR.string.common_copied)
     val copy = rememberCopier { scope.launch { snackbar.showSnackbar(copiedText) } }
 
+    val settings = LocalAppGraph.current.settingsStore
+
     val actions =
-        remember(navigator, context, copy) {
+        remember(navigator, context, copy, settings) {
             ScreenActions(
                 openLink = { message, url ->
                     handleLink(message, url, navigator::push, { overlay.show(Overlay.RiskyLink(it)) }, context::openUrl)
@@ -137,17 +136,7 @@ fun ThreadScreen(route: Route.Thread) {
                 showAddress = { overlay.show(Overlay.Contact(it)) },
                 showPanel = { panel.show(it) },
                 copy = copy,
-            )
-        }
-
-    val settings = LocalAppGraph.current.settingsStore
-    val summary =
-        remember(vm, copy, settings) {
-            SummaryActions(
-                show = { scope.launch { settings.setMailSummaries(true) } },
-                hide = { scope.launch { settings.setMailSummaries(false) } },
-                analyze = { summaryTarget(vm.state.value.thread?.messages.orEmpty())?.let { vm.reanalyze(it.id) } },
-                copy = { copy(it, false) },
+                showSummaries = { scope.launch { settings.setMailSummaries(it) } },
             )
         }
 
@@ -160,6 +149,7 @@ fun ThreadScreen(route: Route.Thread) {
     val target = replyTarget(messages, state.expanded, route.focusMessageId)
     PageScaffold(
         title = "",
+        subtitle = if (messages.size > 1) pluralStringResource(R.plurals.reader_message_count, messages.size, messages.size) else "",
         onBack = rememberPop(),
         largeTitle = false,
         style = PageStyle.Plain,
@@ -185,7 +175,7 @@ fun ThreadScreen(route: Route.Thread) {
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
             when {
-                thread != null -> Arriving(route.threadId) { Conversation(state, route.focusMessageId, padding, vm, actions, summary) }
+                thread != null -> Arriving(route.threadId) { Conversation(state, route.focusMessageId, padding, vm, actions) }
                 state.loading -> LoadingSoon(Modifier.padding(padding))
                 state.notFound -> EmptyState(stringResource(R.string.reader_not_found), Modifier.padding(padding))
                 else -> ErrorState(state.error?.userMessage().orEmpty(), onRetry = { vm.refresh() }, modifier = Modifier.padding(padding))
@@ -277,7 +267,6 @@ private fun Conversation(
     padding: PaddingValues,
     vm: ThreadViewModel,
     actions: ScreenActions,
-    summary: SummaryActions,
 ) {
     val thread = state.thread ?: return
     val focus = remember { BringIntoViewRequester() }
@@ -294,12 +283,6 @@ private fun Conversation(
     }
     val several = thread.messages.size > 1
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
-        ConversationHead(
-            messages = thread.messages,
-            shown = state.showSummaries,
-            working = thread.messages.any { it.id in state.reanalyzing },
-            actions = summary,
-        )
         if (several) SubjectLine(thread.subject, thread.threadId, Modifier.padding(top = 4.dp, bottom = 8.dp))
         thread.messages.forEachIndexed { index, message ->
             key(message.id) {
@@ -313,6 +296,8 @@ private fun Conversation(
                     imagesAllowed = state.loadsRemoteImages(message),
                     showOriginal = message.id in state.showOriginal,
                     translating = message.id in state.translating,
+                    summarizing = message.id in state.reanalyzing,
+                    showSummary = state.showSummaries,
                     downloading = state.downloading,
                     vm = vm,
                     screen = actions,
