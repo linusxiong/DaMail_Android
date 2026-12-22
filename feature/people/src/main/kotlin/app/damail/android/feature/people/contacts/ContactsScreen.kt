@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.model.ContactRow
 import app.damail.android.core.model.MailView
 import app.damail.android.core.ui.component.AppBottomSheet
+import app.damail.android.core.ui.component.AppDialog
 import app.damail.android.core.ui.component.GroupCard
 import app.damail.android.core.ui.component.GroupRow
 import app.damail.android.core.ui.component.GroupSwitchRow
@@ -79,7 +80,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as UiR
 
@@ -376,9 +376,8 @@ private fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit) {
 @Composable
 private fun AliasDialog(contact: ContactRow?, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by remember(contact?.address) { mutableStateOf(contact?.alias.orEmpty()) }
-    OverlayDialog(
+    AppDialog(
         show = contact != null,
-        backgroundColor = groupColor(),
         title = stringResource(R.string.people_alias),
         onDismissRequest = onDismiss,
     ) {

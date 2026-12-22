@@ -34,12 +34,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.model.ReportKind
 import app.damail.android.core.model.ReportSummary
+import app.damail.android.core.ui.component.AppDialog
 import app.damail.android.core.ui.component.PageMargin
 import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.component.PageStyle
 import app.damail.android.core.ui.component.PullRefresh
 import app.damail.android.core.ui.component.RowChevron
-import app.damail.android.core.ui.component.groupColor
 import app.damail.android.core.ui.component.rowDivider
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.Route
@@ -60,7 +60,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as UiR
 
@@ -216,9 +215,8 @@ private fun GenerateDialog(show: Boolean, generating: Boolean, onDismiss: () -> 
     var kind by remember { mutableIntStateOf(0) }
     var current by remember { mutableIntStateOf(0) }
     val daily = kind == 0
-    OverlayDialog(
+    AppDialog(
         show = show,
-        backgroundColor = groupColor(),
         title = stringResource(R.string.home_generate),
         onDismissRequest = { if (!generating) onDismiss() },
     ) {

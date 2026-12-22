@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.damail.android.core.ui.component.AppDialog
 import app.damail.android.core.ui.component.PageMargin
 import com.mohamedrejeb.richeditor.model.RichTextState
 import com.mohamedrejeb.richeditor.ui.BasicRichTextEditor
@@ -49,7 +50,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as CoreR
 
@@ -199,7 +199,7 @@ internal fun LinkDialog(show: Boolean, rich: RichTextState, onDismiss: () -> Uni
     var label by rememberSaveable(show) { mutableStateOf("") }
     val editing = show && rich.isLink
     val selecting = show && !rich.selection.collapsed
-    OverlayDialog(show = show, title = stringResource(R.string.compose_link_insert), onDismissRequest = onDismiss) {
+    AppDialog(show = show, title = stringResource(R.string.compose_link_insert), onDismissRequest = onDismiss) {
         TextField(
             value = url,
             onValueChange = { url = it },

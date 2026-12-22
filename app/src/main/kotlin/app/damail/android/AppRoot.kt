@@ -48,14 +48,21 @@ fun AppRoot(pendingRoute: MutableStateFlow<Route?>) {
     }
 }
 
+private const val MAX_SAVED_ORDER = 300
+
 @Composable
 private fun SignedInApp(pendingRoute: MutableStateFlow<Route?>) {
     // Like Mail on iOS: the app opens in the inbox, and going back from it leads to the mailbox list (the tabs).
     val backStack = rememberNavBackStack<Route>(Route.Main, Route.Mailbox(MailFilter()))
     // Kept across activity recreation (dark mode, rotation, font size), like the back stack itself.
     val savedTab = rememberSaveable { mutableStateOf(MainTab.Mail) }
-    val navigator = remember(backStack) { Navigator(backStack, savedTab.value) }
+    val savedOrder = rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    val navigator = remember(backStack) { Navigator(backStack, savedTab.value, savedOrder.value) }
     LaunchedEffect(navigator) { snapshotFlow { navigator.tab }.collect { savedTab.value = it } }
+    LaunchedEffect(navigator) {
+        // Bounded: it goes into the saved instance state, which has a small size limit.
+        snapshotFlow { navigator.threadOrder }.collect { savedOrder.value = ArrayList(it.take(MAX_SAVED_ORDER)) }
+    }
     val pending by pendingRoute.collectAsStateWithLifecycle()
     LaunchedEffect(pending) {
         pending?.let {

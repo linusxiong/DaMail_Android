@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.data.drafts.draftRepository
+import app.damail.android.core.ui.component.AppDialog
 import app.damail.android.core.ui.component.EmptyState
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
@@ -46,7 +47,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as CoreR
 
@@ -187,7 +187,7 @@ private fun sectionTitle(kind: SectionKind): String = stringResource(
 
 @Composable
 private fun DeleteDialog(id: Long?, sent: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    OverlayDialog(
+    AppDialog(
         show = id != null,
         title = stringResource(if (sent) R.string.outbox_delete_sent_title else R.string.outbox_delete_title),
         summary = if (sent) stringResource(R.string.outbox_delete_sent_message) else null,
@@ -209,7 +209,7 @@ private fun DeleteDialog(id: Long?, sent: Boolean, onDismiss: () -> Unit, onConf
 @Composable
 private fun RejectDialog(id: Long?, onDismiss: () -> Unit, onConfirm: (String?) -> Unit) {
     var note by rememberSaveable(id) { mutableStateOf("") }
-    OverlayDialog(show = id != null, title = stringResource(R.string.outbox_reject_title), onDismissRequest = onDismiss) {
+    AppDialog(show = id != null, title = stringResource(R.string.outbox_reject_title), onDismissRequest = onDismiss) {
         TextField(
             value = note,
             onValueChange = { note = it },

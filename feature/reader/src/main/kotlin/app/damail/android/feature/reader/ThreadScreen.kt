@@ -246,7 +246,7 @@ private fun RowScope.ThreadToolbar(
         GlassGroupIcon(DamailIcons.Reply, stringResource(R.string.reader_reply), onReply, slot)
     }
     Spacer(Modifier.weight(1f))
-    GlassIconButton(DamailIcons.Pencil, stringResource(R.string.reader_new_mail), onCompose, size = GlassDefaults.ToolbarButton)
+    GlassIconButton(DamailIcons.Edit, stringResource(R.string.reader_new_mail), onCompose, size = GlassDefaults.ToolbarButton)
 }
 
 /** Four of these, the compose button and the margins still fit a 320 dp wide window. */

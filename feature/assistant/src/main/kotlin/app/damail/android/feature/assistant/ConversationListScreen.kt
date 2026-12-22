@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import app.damail.android.core.model.AssistantConversationSummary
+import app.damail.android.core.ui.component.AppDialog
 import app.damail.android.core.ui.component.EmptyState
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
@@ -71,7 +72,6 @@ import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.popup.OverlayDropdownPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.Duration
@@ -370,7 +370,7 @@ private fun RowMenu(
 @Composable
 internal fun RenameDialog(show: Boolean, current: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var title by remember(current, show) { mutableStateOf(current) }
-    OverlayDialog(show = show, title = stringResource(R.string.assistant_rename_title), onDismissRequest = onDismiss) {
+    AppDialog(show = show, title = stringResource(R.string.assistant_rename_title), onDismissRequest = onDismiss) {
         TextField(
             value = title,
             onValueChange = { title = it.take(MAX_TITLE) },
@@ -398,7 +398,7 @@ internal fun RenameDialog(show: Boolean, current: String, onConfirm: (String) ->
 
 @Composable
 internal fun DeleteDialog(show: Boolean, title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    OverlayDialog(show = show, title = stringResource(R.string.assistant_delete_title), summary = title, onDismissRequest = onDismiss) {
+    AppDialog(show = show, title = stringResource(R.string.assistant_delete_title), summary = title, onDismissRequest = onDismiss) {
         Row(horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(text = stringResource(CoreR.string.common_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(20.dp))

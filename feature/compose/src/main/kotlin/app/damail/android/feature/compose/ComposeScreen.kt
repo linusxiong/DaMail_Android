@@ -32,6 +32,7 @@ import app.damail.android.core.model.Address
 import app.damail.android.core.model.DraftStatus
 import app.damail.android.core.network.api.PeopleApi
 import app.damail.android.core.network.apiCall
+import app.damail.android.core.ui.component.AppDialog
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.PageScaffold
@@ -56,7 +57,6 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.Instant
 import java.time.ZoneId
@@ -363,7 +363,7 @@ internal fun isScheduled(sendAt: String?): Boolean {
 
 @Composable
 private fun DeleteDialog(show: Boolean, sent: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    OverlayDialog(
+    AppDialog(
         show = show,
         title = stringResource(if (sent) R.string.compose_delete_sent_title else R.string.compose_delete_title),
         summary = if (sent) stringResource(R.string.compose_delete_sent_message) else null,
@@ -376,7 +376,7 @@ private fun DeleteDialog(show: Boolean, sent: Boolean, onDismiss: () -> Unit, on
 @Composable
 private fun RejectDialog(show: Boolean, onDismiss: () -> Unit, onConfirm: (String?) -> Unit) {
     var note by rememberSaveable { mutableStateOf("") }
-    OverlayDialog(show = show, title = stringResource(R.string.compose_reject_title), onDismissRequest = onDismiss) {
+    AppDialog(show = show, title = stringResource(R.string.compose_reject_title), onDismissRequest = onDismiss) {
         TextField(
             value = note,
             onValueChange = { note = it },
@@ -389,7 +389,7 @@ private fun RejectDialog(show: Boolean, onDismiss: () -> Unit, onConfirm: (Strin
 
 @Composable
 private fun SwitchToRichDialog(show: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    OverlayDialog(
+    AppDialog(
         show = show,
         title = stringResource(R.string.compose_switch_rich_title),
         summary = stringResource(R.string.compose_switch_rich_message),

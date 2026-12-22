@@ -40,12 +40,12 @@ import app.damail.android.core.model.MailView
 import app.damail.android.core.model.SubscriptionFilter
 import app.damail.android.core.model.SubscriptionMethod
 import app.damail.android.core.model.SubscriptionRow
+import app.damail.android.core.ui.component.AppDialog
 import app.damail.android.core.ui.component.PageMargin
 import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.component.PageStyle
 import app.damail.android.core.ui.component.PullRefresh
 import app.damail.android.core.ui.component.SenderAvatar
-import app.damail.android.core.ui.component.groupColor
 import app.damail.android.core.ui.component.rowDivider
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.MailFilter
@@ -74,7 +74,6 @@ import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.SnackbarResult
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.net.URI
 import app.damail.android.core.ui.R as UiR
@@ -369,9 +368,8 @@ private fun ConfirmDialog(row: SubscriptionRow?, labels: MethodLabels, onDismiss
     if (row != null) shown[0] = row
     val current = row ?: shown[0]
     val isLink = current?.method == SubscriptionMethod.Link
-    OverlayDialog(
+    AppDialog(
         show = row != null,
-        backgroundColor = groupColor(),
         title = stringResource(R.string.people_confirm_title, current?.let { it.name.ifBlank { it.address.orEmpty() } }.orEmpty()),
         // How it is done, and for a web unsubscribe where it goes, before opening it.
         summary =

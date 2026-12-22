@@ -30,13 +30,13 @@ import app.damail.android.core.model.AnalyticsPoint
 import app.damail.android.core.model.MailView
 import app.damail.android.core.model.Report
 import app.damail.android.core.model.ReportKind
+import app.damail.android.core.ui.component.AppDialog
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
 import app.damail.android.core.ui.component.PageMargin
 import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.component.PageStyle
 import app.damail.android.core.ui.component.PullRefresh
-import app.damail.android.core.ui.component.groupColor
 import app.damail.android.core.ui.component.rowDivider
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.MailFilter
@@ -66,7 +66,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.LocalDate
 import app.damail.android.core.ui.R as UiR
@@ -142,9 +141,8 @@ internal fun ReportDetailContent(
             }
         }
     }
-    OverlayDialog(
+    AppDialog(
         show = confirmDelete,
-        backgroundColor = groupColor(),
         title = stringResource(
             R.string.home_delete_title,
         ),

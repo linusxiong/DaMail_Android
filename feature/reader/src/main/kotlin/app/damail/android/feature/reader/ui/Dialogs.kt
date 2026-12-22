@@ -19,13 +19,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.damail.android.core.ui.component.AppDialog
 import app.damail.android.feature.reader.R
 import app.damail.android.feature.reader.security.LinkRisk
 import app.damail.android.feature.reader.security.LinkWarning
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as UiR
 
@@ -41,12 +41,10 @@ internal fun ConfirmDialog(
     summary: String? = null,
     content: @Composable () -> Unit = {},
 ) {
-    OverlayDialog(
+    AppDialog(
         show = show,
         title = title,
         summary = summary,
-        // miuix's own color is black in the dark theme: on the dimmed page the dialog would have no edge.
-        backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
         onDismissRequest = onDismiss,
     ) {
         Column {
