@@ -2,10 +2,12 @@ package app.damail.android.feature.reader.security
 
 import app.damail.android.core.model.MessageSecurity
 import app.damail.android.core.model.Risk
+import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Why the app asks before opening a link, and what to show in the confirmation (port of web `lib/securityLink.ts`). */
+@Serializable
 data class LinkWarning(
     /** The address the link points to, as the server recorded it (or as parsed when it did not list the link). */
     val href: String,

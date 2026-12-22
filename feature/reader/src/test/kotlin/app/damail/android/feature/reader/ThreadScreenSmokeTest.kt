@@ -4,12 +4,14 @@ import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import app.damail.android.core.data.AppGraph
 import app.damail.android.core.data.session.Session
@@ -48,11 +50,21 @@ import java.util.concurrent.TimeUnit
 class ThreadScreenSmokeTest {
     private companion object {
         const val TIMEOUT = 15_000L
+        val ACTION = Regex(""""action":"(\w+)"""")
+        val IDS = Regex(""""ids":\[([\d,]*)]""")
+        const val FOLDERS =
+            """[{"id":1,"accountId":1,"path":"INBOX","name":"INBOX","specialUse":"\\Inbox"},""" +
+                """{"id":2,"accountId":1,"path":"Work","name":"Work"},""" +
+                """{"id":3,"accountId":1,"path":"Trash","name":"Trash","specialUse":"\\Trash"}]"""
     }
 
     @get:Rule val compose = createComposeRule()
+    private val restoring = StateRestorationTester(compose)
     private val server = MockWebServer()
     private val requests = mutableListOf<String>()
+
+    /** Batch actions with the messages they were for. */
+    private val actions = mutableListOf<Pair<String, String>>()
 
     /** Threads are answered once this is open. */
     private val answer = CountDownLatch(1)
@@ -65,9 +77,17 @@ class ThreadScreenSmokeTest {
         server.dispatcher =
             object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
-                    synchronized(requests) { requests += "${request.method} ${request.url.encodedPath}" }
+                    val content = request.body?.utf8().orEmpty()
+                    synchronized(requests) {
+                        requests += "${request.method} ${request.url.encodedPath}"
+                        ACTION.find(content)?.let { actions += it.groupValues[1] to IDS.find(content)?.groupValues?.get(1).orEmpty() }
+                    }
                     if (request.url.encodedPath.startsWith("/api/v1/threads/")) answer.await(TIMEOUT, TimeUnit.MILLISECONDS)
-                    val json = if (request.url.encodedPath.startsWith("/api/v1/threads/")) body else """{"updated":1}"""
+                    val json = when {
+                        request.url.encodedPath.startsWith("/api/v1/threads/") -> body
+                        request.url.encodedPath == "/api/v1/folders" -> FOLDERS
+                        else -> """{"updated":1}"""
+                    }
                     return MockResponse.Builder().addHeader("Content-Type", "application/json").body(json).build()
                 }
             }
@@ -90,12 +110,26 @@ class ThreadScreenSmokeTest {
         val navigator = Navigator(NavBackStack().also { it.add(Route.Main) })
         navigator.push(Route.Thread("t1"))
         navigator.threadOrder = order
-        compose.setContent {
+        restoring.setContent {
             CompositionLocalProvider(LocalAppGraph provides graph, LocalNavigator provides navigator) {
                 DamailTheme { ThreadScreen(Route.Thread("t1")) }
             }
         }
         return navigator
+    }
+
+    /** Everything the page did to mail, except that opening it marks it as read. */
+    private fun done() = synchronized(requests) { actions.filter { it.first != "read" } }
+
+    private fun openPanel() {
+        compose.onNodeWithContentDescription("Reply").performClick()
+        waitForText("Forward")
+    }
+
+    private fun assertAsks(title: String) {
+        waitForText(title)
+        compose.waitForIdle()
+        assertEquals("nothing happens before the answer", emptyList<Pair<String, String>>(), done())
     }
 
     private fun requested(path: String) = synchronized(requests) { path in requests }
@@ -186,15 +220,88 @@ class ThreadScreenSmokeTest {
     @Test fun `deleting goes on to the next conversation and takes this one out of the order`() {
         val navigator = show(order = listOf("t0", "t1", "t2"))
         compose.onNodeWithContentDescription("Delete").performClick()
+        assertAsks("Delete 2 emails in this conversation?")
+        assertEquals(Route.Thread("t1"), navigator.current())
+        compose.onNodeWithText("Delete").performClick()
         await("the next conversation") { navigator.current() == Route.Thread("t2") }
         assertEquals(listOf("t0", "t2"), navigator.threadOrder)
         assertEquals(2, navigator.backStack.size)
+        assertEquals(listOf("trash" to "1,2"), done())
     }
 
     @Test fun `deleting the last one of the list, or without a list, goes back`() {
         val navigator = show(order = listOf("t0", "t1"))
         compose.onNodeWithContentDescription("Delete").performClick()
+        waitForText("Delete 2 emails in this conversation?")
+        compose.onNodeWithText("Delete").performClick()
         await("the list") { navigator.current() == Route.Main }
         assertEquals(1, navigator.backStack.size)
+    }
+
+    @Test fun `cancelling a delete leaves everything as it was`() {
+        val navigator = show(order = listOf("t0", "t1", "t2"))
+        compose.onNodeWithContentDescription("Delete").performClick()
+        assertAsks("Delete 2 emails in this conversation?")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Delete 2 emails in this conversation?").assertDoesNotExist()
+        assertEquals(emptyList<Pair<String, String>>(), done())
+        assertEquals(Route.Thread("t1"), navigator.current())
+    }
+
+    @Test fun `the question is still there after a rotation`() {
+        show()
+        compose.onNodeWithContentDescription("Delete").performClick()
+        assertAsks("Delete 2 emails in this conversation?")
+        restoring.emulateSavedInstanceStateRestore()
+        assertAsks("Delete 2 emails in this conversation?")
+        compose.onNodeWithText("Delete").performClick()
+        await("the delete") { done() == listOf("trash" to "1,2") }
+    }
+
+    @Test fun `delete in the panel is about one message and says so`() {
+        val navigator = show()
+        openPanel()
+        compose.onNodeWithText("Delete").performClick()
+        assertAsks("Delete this email?")
+        // The panel is gone, so this is the alert's.
+        compose.onNodeWithText("Forward").assertDoesNotExist()
+        compose.onNodeWithText("Delete").performClick()
+        await("the delete") { done() == listOf("trash" to "2") }
+        assertEquals("the other message is still here", Route.Thread("t1"), navigator.current())
+    }
+
+    @Test fun `junk asks, for the message and for the conversation`() {
+        show()
+        openPanel()
+        compose.onNodeWithText("Move to Junk").performScrollTo().performClick()
+        assertAsks("Move this email to Junk?")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        openPanel()
+        compose.onNodeWithText("Move conversation to Junk").performScrollTo().performClick()
+        assertAsks("Move 2 emails in this conversation to Junk?")
+        compose.onNodeWithText("Move to Junk").performClick()
+        await("the move") { done() == listOf("junk" to "1,2") }
+    }
+
+    @Test fun `moving to a folder happens at once, moving to Trash asks`() {
+        show()
+        compose.onNodeWithContentDescription("Move to mailbox…").performClick()
+        waitForText("Work")
+        compose.onNodeWithText("Trash").performClick()
+        assertAsks("Delete 2 emails in this conversation?")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Move to mailbox…").performClick()
+        waitForText("Work")
+        compose.onNodeWithText("Work").performClick()
+        await("the move") { done() == listOf("move" to "1,2") }
+    }
+
+    @Test fun `archiving happens at once`() {
+        show()
+        compose.onNodeWithContentDescription("Archive").performClick()
+        await("the archive") { done() == listOf("archive" to "1,2") }
     }
 }

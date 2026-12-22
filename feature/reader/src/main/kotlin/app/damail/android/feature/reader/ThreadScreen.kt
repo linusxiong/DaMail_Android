@@ -26,6 +26,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
@@ -118,6 +119,7 @@ fun ThreadScreen(route: Route.Thread, depth: () -> Float = { 0f }) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val overlay = remember { OverlayState<Overlay>() }
+    val question = rememberSaveable(saver = QuestionSaver) { OverlayState<Question>() }
     val panel = remember { OverlayState<MessageDetail>() }
     val copiedText = stringResource(UiR.string.common_copied)
     val copy = rememberCopier { scope.launch { snackbar.showSnackbar(copiedText) } }
@@ -125,14 +127,14 @@ fun ThreadScreen(route: Route.Thread, depth: () -> Float = { 0f }) {
     val settings = LocalAppGraph.current.settingsStore
 
     val actions =
-        remember(navigator, context, copy, settings) {
+        remember(navigator, context, copy, settings, question) {
             ScreenActions(
                 openLink = { message, url ->
-                    handleLink(message, url, navigator::push, { overlay.show(Overlay.RiskyLink(it)) }, context::openUrl)
+                    handleLink(message, url, navigator::push, { question.show(Question.RiskyLink(it)) }, context::openUrl)
                 },
                 requestImages = { message ->
                     if (message.security?.verdict == Risk.Dangerous) {
-                        overlay.show(Overlay.RemoteImages(message.id))
+                        question.show(Question.RemoteImages(message.id))
                     } else {
                         vm.allowImages(message.id)
                     }
@@ -171,7 +173,7 @@ fun ThreadScreen(route: Route.Thread, depth: () -> Float = { 0f }) {
                 ThreadToolbar(
                     messages = messages,
                     enabled = !state.working,
-                    onDelete = { if (messages.isGone()) overlay.show(Overlay.Purge(null)) else vm.trash() },
+                    onDelete = { question.remove(vm, if (messages.isGone()) Removal.Kind.Purge else Removal.Kind.Trash, null) },
                     onArchive = vm::archive,
                     onMove = { if (target != null) overlay.show(Overlay.Folders(null)) },
                     onReply = { target?.let(panel::show) },
@@ -196,9 +198,10 @@ fun ThreadScreen(route: Route.Thread, depth: () -> Float = { 0f }) {
             // Inside the scaffold content: miuix overlays render in the nearest Scaffold's popup host;
             // outside it (as a sibling) dialogs silently never appear (docs/mistakes.md).
             ThreadPanel(panel, state, onAction = { message, action ->
-                perform(action, message, route.threadId, vm, navigator, overlay::show)
+                perform(action, message, route.threadId, vm, navigator, overlay, question)
             })
-            ThreadOverlays(overlay, state, vm, navigator::push, context::openUrl, copy)
+            ThreadOverlays(overlay, state, vm, question, navigator::push, copy)
+            ThreadQuestions(question, state, vm, context::openUrl)
         }
     }
 }
@@ -513,7 +516,8 @@ private fun perform(
     threadId: String,
     vm: ThreadViewModel,
     navigator: Navigator,
-    show: (Overlay) -> Unit,
+    overlay: OverlayState<Overlay>,
+    question: OverlayState<Question>,
 ) {
     val id = message.id
     fun compose(mode: ComposeMode) = navigator.push(Route.Compose(mode = mode, sourceMessageId = id))
@@ -521,28 +525,28 @@ private fun perform(
         PanelAction.Reply -> compose(ComposeMode.Reply)
         PanelAction.ReplyAll -> compose(ComposeMode.ReplyAll)
         PanelAction.Forward -> compose(ComposeMode.Forward)
-        PanelAction.Delete -> if (message.inTrash) show(Overlay.Purge(message)) else vm.trashMessage(id)
-        PanelAction.Remind -> show(Overlay.FollowUp(message))
+        PanelAction.Delete -> question.remove(vm, if (message.inTrash) Removal.Kind.Purge else Removal.Kind.Trash, id)
+        PanelAction.Remind -> overlay.show(Overlay.FollowUp(message))
         PanelAction.Flag -> vm.setStarred(id, true)
         PanelAction.Unflag -> vm.setStarred(id, false)
         PanelAction.MarkUnread -> vm.setRead(id, false)
         PanelAction.MarkRead -> vm.setRead(id, true)
-        PanelAction.Move -> show(Overlay.Folders(message))
+        PanelAction.Move -> overlay.show(Overlay.Folders(message))
         PanelAction.Archive -> vm.archiveMessage(id)
-        PanelAction.Junk -> vm.junkMessage(id)
+        PanelAction.Junk -> question.remove(vm, Removal.Kind.Junk, id)
         PanelAction.NotJunk -> vm.notJunkMessage(id)
-        PanelAction.JunkThread -> vm.junk()
+        PanelAction.JunkThread -> question.remove(vm, Removal.Kind.Junk, null)
         PanelAction.NotJunkThread -> vm.notJunk()
         PanelAction.Translate -> vm.translate(id)
         PanelAction.TranslateAgain -> vm.translate(id, force = true)
         PanelAction.ShowOriginal, PanelAction.ShowTranslation -> vm.toggleOriginal(id)
-        PanelAction.Labels -> show(Overlay.Labels(message))
+        PanelAction.Labels -> overlay.show(Overlay.Labels(message))
         PanelAction.Reanalyze -> vm.reanalyze(id)
         PanelAction.DismissNeedsReply -> vm.setReplyDismissed(id, true)
         PanelAction.RestoreNeedsReply -> vm.setReplyDismissed(id, false)
         PanelAction.AskAi -> navigator.push(Route.AssistantChat(contextThreadId = threadId))
         PanelAction.SearchSender -> navigator.push(searchRoute("from", message.from.address.orEmpty()))
-        PanelAction.Unsubscribe -> show(Overlay.Unsubscribe(message))
+        PanelAction.Unsubscribe -> question.show(Question.Unsubscribe(id))
         PanelAction.Source -> navigator.push(Route.MessageSource(id))
         PanelAction.ExpandAll -> vm.setAllExpanded(true)
         PanelAction.CollapseAll -> vm.setAllExpanded(false)

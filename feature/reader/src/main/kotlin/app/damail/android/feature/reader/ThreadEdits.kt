@@ -54,8 +54,8 @@ internal val MessageDetail.isOwn: Boolean
     get() = folderSpecialUse == SENT || (!from.address.isNullOrBlank() && from.address.equals(accountEmail, ignoreCase = true))
 
 private const val INBOX = "\\Inbox"
-private const val JUNK = "\\Junk"
-private const val TRASH = "\\Trash"
+internal const val JUNK = "\\Junk"
+internal const val TRASH = "\\Trash"
 private const val SENT = "\\Sent"
 
 private val FOLDER_ORDER = listOf("\\Inbox", "\\Sent", "\\Drafts", "\\Archive", "\\All", "\\Flagged", "\\Junk", "\\Trash")
