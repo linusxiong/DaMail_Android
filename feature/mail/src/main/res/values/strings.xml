@@ -4,7 +4,7 @@
     <string name="mail_view_inbox">Inbox</string>
     <string name="mail_view_important">Important</string>
     <string name="mail_view_unread">Unread</string>
-    <string name="mail_view_starred">Starred</string>
+    <string name="mail_view_starred">Flagged</string>
     <string name="mail_view_sent">Sent</string>
     <string name="mail_view_junk">Junk</string>
     <string name="mail_view_risky">Risky</string>
@@ -23,10 +23,7 @@
     <string name="mail_folder_junk">Junk</string>
     <string name="mail_folder_archive">Archive</string>
     <string name="mail_folder_all">All mail</string>
-    <string name="mail_folder_flagged">Starred</string>
-    <string name="mail_drawer_open">Menu</string>
-    <string name="mail_drawer_close">Close menu</string>
-    <string name="mail_drawer_title" translatable="false">DaMail</string>
+    <string name="mail_folder_flagged">Flagged</string>
     <string name="mail_compose">Compose</string>
 
     <!-- rows -->
@@ -163,4 +160,21 @@
     <string name="mail_priority_high">High</string>
     <string name="mail_priority_normal">Normal</string>
     <string name="mail_priority_low">Low</string>
+
+    <!-- mailboxes page -->
+    <string name="mail_all_inboxes">All Inboxes</string>
+    <string name="mail_outbox">Drafts &amp; Outbox</string>
+    <string name="mail_edit">Edit</string>
+    <string name="mail_sync_failed">Sync failed</string>
+    <string name="mail_updating">Syncing…</string>
+    <string name="mail_updated_now">Updated just now</string>
+    <plurals name="mail_updated_minutes">
+        <item quantity="one">Updated %1$d minute ago</item>
+        <item quantity="other">Updated %1$d minutes ago</item>
+    </plurals>
+    <plurals name="mail_updated_hours">
+        <item quantity="one">Updated %1$d hour ago</item>
+        <item quantity="other">Updated %1$d hours ago</item>
+    </plurals>
+    <string name="mail_updated_on">Updated %1$s</string>
 </resources>

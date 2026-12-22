@@ -4,12 +4,12 @@
     <string name="mail_view_inbox">收件箱</string>
     <string name="mail_view_important">重要</string>
     <string name="mail_view_unread">未读</string>
-    <string name="mail_view_starred">星标</string>
+    <string name="mail_view_starred">旗标</string>
     <string name="mail_view_sent">已发送</string>
     <string name="mail_view_junk">垃圾邮件</string>
     <string name="mail_view_risky">风险邮件</string>
-    <string name="mail_view_waiting">等回复</string>
-    <string name="mail_view_all">全部邮件</string>
+    <string name="mail_view_waiting">等待回复</string>
+    <string name="mail_view_all">所有邮件</string>
     <string name="mail_section_categories">分类</string>
     <string name="mail_section_labels">标签</string>
     <string name="mail_section_accounts">邮箱</string>
@@ -23,9 +23,7 @@
     <string name="mail_folder_junk">垃圾邮件</string>
     <string name="mail_folder_archive">归档</string>
     <string name="mail_folder_all">所有邮件</string>
-    <string name="mail_folder_flagged">星标</string>
-    <string name="mail_drawer_open">菜单</string>
-    <string name="mail_drawer_close">关闭菜单</string>
+    <string name="mail_folder_flagged">旗标</string>
     <string name="mail_compose">写邮件</string>
 
     <!-- rows -->
@@ -152,4 +150,19 @@
     <string name="mail_priority_high">高</string>
     <string name="mail_priority_normal">普通</string>
     <string name="mail_priority_low">低</string>
+
+    <!-- mailboxes page -->
+    <string name="mail_all_inboxes">所有收件箱</string>
+    <string name="mail_outbox">草稿与待发送</string>
+    <string name="mail_edit">编辑</string>
+    <string name="mail_sync_failed">同步失败</string>
+    <string name="mail_updating">正在同步…</string>
+    <string name="mail_updated_now">刚刚更新</string>
+    <plurals name="mail_updated_minutes">
+        <item quantity="other">%1$d 分钟前更新</item>
+    </plurals>
+    <plurals name="mail_updated_hours">
+        <item quantity="other">%1$d 小时前更新</item>
+    </plurals>
+    <string name="mail_updated_on">更新于 %1$s</string>
 </resources>
