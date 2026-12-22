@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.data.drafts.draftRepository
+import app.damail.android.core.ui.component.AlertTextField
 import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.core.ui.component.EmptyState
 import app.damail.android.core.ui.component.ErrorState
@@ -46,7 +47,6 @@ import app.damail.android.core.ui.util.userMessage
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as CoreR
 
@@ -207,11 +207,6 @@ private fun RejectDialog(id: Long?, onDismiss: () -> Unit, onConfirm: (String?) 
         onDismissRequest = onDismiss,
         destructive = true,
     ) {
-        TextField(
-            value = note,
-            onValueChange = { note = it },
-            label = stringResource(R.string.outbox_reject_note),
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-        )
+        AlertTextField(note, { note = it }, stringResource(R.string.outbox_reject_note), singleLine = false)
     }
 }

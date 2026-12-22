@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.damail.android.core.ui.component.AlertTextField
 import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.core.ui.component.PageMargin
 import com.mohamedrejeb.richeditor.model.RichTextState
@@ -49,7 +50,6 @@ import kotlinx.coroutines.flow.debounce
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as CoreR
 
@@ -222,22 +222,14 @@ internal fun LinkDialog(show: Boolean, rich: RichTextState, onDismiss: () -> Uni
             onDismiss()
         },
     ) {
-        TextField(
+        AlertTextField(
             value = url,
             onValueChange = { url = it },
-            label = stringResource(R.string.compose_link_url),
-            singleLine = true,
+            placeholder = stringResource(R.string.compose_link_url),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         )
         if (!editing && !selecting) {
-            TextField(
-                value = label,
-                onValueChange = { label = it },
-                label = stringResource(R.string.compose_link_text),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            )
+            AlertTextField(label, { label = it }, stringResource(R.string.compose_link_text), autoFocus = false)
         }
     }
 }

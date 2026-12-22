@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import app.damail.android.core.model.AssistantConversationSummary
+import app.damail.android.core.ui.component.AlertTextField
 import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.core.ui.component.EmptyState
 import app.damail.android.core.ui.component.ErrorState
@@ -71,7 +72,6 @@ import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.popup.OverlayDropdownPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.Duration
@@ -381,14 +381,7 @@ internal fun RenameDialog(show: Boolean, current: String, onConfirm: (String) ->
         },
         onDismissRequest = onDismiss,
     ) {
-        TextField(
-            value = title,
-            onValueChange = { title = it.take(MAX_TITLE) },
-            label = stringResource(R.string.assistant_conversation_title),
-            useLabelAsPlaceholder = true,
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-        )
+        AlertTextField(title, { title = it.take(MAX_TITLE) }, stringResource(R.string.assistant_conversation_title))
     }
 }
 

@@ -32,6 +32,7 @@ import app.damail.android.core.model.Address
 import app.damail.android.core.model.DraftStatus
 import app.damail.android.core.network.api.PeopleApi
 import app.damail.android.core.network.apiCall
+import app.damail.android.core.ui.component.AlertTextField
 import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.core.ui.component.ErrorState
 import app.damail.android.core.ui.component.LoadingState
@@ -56,7 +57,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.Instant
 import java.time.ZoneId
@@ -383,12 +383,7 @@ private fun RejectDialog(show: Boolean, onDismiss: () -> Unit, onConfirm: (Strin
         onDismissRequest = onDismiss,
         destructive = true,
     ) {
-        TextField(
-            value = note,
-            onValueChange = { note = it },
-            label = stringResource(R.string.compose_reject_note),
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-        )
+        AlertTextField(note, { note = it }, stringResource(R.string.compose_reject_note), singleLine = false)
     }
 }
 

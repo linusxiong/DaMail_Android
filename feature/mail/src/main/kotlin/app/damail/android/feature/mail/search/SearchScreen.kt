@@ -207,7 +207,12 @@ internal fun SearchScreen(scope: MailFilter) {
                     onRemoveCondition = { search(removeToken(ui.submitted, it.index)) },
                     onSearch = { if (aiMode) runAi() else search(input.text) },
                     onAi = { if (aiMode) leaveAi() else runAi() },
-                    onClear = ::clear,
+                    onClear = {
+                        clear()
+                        // Clearing is for typing something else.
+                        fieldFocus.requestFocus()
+                        keyboard?.show()
+                    },
                     onClose = {
                         leaveField()
                         pop()

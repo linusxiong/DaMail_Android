@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.damail.android.core.model.ContactRow
 import app.damail.android.core.model.MailView
+import app.damail.android.core.ui.component.AlertTextField
 import app.damail.android.core.ui.component.AppAlert
 import app.damail.android.core.ui.component.AppBottomSheet
 import app.damail.android.core.ui.component.GroupCard
@@ -79,7 +80,6 @@ import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import app.damail.android.core.ui.R as UiR
 
@@ -385,13 +385,6 @@ private fun AliasDialog(contact: ContactRow?, onDismiss: () -> Unit, onSave: (St
         onConfirm = { onSave(text) },
         onDismissRequest = onDismiss,
     ) {
-        TextField(
-            value = text,
-            onValueChange = { text = it.take(100) },
-            label = contact?.let { it.name ?: it.address }.orEmpty(),
-            useLabelAsPlaceholder = true,
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-        )
+        AlertTextField(text, { text = it.take(100) }, contact?.let { it.name ?: it.address }.orEmpty())
     }
 }

@@ -24,7 +24,7 @@
 - 有输入框的页面：`Modifier.consumeWindowInsets(padding).imePadding()` 放在 `verticalScroll` 之前。
 - 分组卡片用 `GroupedList.kt`：`GroupCard`（或懒列表里的 `GroupItem(first, last)`）、`GroupHeader`、`GroupRow`、`GroupSwitchRow`。圆角 24 dp，行高至少 52 dp，标题 17 sp，值在右侧灰字；分隔线从文字起点开始，最后一行没有。
   列表行的底色用 `LocalPageColor.current`，卡片色用 `groupColor()`，不写死主题色。
-- 对话框不直接用 miuix 的 `OverlayDialog`（它用页面色，深色下黑底叠黑页面没有边界）：一律用 `AppAlert`（居中小卡片、标题居中、两个等宽胶囊；删除类传 `destructive = true`，输入框等内容放 `content`）。弹出菜单用 `OverlayListPopup`；**底部弹层一律用 `AppBottomSheet`**（分组页底色、圆角 34 dp，里面放 `GroupCard`；它已补上导航栏高度，键盘弹出时不重复计算）。
+- 对话框不直接用 miuix 的 `OverlayDialog`（它用页面色，深色下黑底叠黑页面没有边界）：一律用 `AppAlert`（居中小卡片、标题居中、两个等宽胶囊；删除类传 `destructive = true`，其他内容放 `content`，输入框用 `AlertTextField`：深色下有自己的底色，键盘随对话框一起出现，光标在末尾）。弹出菜单用 `OverlayListPopup`；**底部弹层一律用 `AppBottomSheet`**（分组页底色、圆角 34 dp，里面放 `GroupCard`；它已补上导航栏高度，键盘弹出时不重复计算）。
 
 ## 导航
 - 主线是 邮箱 → 列表 → 邮件，逐级推入。冷启动的返回栈是 `[Main, Mailbox(收件箱)]`：打开就是收件箱，返回到「邮件」标签的根，也就是邮箱页。
