@@ -368,8 +368,11 @@ internal fun Arriving(threadId: String, depth: () -> Float, content: @Composable
 private val ArrivalSlide = 56.dp
 private const val ARRIVAL_STIFFNESS = 380f
 
-/** What may be missing of the way, as a share of it: a few pixels, for which both animations take their last 100 ms. */
-private const val AS_GOOD_AS = 0.01f
+/**
+ * What may be missing of the way, as a share of it. Both animations take their last 200 ms for it and move a dozen pixels
+ * a frame by then: the frame that the WebView costs does not show, and the body is there when the page comes to rest.
+ */
+private const val AS_GOOD_AS = 0.05f
 
 /** The spinner only when loading takes noticeably long: most conversations come from the cache or arrive at once. */
 @Composable
