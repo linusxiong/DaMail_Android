@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -47,6 +46,7 @@ import app.damail.android.core.ui.component.PageScaffold
 import app.damail.android.core.ui.component.PageStyle
 import app.damail.android.core.ui.component.PullRefresh
 import app.damail.android.core.ui.component.SenderAvatar
+import app.damail.android.core.ui.component.rememberLast
 import app.damail.android.core.ui.component.rowDivider
 import app.damail.android.core.ui.graphViewModel
 import app.damail.android.core.ui.navigation.MailFilter
@@ -69,15 +69,12 @@ import app.damail.android.feature.people.common.rememberListPadding
 import app.damail.android.feature.people.common.rememberOpen
 import app.damail.android.feature.people.common.rememberSnackbarState
 import kotlinx.coroutines.flow.Flow
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.SnackbarResult
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.net.URI
-import app.damail.android.core.ui.R as UiR
 
 @Composable
 internal fun SubscriptionsScreen() {
@@ -367,10 +364,7 @@ private fun UnsubscribeButton(enabled: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun ConfirmDialog(row: SubscriptionRow?, labels: MethodLabels, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    // Keep the last row while the dialog animates out.
-    val shown = remember { arrayOfNulls<SubscriptionRow>(1) }
-    if (row != null) shown[0] = row
-    val current = row ?: shown[0]
+    val current = rememberLast(row)
     val isLink = current?.method == SubscriptionMethod.Link
     AppAlert(
         show = row != null,
@@ -384,7 +378,8 @@ private fun ConfirmDialog(row: SubscriptionRow?, labels: MethodLabels, onDismiss
         confirmText = stringResource(if (isLink) R.string.people_open_page else R.string.people_unsubscribe),
         onConfirm = onConfirm,
         onDismissRequest = onDismiss,
-        destructive = true,
+        // Opening a page changes nothing yet; the others unsubscribe right away.
+        destructive = !isLink,
     )
 }
 
