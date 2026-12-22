@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.damail.android.core.model.ThreadSummary
 import app.damail.android.core.ui.component.PageMargin
 import app.damail.android.core.ui.component.glass.GlassIconButton
 import app.damail.android.core.ui.graphViewModel
@@ -49,11 +50,13 @@ import app.damail.android.core.ui.theme.DamailIcons
 import app.damail.android.feature.mail.R
 import app.damail.android.feature.mail.component.ConfirmDialog
 import app.damail.android.feature.mail.component.EventToasts
+import app.damail.android.feature.mail.component.MoveSheet
 import app.damail.android.feature.mail.component.RowCallbacks
 import app.damail.android.feature.mail.component.SelectionBar
 import app.damail.android.feature.mail.component.SelectionFacts
 import app.damail.android.feature.mail.component.ThreadListView
 import app.damail.android.feature.mail.component.filterTitle
+import app.damail.android.feature.mail.component.rememberRowTexts
 import app.damail.android.feature.mail.component.rememberSearchLang
 import app.damail.android.feature.mail.data.mailRepository
 import app.damail.android.feature.mail.list.RowAction
@@ -87,6 +90,9 @@ internal fun SearchScreen(scope: MailFilter) {
     }
     var focused by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf(false) }
+    // What the folder list is about: it still shows while the sheet closes and the selection is gone.
+    var toMove by remember { mutableStateOf(emptyList<ThreadSummary>()) }
     val fieldFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (!ui.showResults) fieldFocus.requestFocus() }
@@ -184,6 +190,10 @@ internal fun SearchScreen(scope: MailFilter) {
                     bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
                     onAction = { action -> if (action == RowAction.Delete) confirmDelete = true else vm.act(action) },
                     onSelectAll = vm::selectAll,
+                    onMove = {
+                        toMove = list.items.filter { it.threadId in list.selected }
+                        moving = true
+                    },
                 )
             } else {
                 SearchBottomBar(
@@ -225,7 +235,10 @@ internal fun SearchScreen(scope: MailFilter) {
                     AiResults(
                         state = ui.ai,
                         contentPadding = padding,
-                        onOpen = { navigator.push(Route.Thread(it)) },
+                        onOpen = { id ->
+                            navigator.threadOrder = (ui.ai as? AiState.Done)?.result?.items.orEmpty().map { it.threadId }.distinct()
+                            navigator.push(Route.Thread(id))
+                        },
                         onRetry = vm::retryAi,
                         onPlain = ::search,
                     )
@@ -242,6 +255,16 @@ internal fun SearchScreen(scope: MailFilter) {
         onConfirm = { vm.act(RowAction.Delete) },
         onDismiss = { confirmDelete = false },
     )
+    MoveSheet(
+        show = moving,
+        threads = toMove,
+        filter = list.filter,
+        nav = ui.nav,
+        texts = rememberRowTexts(),
+        onMove = { vm.move(it, toMove.mapTo(HashSet()) { t -> t.threadId }) },
+        onAction = { vm.act(it, toMove.mapTo(HashSet()) { t -> t.threadId }) },
+        onDismiss = { moving = false },
+    )
 }
 
 /** The only place that calls the shared thread list. */
@@ -252,13 +275,17 @@ private fun PlainResults(vm: SearchViewModel, ui: SearchUiState, selection: Stat
     val rowCallbacks =
         remember(vm, navigator, haptics) {
             RowCallbacks(
-                onOpen = { navigator.push(Route.Thread(it.threadId)) },
+                onOpen = { thread ->
+                    navigator.threadOrder = vm.state.value.list.items.map { it.threadId }
+                    navigator.push(Route.Thread(thread.threadId))
+                },
                 onToggle = vm::toggleSelect,
                 onLongPress = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     vm.toggleSelect(it)
                 },
                 onSwipe = { action, id -> vm.act(action, setOf(id)) },
+                onMove = { id, folderId -> vm.move(folderId, setOf(id)) },
             )
         }
     ThreadListView(

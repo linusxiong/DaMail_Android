@@ -53,10 +53,10 @@
     <string name="mail_select_all">全选</string>
     <string name="mail_select_none">取消全选</string>
     <string name="mail_mark">标记</string>
-    <string name="mail_action_move">移到…</string>
+    <string name="mail_action_move">移到邮箱…</string>
     <string name="mail_action_not_junk">不是垃圾邮件</string>
     <string name="mail_swipe_flag">旗标</string>
-    <string name="mail_swipe_unflag">取消旗标</string>
+    <string name="mail_swipe_unflag">移除旗标</string>
     <string name="mail_reply">回复</string>
     <string name="mail_reply_all">全部回复</string>
     <string name="mail_forward">转发</string>
@@ -69,8 +69,8 @@
     <string name="mail_action_delete_forever">彻底删除</string>
     <string name="mail_action_read">标为已读</string>
     <string name="mail_action_unread">标为未读</string>
-    <string name="mail_action_star">加旗标</string>
-    <string name="mail_action_unstar">取消旗标</string>
+    <string name="mail_action_star">旗标</string>
+    <string name="mail_action_unstar">移除旗标</string>
     <string name="mail_action_dismiss_reply">无需回复</string>
     <string name="mail_action_restore_reply">恢复需要回复</string>
     <string name="mail_action_junk">移到垃圾邮件</string>

@@ -186,6 +186,8 @@ fun PageScaffold(
                     CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
                         BottomToolbar(base, pageColor, bottomToolbar)
                     }
+                } else if (bottomInset > 0.dp) {
+                    BottomFade(bottomInset, pageColor)
                 }
             }
         }
@@ -199,9 +201,9 @@ private fun BackButton(onBack: () -> Unit) {
     }
 }
 
-/** The floating toolbar over a short fade of the page color, so rows dissolve before they reach the screen edge. */
+/** Behind the controls floating over the bottom edge: rows dissolve before they reach the gesture bar. */
 @Composable
-private fun BoxScope.BottomToolbar(inset: Dp, pageColor: Color, content: @Composable RowScope.() -> Unit) {
+private fun BoxScope.BottomFade(height: Dp, pageColor: Color) {
     val fade =
         remember(pageColor) {
             Brush.verticalGradient(
@@ -210,7 +212,12 @@ private fun BoxScope.BottomToolbar(inset: Dp, pageColor: Color, content: @Compos
                 1f to pageColor.copy(alpha = 0.96f),
             )
         }
-    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(inset + PageToolbarDefaults.Occupied).background(fade))
+    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(height).background(fade))
+}
+
+@Composable
+private fun BoxScope.BottomToolbar(inset: Dp, pageColor: Color, content: @Composable RowScope.() -> Unit) {
+    BottomFade(inset + PageToolbarDefaults.Occupied, pageColor)
     Row(
         Modifier
             .align(Alignment.BottomCenter)

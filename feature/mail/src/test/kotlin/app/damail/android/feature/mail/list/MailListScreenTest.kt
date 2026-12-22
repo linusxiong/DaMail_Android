@@ -365,8 +365,8 @@ class MailListScreenTest {
         waitFor(hasText("More"))
         compose.onNodeWithText("More").performTouchInput { click(Offset(centerX, centerY - 30.dp.toPx())) }
         waitFor(hasText("Reply all"))
-        listOf("Reply", "Forward", "Mark as read", "Move to…", "Move to Junk").forEach { compose.onNodeWithText(it).assertExists() }
-        compose.onNodeWithText("Move to…").performClick()
+        listOf("Reply", "Forward", "Mark as read", "Move to mailbox…", "Move to Junk").forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onNodeWithText("Move to mailbox…").performClick()
         waitFor(hasText("Projects"))
         compose.onNodeWithText("Projects").performClick()
         until("the move") { actions.messages.isNotEmpty() }

@@ -41,6 +41,7 @@ import app.damail.android.core.model.SemanticItem
 import app.damail.android.core.model.SemanticSearchRequest
 import app.damail.android.core.model.SemanticSearchResult
 import app.damail.android.core.model.SyncResponse
+import app.damail.android.core.model.ThreadAction
 import app.damail.android.core.model.ThreadBatchRequest
 import app.damail.android.core.model.ThreadPage
 import app.damail.android.core.network.DamailJson
@@ -99,8 +100,12 @@ private class SearchMailApi : MailApi {
 
 private class SearchActionsApi : MailActionsApi {
     var aiFails = false
+    val batches = CopyOnWriteArrayList<ThreadBatchRequest>()
 
-    override suspend fun threadsBatch(body: ThreadBatchRequest) = MailBatchResult()
+    override suspend fun threadsBatch(body: ThreadBatchRequest): MailBatchResult {
+        batches += body
+        return MailBatchResult()
+    }
 
     override suspend fun messagesBatch(body: MessageBatchRequest) = MailBatchResult()
 
@@ -129,6 +134,7 @@ class SearchScreenTest {
     private val actions = SearchActionsApi()
     private lateinit var graph: AppGraph
     private lateinit var backStack: NavBackStack
+    private lateinit var navigator: Navigator
 
     @Before fun setUp() {
         graph = AppGraph(ApplicationProvider.getApplicationContext<Context>(), isDebug = false, versionName = "test")
@@ -137,7 +143,8 @@ class SearchScreenTest {
 
     private fun show(scope: MailFilter = MailFilter()) = compose.setContent {
         backStack = remember { NavBackStack().also { it.addAll(listOf(Route.Main, Route.Search(scope))) } }
-        CompositionLocalProvider(LocalAppGraph provides graph, LocalNavigator provides Navigator(backStack)) {
+        navigator = remember { Navigator(backStack) }
+        CompositionLocalProvider(LocalAppGraph provides graph, LocalNavigator provides navigator) {
             DamailTheme { Scaffold { SearchScreen(scope) } }
         }
     }
@@ -228,6 +235,31 @@ class SearchScreenTest {
         compose.onNodeWithContentDescription("Cancel").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("1 selected").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithContentDescription("Close search").assertExists()
+    }
+
+    @Test fun `opening a result hands the order of the results to the reader`() {
+        show()
+        search("invoice")
+        compose.onNodeWithText("Subject t2").performClick()
+        compose.waitForIdle()
+        assertEquals(Route.Thread("t2"), backStack.last())
+        assertEquals(listOf("t1", "t2", "t3"), navigator.threadOrder)
+    }
+
+    @Test fun `selected results can be moved`() {
+        show()
+        search("invoice")
+        compose.onNodeWithText("Subject t2").performTouchInput { longClick() }
+        waitForText("1 selected")
+        compose.onNodeWithContentDescription("Move to mailbox…").performClick()
+        waitForText("Archive")
+        compose.onNodeWithText("Archive").performClick()
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            actions.batches.isNotEmpty()
+        }
+        assertEquals(listOf("t2"), actions.batches.single().threadIds)
+        assertEquals(ThreadAction.Archive, actions.batches.single().action)
     }
 
     @Test fun `the sparkle runs the AI search and its last row goes on with a normal one`() {

@@ -209,6 +209,12 @@ class SearchViewModel(private val repo: MailRepository, initialScope: MailFilter
 
     fun act(action: RowAction, ids: Set<String>? = null) = controller.act(action, ids)
 
+    /** Moves results ([ids], default: the selection) to a folder of their mailbox. */
+    fun move(folderId: Long, ids: Set<String>? = null) {
+        val list = controller.state.value
+        controller.move(ids ?: list.selected, folderId, listContext(list.filter, repo.nav.value).movesOutOf)
+    }
+
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
         const val NAV_MIN_AGE_MILLIS = 10_000L

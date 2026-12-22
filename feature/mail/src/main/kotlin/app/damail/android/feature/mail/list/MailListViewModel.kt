@@ -206,17 +206,8 @@ class MailListViewModel(
     fun act(action: RowAction, ids: Set<String>? = null) = controller.act(action, ids)
 
     /** Moves threads ([ids], default: the selection) to a folder of their mailbox. */
-    fun move(folderId: Long, ids: Set<String>? = null) {
-        val context = listContext(filter, repo.nav.value)
-        val within = if (context.inTrash) {
-            MailNav.TRASH
-        } else if (context.inJunk) {
-            MailNav.JUNK
-        } else {
-            null
-        }
-        controller.move(ids ?: controller.state.value.selected, folderId, within)
-    }
+    fun move(folderId: Long, ids: Set<String>? = null) =
+        controller.move(ids ?: controller.state.value.selected, folderId, listContext(filter, repo.nav.value).movesOutOf)
 
     fun markAllRead() = controller.markAllRead()
 

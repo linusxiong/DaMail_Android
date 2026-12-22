@@ -44,7 +44,8 @@ internal sealed interface MoveTarget {
 /** The targets for [threads] shown in the list [filter]. */
 internal fun moveTargets(threads: List<ThreadSummary>, filter: MailFilter, nav: MailNav): List<MoveTarget> {
     val account = threads.flatMap { it.accountIds }.distinct().singleOrNull()
-    val inbox = isInboxList(filter, nav)
+    // What a search inside the inbox finds is in the inbox as well.
+    val inbox = isInboxList(filter.copy(query = null), nav)
     val context = nav.folderById[filter.folderId]
     if (account != null) {
         val folders = nav.syncedFolders(account)

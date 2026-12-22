@@ -56,7 +56,7 @@
     <string name="mail_select_all">Select all</string>
     <string name="mail_select_none">Deselect all</string>
     <string name="mail_mark">Mark</string>
-    <string name="mail_action_move">Move to…</string>
+    <string name="mail_action_move">Move to mailbox…</string>
     <string name="mail_action_not_junk">Not junk</string>
     <string name="mail_swipe_flag">Flag</string>
     <string name="mail_swipe_unflag">Unflag</string>
@@ -74,7 +74,7 @@
     <string name="mail_action_read">Mark as read</string>
     <string name="mail_action_unread">Mark as unread</string>
     <string name="mail_action_star">Flag</string>
-    <string name="mail_action_unstar">Remove flag</string>
+    <string name="mail_action_unstar">Unflag</string>
     <string name="mail_action_dismiss_reply">No reply needed</string>
     <string name="mail_action_restore_reply">Restore needs-reply</string>
     <string name="mail_action_junk">Move to Junk</string>
