@@ -139,6 +139,23 @@ class ContactsViewModelTest {
     }
 
     @Test
+    fun theOldRowsStayUntilTheNewOnesArrive() = runTest(timeout = 30.seconds) {
+        TestServer().use { server ->
+            basicServer(server)
+            val vm = viewModel(server)
+            vm.state.test(timeout = 10.seconds) {
+                until { it.contacts != null && !it.refreshing }
+                vm.select(ContactSort.Recent, ignoredOnly = false)
+                val state = until { it.query.sort == ContactSort.Recent }
+                assertEquals(2, state.contacts?.size)
+                assertEquals(ContactSort.Count, state.shown.sort)
+                until { it.shown.sort == ContactSort.Recent && it.contacts != null }
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    @Test
     fun loadMoreAppendsTheNextOffsetAndStopsAtTheTotal() = runTest(timeout = 30.seconds) {
         TestServer().use { server ->
             server.get("/api/admin/ignored-senders", "[]")

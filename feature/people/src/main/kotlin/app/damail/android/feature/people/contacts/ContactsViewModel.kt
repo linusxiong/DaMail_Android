@@ -3,6 +3,7 @@ package app.damail.android.feature.people.contacts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.damail.android.core.model.ContactRow
+import app.damail.android.feature.people.common.keepWhileLoading
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -25,6 +26,8 @@ data class ContactsUiState(
     /** Null until the cache or the network answered. */
     val contacts: List<ContactRow>? = null,
     val total: Int = 0,
+    /** What [contacts] are the answer to; behind [query] for a moment while the next list loads. */
+    val shown: ContactQuery = query,
     val refreshing: Boolean = true,
     val loadingMore: Boolean = false,
     val error: Throwable? = null,
@@ -90,7 +93,10 @@ class ContactsViewModel(
                 ignorePatterns = c.patterns,
                 busy = c.busy,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ContactsUiState())
+        }.keepWhileLoading(
+            isLoading = { it.loading },
+            keep = { state, before -> state.copy(contacts = before.contacts, total = before.total, shown = before.shown) },
+        ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ContactsUiState())
 
     init {
         startLoad(ContactQuery())

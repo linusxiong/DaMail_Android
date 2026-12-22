@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -152,7 +153,8 @@ internal fun SubscriptionsContent(
     ) { padding ->
         WithSnackbar(snackbars, padding) {
             PullRefresh(onRefresh = onRefresh, contentPadding = padding) {
-                val listState = rememberLazyListState()
+                // Another list starts at its top.
+                val listState = key(state.shown) { rememberLazyListState() }
                 LoadMoreAtEnd(listState, state.hasMore, onLoadMore)
                 LazyColumn(state = listState, contentPadding = rememberListPadding(padding)) {
                     val items = state.items
@@ -169,7 +171,7 @@ internal fun SubscriptionsContent(
                             }
                             if (items.isEmpty()) {
                                 item(key = "empty", contentType = "empty") {
-                                    val all = state.filter == SubscriptionFilter.All
+                                    val all = state.shown.first == SubscriptionFilter.All
                                     InlineEmpty(stringResource(if (all) R.string.people_subs_empty_all else R.string.people_subs_empty))
                                 }
                             } else {

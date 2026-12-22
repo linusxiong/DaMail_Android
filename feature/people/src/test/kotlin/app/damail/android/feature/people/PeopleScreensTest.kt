@@ -2,14 +2,21 @@ package app.damail.android.feature.people
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import app.damail.android.core.model.ContactPage
 import app.damail.android.core.model.SubscriptionCounts
@@ -86,6 +93,21 @@ class PeopleScreensTest {
         compose.onNodeWithContentDescription("Clear").performClick()
         compose.waitForIdle()
         assertEquals(listOf<Any>("ann", ""), calls)
+    }
+
+    @Test fun `another order starts at the top of its list`() {
+        val people = List(60) { "p%02d@example.com".format(it) }
+        fun page(addresses: List<String>, query: ContactQuery): ContactsUiState {
+            val rows = addresses.map { Fixtures.contact(it, it.substringBefore('@')) }.toTypedArray()
+            val page = DamailJson.decodeFromString(ContactPage.serializer(), Fixtures.contacts(rows.size, *rows))
+            return ContactsUiState(query, page.items, page.total, refreshing = false)
+        }
+        var state by mutableStateOf(page(people, ContactQuery()))
+        show { ContactsContent(state, emptyFlow(), {}, { _, _ -> }, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}) }
+        compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(40)
+        compose.onNodeWithText("p00").assertDoesNotExist()
+        state = page(people.reversed(), ContactQuery(sort = ContactSort.Recent))
+        compose.onNodeWithText("p59").assertIsDisplayed()
     }
 
     @Test fun `the sort menu keeps the not-analyzed filter while the order changes`() {
