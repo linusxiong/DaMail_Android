@@ -101,4 +101,11 @@ object DamailIcons {
     val TextFormat: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_match_case)
     val Pencil: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_edit)
     val Calendar: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_calendar_month)
+    val MailFilled: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_mail_filled)
+    val PaletteFilled: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_palette_filled)
+    val NotificationsFilled: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_notifications_filled)
+    val InfoFilled: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_info_filled)
+    val ServerFilled: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_dns_filled)
+    val AccessFilled: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_shield_lock_filled)
+    val AccountFilled: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_account_circle_filled)
 }
