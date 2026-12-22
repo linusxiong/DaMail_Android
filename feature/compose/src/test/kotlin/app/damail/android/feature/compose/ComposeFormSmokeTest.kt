@@ -1,13 +1,22 @@
 package app.damail.android.feature.compose
 
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import app.damail.android.core.model.Address
 import app.damail.android.core.model.Draft
@@ -17,6 +26,7 @@ import app.damail.android.core.ui.theme.DamailTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -30,11 +40,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import top.yukonga.miuix.kmp.basic.Scaffold
 
 /** Renders the form for real (Robolectric) so composition errors show up without a device. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], qualifiers = "w411dp-h923dp-xxhdpi")
 class ComposeFormSmokeTest {
     @get:Rule
     val rule = createComposeRule()
@@ -47,54 +58,238 @@ class ComposeFormSmokeTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(draft: Draft): Pair<ComposeViewModel, FakeDraftsApi> {
+    private fun viewModel(draft: Draft, book: List<Address> = emptyList()): Pair<ComposeViewModel, FakeDraftsApi> {
         val api = FakeDraftsApi().apply { put(draft) }
-        return ComposeViewModel(repository(api), ComposeArgs(draftId = draft.id), CoroutineScope(dispatcher)) to api
+        return ComposeViewModel(repository(api), ComposeArgs(draftId = draft.id), CoroutineScope(dispatcher), addressBook = { book }) to api
     }
+
+    private var left = 0
 
     private fun show(vm: ComposeViewModel) {
         rule.setContent {
             DamailTheme(dynamicColor = false) {
-                val state = vm.state.collectAsState().value
-                PageScaffold(title = "Test", onBack = null, largeTitle = false) { padding ->
-                    if (state is ComposeUiState.Ready) ComposeForm(state, vm, padding, onDelete = {}, onReject = {}, onOpenThread = {})
+                // The root scaffold hosts dialogs and sheets, as in the app.
+                Scaffold { _ ->
+                    ComposePage(vm.state.collectAsState().value, vm, onLeave = { left++ }, onAttach = {}, onOpenThread = {})
                 }
             }
         }
     }
 
+    private fun ready(vm: ComposeViewModel) = vm.state.value as ComposeUiState.Ready
+
+    private fun draft(block: Draft.() -> Draft = { this }) = Draft(id = 7, accountId = 1, status = DraftStatus.Draft).block()
+
+    private fun field(label: String) = rule.onNode(hasSetTextAction() and hasContentDescription(label))
+
     @Test
-    fun `an editable draft shows its fields`() {
+    fun `an editable draft shows its fields and is titled by its subject`() {
         val (vm, _) = viewModel(
-            Draft(
-                id = 7,
-                accountId = 1,
-                status = DraftStatus.Draft,
-                to = listOf(Address(name = "Bob", address = "bob@local.test")),
-                subject = "Hello there",
-                body = "Body text",
-                bodyHtml = "<p>Body <b>text</b></p>",
-                quoteText = "quoted",
-            ),
+            draft {
+                copy(
+                    to = listOf(Address(name = "Bob", address = "bob@local.test")),
+                    subject = "Hello there",
+                    body = "Body text",
+                    bodyHtml = "<p>Body <b>text</b></p>",
+                    quoteText = "quoted",
+                )
+            },
         )
         show(vm)
-        rule.onNodeWithText("Hello there").assertIsDisplayed()
+        rule.onNode(hasText("Hello there") and !hasSetTextAction()).assertIsDisplayed()
+        field("Subject:").assertTextContains("Hello there")
         rule.onNodeWithText("Bob").assertIsDisplayed()
         rule.onNodeWithText("Body text").assertIsDisplayed()
+        rule.onNodeWithText("quoted").assertIsDisplayed()
+        field("Subject:").performTextClearance()
+        rule.onNodeWithText("New message").assertIsDisplayed()
     }
 
     @Test
     fun `typing an address and a comma makes a chip and updates the draft`() {
-        val (vm, _) = viewModel(Draft(id = 7, accountId = 1, status = DraftStatus.Draft))
+        val (vm, _) = viewModel(draft())
         show(vm)
-        rule.onAllNodes(hasSetTextAction())[0].performTextInput("ann@example.com,")
+        field("To:").performTextInput("ann@example.com,")
         rule.waitForIdle()
         rule.onNodeWithText("ann@example.com").assertIsDisplayed()
-        assertEquals(listOf("ann@example.com"), (vm.state.value as ComposeUiState.Ready).to.map { it.address })
+        assertEquals(listOf("ann@example.com"), ready(vm).to.map { it.address })
     }
 
     @Test
-    fun `a locked draft renders without editors`() {
+    fun `a chip is selected by the first tap and removed by the second`() {
+        val (vm, _) = viewModel(draft { copy(to = listOf(Address(name = "Bob", address = "bob@local.test"))) })
+        show(vm)
+        rule.onNodeWithText("Bob").performClick()
+        rule.waitForIdle()
+        assertEquals(1, ready(vm).to.size)
+        rule.onNodeWithText("Bob").performClick()
+        rule.waitForIdle()
+        assertTrue(ready(vm).to.isEmpty())
+    }
+
+    @Test
+    fun `send is off without a recipient and takes an address that is still being typed`() {
+        val (vm, api) = viewModel(draft { copy(subject = "Hi") })
+        show(vm)
+        rule.onNodeWithContentDescription("Send").assertIsNotEnabled()
+        field("To:").performTextInput("ann@exa")
+        rule.onNodeWithContentDescription("Send").assertIsNotEnabled()
+        field("To:").performTextInput("mple.com")
+        rule.onNodeWithContentDescription("Send").assertIsEnabled().performClick()
+        rule.waitForIdle()
+        assertTrue(api.calls.contains("SEND 7"))
+        assertEquals(listOf("ann@example.com"), api.drafts.getValue(7).to.map { it.address })
+        rule.onNodeWithText("Undo").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a new mail starts in the recipients, and an undo does not raise the keyboard again`() {
+        val vm = ComposeViewModel(repository(FakeDraftsApi()), ComposeArgs(), CoroutineScope(dispatcher))
+        show(vm)
+        rule.waitForIdle()
+        field("To:").assertIsFocused().performTextInput("ann@example.com,")
+        field("Subject:").performTextInput("Hi")
+        rule.onNodeWithContentDescription("Send").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Undo").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("ann@example.com").assertIsDisplayed()
+        rule.onAllNodes(isFocused() and hasSetTextAction()).assertCountEquals(0)
+    }
+
+    @Test
+    fun `an existing draft opens for reading`() {
+        val (vm, _) = viewModel(draft())
+        show(vm)
+        rule.waitForIdle()
+        rule.onAllNodes(isFocused() and hasSetTextAction()).assertCountEquals(0)
+    }
+
+    @Test
+    fun `cc, bcc and from are one line that unfolds`() {
+        val (vm, _) = viewModel(draft())
+        show(vm)
+        rule.onAllNodes(hasContentDescription("Cc:")).assertCountEquals(0)
+        rule.onNodeWithText("Cc/Bcc, From:").performClick()
+        rule.waitForIdle()
+        field("Cc:").assertIsFocused().performTextInput("ann@example.com,")
+        field("Bcc:").performTextInput("bob@example.com,")
+        rule.waitForIdle()
+        assertEquals(listOf("ann@example.com"), ready(vm).cc.map { it.address })
+        assertEquals(listOf("bob@example.com"), ready(vm).bcc.map { it.address })
+        rule.onNodeWithText("From:").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("bob@local.test").performClick()
+        rule.waitForIdle()
+        assertEquals(2L, ready(vm).accountId)
+    }
+
+    @Test
+    fun `closing a mail with something in it asks, and keeping it leaves`() {
+        val (vm, api) = viewModel(draft())
+        show(vm)
+        field("Subject:").performTextInput("Notes")
+        rule.onNodeWithContentDescription("Close").performClick()
+        rule.waitForIdle()
+        assertEquals(0, left)
+        rule.onNodeWithText("Save draft").performClick()
+        rule.waitForIdle()
+        assertEquals(1, left)
+        assertTrue(api.drafts.containsKey(7))
+    }
+
+    @Test
+    fun `closing can delete the draft without a second question`() {
+        val (vm, api) = viewModel(draft())
+        show(vm)
+        field("Subject:").performTextInput("Notes")
+        rule.onNodeWithContentDescription("Close").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Delete draft").performClick()
+        rule.waitForIdle()
+        assertTrue(api.drafts.isEmpty())
+        assertEquals(1, left)
+    }
+
+    @Test
+    fun `closing an unchanged draft just leaves`() {
+        val (vm, _) = viewModel(draft { copy(subject = "Old one", bodyHtml = "<p>x</p>", body = "x") })
+        show(vm)
+        rule.onNodeWithContentDescription("Close").performClick()
+        rule.waitForIdle()
+        assertEquals(1, left)
+    }
+
+    @Test
+    fun `the format buttons unfold beside the tools and act on the body`() {
+        val (vm, api) = viewModel(draft())
+        show(vm)
+        rule.onAllNodes(hasContentDescription("Bold")).assertCountEquals(0)
+        rule.onNodeWithContentDescription("Format").performClick()
+        rule.waitForIdle()
+        field("Message").assertIsFocused()
+        rule.onNodeWithContentDescription("Bold").performClick()
+        field("Message").performTextInput("loud")
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Close").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Save draft").performClick()
+        runBlocking { vm.flushNow() }
+        rule.waitForIdle()
+        val html = api.drafts.getValue(7).bodyHtml.orEmpty()
+        assertTrue(html, html.contains("loud") && Regex("<(b|strong|span)").containsMatchIn(html))
+    }
+
+    @Test
+    fun `more holds send later, the switches and delete`() {
+        val (vm, api) = viewModel(draft { copy(to = listOf(Address(address = "bob@local.test")), subject = "Hi", quoteText = "quoted") })
+        show(vm)
+        rule.onNodeWithContentDescription("More").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("3 days").performClick()
+        rule.onNodeWithText("Include original message").performClick()
+        rule.waitForIdle()
+        assertEquals(3, ready(vm).followUpDays)
+        assertEquals(false, ready(vm).includeQuote)
+        rule.onNodeWithText("Delete draft").assertExists()
+        rule.onNodeWithText("Send later").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Tomorrow 08:00").performClick()
+        rule.waitForIdle()
+        assertNotNull(api.sendRequests.single().sendAt)
+        rule.onNodeWithText("Cancel schedule").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an agent's mail is approved in words and can be rejected`() {
+        val (vm, api) = viewModel(
+            draft {
+                copy(
+                    status = DraftStatus.Pending,
+                    source = "assistant",
+                    note = "Weekly update",
+                    to = listOf(Address(address = "bob@local.test")),
+                    subject = "Report",
+                )
+            },
+        )
+        show(vm)
+        rule.onNodeWithText("Awaiting approval · AI assistant").assertIsDisplayed()
+        rule.onNodeWithText("Weekly update").assertIsDisplayed()
+        rule.onNodeWithText("Approve and send").assertIsEnabled()
+        rule.onNodeWithContentDescription("More").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Reject").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Reject this email?").assertIsDisplayed()
+        rule.onNodeWithText("Reject").performClick()
+        rule.waitForIdle()
+        assertTrue(api.calls.any { it.startsWith("REJECT 7") })
+        assertEquals(1, left)
+    }
+
+    @Test
+    fun `a sent mail is read only, with its conversation and the delete button`() {
         val (vm, _) = viewModel(
             Draft(
                 id = 8,
@@ -103,21 +298,40 @@ class ComposeFormSmokeTest {
                 to = listOf(Address(address = "bob@local.test")),
                 subject = "Sent one",
                 body = "x",
+                threadId = "t1",
                 sentAt = "2026-12-14T10:00:00Z",
             ),
         )
         show(vm)
-        rule.onNodeWithText("Sent one").assertIsDisplayed()
-        rule.onAllNodesWithText("Delete record").fetchSemanticsNodes().isNotEmpty()
+        rule.onAllNodesWithText("Sent one").assertCountEquals(2)
+        rule.onNodeWithText("View in conversation").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Delete record").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Delete this sent record?").assertIsDisplayed()
     }
 
     @Test
     fun `a draft with a table opens in source view showing the html`() {
         val html = "<table><tr><td>1</td></tr></table>"
-        val (vm, _) = viewModel(Draft(id = 7, accountId = 1, status = DraftStatus.Draft, bodyHtml = html, body = "1"))
+        val (vm, _) = viewModel(draft { copy(bodyHtml = html, body = "1") })
         show(vm)
         rule.onNodeWithText(html).assertIsDisplayed()
-        assertEquals(true, (vm.state.value as ComposeUiState.Ready).sourceView)
+        assertEquals(true, ready(vm).sourceView)
+        rule.onAllNodes(hasContentDescription("Format")).assertCountEquals(0)
+    }
+
+    @Test
+    fun `contacts are picked from the address book`() {
+        val book = listOf(Address(name = "Ann", address = "ann@example.com"), Address(name = "Bob", address = "bob@example.com"))
+        val (vm, _) = viewModel(draft(), book)
+        show(vm)
+        field("To:").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Add from contacts").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Ann").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("ann@example.com"), ready(vm).to.map { it.address })
     }
 
     @Test

@@ -16,12 +16,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.damail.android.core.ui.component.AppBottomSheet
+import app.damail.android.core.ui.component.GroupCard
+import app.damail.android.core.ui.component.GroupDefaults
+import app.damail.android.core.ui.component.GroupRow
 import app.damail.android.core.ui.theme.DamailIcons
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
@@ -66,7 +68,9 @@ internal fun ScheduleSheet(show: Boolean, onDismiss: () -> Unit, onPick: (Instan
             {
                 IconButton(onClick = {
                     onPick(chosen.toInstant())
-                }, enabled = valid) { Icon(DamailIcons.Check, stringResource(CoreR.string.common_confirm)) }
+                }, enabled = valid) {
+                    Icon(DamailIcons.Check, stringResource(CoreR.string.common_confirm), tint = MiuixTheme.colorScheme.primary)
+                }
             }
         } else {
             null
@@ -90,7 +94,7 @@ private fun Presets(now: ZonedDateTime, onPick: (ZonedDateTime) -> Unit, onCusto
     val locale = LocalLocale.current.platformLocale
     val monthDay = remember(locale) { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMd"), locale) }
     val presets = remember(now) { SchedulePresets.presets(now) }
-    Card(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+    GroupCard {
         presets.forEach { preset ->
             val title = when (preset.kind) {
                 PresetKind.TodayEvening -> stringResource(R.string.compose_preset_evening)
@@ -98,9 +102,9 @@ private fun Presets(now: ZonedDateTime, onPick: (ZonedDateTime) -> Unit, onCusto
                 PresetKind.TomorrowAfternoon -> stringResource(R.string.compose_preset_tomorrow_pm)
                 PresetKind.NextMonday -> stringResource(R.string.compose_preset_monday, monthDay.format(preset.at))
             }
-            BasicComponent(title = title, onClick = { onPick(preset.at) })
+            GroupRow(title, onClick = { onPick(preset.at) })
         }
-        BasicComponent(title = stringResource(R.string.compose_pick_datetime), onClick = onCustom)
+        GroupRow(stringResource(R.string.compose_pick_datetime), chevron = true, divider = false, onClick = onCustom)
     }
 }
 
@@ -119,9 +123,9 @@ private fun CustomTime(
 ) {
     val locale = LocalLocale.current.platformLocale
     val dayFormat = remember(locale) { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEMMMd"), locale) }
-    Card(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+    GroupCard {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -151,11 +155,14 @@ private fun CustomTime(
                 java.time.format.FormatStyle.SHORT,
             ).withLocale(locale).format(chosen),
             color = if (valid) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.error,
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = GroupDefaults.Inset, end = GroupDefaults.Inset, bottom = 14.dp),
+            textAlign = TextAlign.Center,
         )
     }
 }
 
 private const val MINUTE_STEP = 5
 private const val MAX_DAYS = 365
-private const val DAY_WEIGHT = 2f
+
+// Wide enough for a date with its weekday in the picker's large type.
+private const val DAY_WEIGHT = 3f

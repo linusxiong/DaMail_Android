@@ -44,6 +44,7 @@ internal class ComposeViewModel(
     debounceMs: Long = AUTOSAVE_DEBOUNCE_MS,
     private val now: () -> Instant = Instant::now,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val addressBook: suspend (String) -> List<Address> = { emptyList() },
 ) : ViewModel() {
     private val _state = MutableStateFlow<ComposeUiState>(ComposeUiState.Loading)
     val state: StateFlow<ComposeUiState> = _state.asStateFlow()
@@ -58,6 +59,9 @@ internal class ComposeViewModel(
     private var bodyEdited = false
     private var touched = false
     private var created = false
+
+    /** The draft was created by this screen, as opposed to an existing one opened from the outbox. */
+    val startedHere: Boolean get() = created
     private var generation = 0
     private var lastSaveError: Throwable? = null
 
@@ -255,6 +259,9 @@ internal class ComposeViewModel(
     /** Contact suggestions for the recipient fields. */
     suspend fun contacts(query: String): List<Address> = repo.contacts(query)
 
+    /** The address book for the contact picker: matches for [query], or the most frequent contacts when it is blank. */
+    suspend fun addressBook(query: String): List<Address> = addressBook.invoke(query.trim())
+
     fun retrySave() {
         saver.markDirty()
     }
@@ -384,6 +391,10 @@ internal class ComposeViewModel(
     }
 
     // ---- leaving ----
+
+    /** The user wrote something here: closing asks whether to keep it. Everything is saved either way until then. */
+    val asksOnClose: Boolean
+        get() = ready()?.let { it.editable && it.status == DraftStatus.Draft && touched && !isEmpty(it) } == true
 
     fun delete() {
         val id = _draftId.value ?: return

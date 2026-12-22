@@ -1,171 +1,286 @@
 package app.damail.android.feature.compose
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import app.damail.android.core.model.AccountSummary
+import androidx.compose.ui.unit.sp
+import app.damail.android.core.model.Address
 import app.damail.android.core.model.ComposeMode
 import app.damail.android.core.model.DraftStatus
+import app.damail.android.core.ui.component.PageMargin
+import app.damail.android.core.ui.theme.DamailIcons
+import app.damail.android.core.ui.theme.StatusColors
 import app.damail.android.core.ui.util.userMessage
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlin.math.abs
 import app.damail.android.core.ui.R as CoreR
 
-private val CardPadding = PaddingValues(0.dp)
-private val FOLLOW_UP_DAYS = listOf(1, 3, 7, 14)
-
-/** Everything inside the page: notices, header fields, body, attachments, options. */
+/**
+ * The mail on one page (ADR 0028): title, header lines, body, files, signature, quote. No boxes; the page scrolls under
+ * the bar and the toolbar as a whole, and the empty rest of it belongs to the body.
+ */
 @Composable
 internal fun ComposeForm(
     ready: ComposeUiState.Ready,
     vm: ComposeViewModel,
+    form: ComposeFormState,
     padding: PaddingValues,
-    onDelete: () -> Unit,
-    onReject: () -> Unit,
+    takeFocus: Boolean,
+    onFocusTaken: () -> Unit,
     onOpenThread: (String) -> Unit,
-    onSchedule: () -> Unit = {},
+    onPickFrom: () -> Unit,
+    onPickContact: (RecipientField) -> Unit,
 ) {
-    val editable = ready.editable
-    val editor = rememberBodyEditor(ready, vm)
-    val subject = rememberTextFieldState(ready.initialSubject)
-    LaunchedEffect(subject) { snapshotFlow { subject.text.toString() }.collect(vm::onSubject) }
-
-    // Whatever was typed since the last pause is reported when the app goes to the background and when the
-    // screen is left, so a quick back press or a killed process does not lose the last words.
-    val sourceView by rememberUpdatedState(ready.sourceView)
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        editor.push(sourceView)
-        vm.flushNow()
-    }
-    DisposableEffect(vm) {
-        onDispose {
-            // A rebuilt form (server copy reloaded) must not push its stale text over the new copy.
-            if ((vm.state.value as? ComposeUiState.Ready)?.generation == ready.generation) {
-                editor.push(sourceView)
-                vm.flushNow()
-            }
-        }
-    }
-
-    var bodyFocused by remember { mutableStateOf(false) }
-    var showLink by rememberSaveable { mutableStateOf(false) }
-    var showSwitchToRich by rememberSaveable { mutableStateOf(false) }
-
-    // The page padding goes inside the scroller (its top: the form scrolls behind the top bar), not around it.
-    Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()).consumeWindowInsets(padding).imePadding()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = padding.calculateTopPadding())) {
+    val scroll = rememberScrollState()
+    // What went wrong is said at the top; the button that caused it may be far below.
+    LaunchedEffect(ready.message) { if (ready.message != null) scroll.animateScrollTo(0) }
+    val density = LocalDensity.current
+    val top = with(density) { padding.calculateTopPadding().toPx() }
+    val bottom = with(density) { padding.calculateBottomPadding().toPx() }
+    val intoView = remember(top, bottom) { ClearOfBars(top, bottom) }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides intoView) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .imePadding()
+                .verticalScroll(scroll)
+                .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()),
+        ) {
+            Title(ready, form.subject)
             Notices(ready, vm)
-            if (!editable && ready.send !is SendPhase.Queued) StatusCard(ready, onCancel = vm::cancelQueued, onOpenThread = onOpenThread)
-            HeaderCard(ready, vm, subject)
-            BodyCard(ready, editor, editable, onFocus = { bodyFocused = it })
-            Attachments(ready, vm)
-            if (editable) {
-                OptionsCard(
-                    ready = ready,
-                    vm = vm,
-                    onSchedule = onSchedule,
-                    onSource = { source ->
-                        if (source) {
-                            editor.toSource()
-                            vm.setSourceView(true)
-                        } else {
-                            showSwitchToRich = true
-                        }
-                    },
-                )
+            if (!ready.editable && ready.send is SendPhase.Idle) StatusRow(ready, onCancel = vm::cancelQueued, onOpenThread = onOpenThread)
+            Header(ready, vm, form, onPickFrom, onPickContact)
+            if (ready.sourceView) {
+                SourceBody(form.body, ready.editable)
+            } else {
+                RichBody(form.body, ready.editable, onFocus = {
+                    form.bodyFocused =
+                        it
+                })
             }
-            Actions(ready, onDelete, onReject)
-            Spacer(Modifier.height(24.dp))
+            Attachments(ready, vm)
+            Signature(ready)
+            Quote(ready)
+            // The scroller passes the height of the page on as a minimum: what is left of it takes taps for the body.
+            Spacer(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .then(
+                        if (ready.editable) {
+                            Modifier.pointerInput(form, ready.sourceView) { detectTapGestures { form.body.focusEnd(ready.sourceView) } }
+                        } else {
+                            Modifier
+                        },
+                    ),
+            )
         }
-        (ready.send as? SendPhase.Queued)?.let { phase -> UndoBar(phase, onUndo = vm::cancelQueued, onFinish = vm::finish) }
-        if (editable && !ready.sourceView && bodyFocused) FormatToolbar(editor.rich, onLink = { showLink = true })
     }
+    if (takeFocus) FirstFocus(ready, form, onFocusTaken)
+}
 
-    LinkDialog(show = showLink, rich = editor.rich, onDismiss = { showLink = false })
-    SwitchToRichDialog(
-        show = showSwitchToRich,
-        onDismiss = { showSwitchToRich = false },
-        onConfirm = {
-            showSwitchToRich = false
-            editor.toRich()
-            vm.setSourceView(false)
-        },
-    )
+/** Keeps the line being written clear of the glass above and below: the scroller itself reaches behind both. */
+internal class ClearOfBars(private val top: Float, private val bottom: Float) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val above = offset - top
+        val below = offset + size - (containerSize - bottom)
+        return when {
+            above >= 0 && below <= 0 -> 0f
+
+            // Taller than the room between the bars: some of it shows either way, leave it.
+            above < 0 && below > 0 -> 0f
+
+            abs(above) < abs(below) -> above
+
+            else -> below
+        }
+    }
+}
+
+/** Puts the cursor where writing begins: the first of recipients, subject and body that is still empty. */
+@Composable
+private fun FirstFocus(ready: ComposeUiState.Ready, form: ComposeFormState, onTaken: () -> Unit) {
+    LaunchedEffect(form) {
+        when {
+            !ready.editable -> Unit
+            ready.to.isEmpty() -> form.input(RecipientField.To).focus.requestFocus()
+            ready.initialSubject.isBlank() -> form.subjectFocus.requestFocus()
+            else -> form.body.focus.requestFocus()
+        }
+        onTaken()
+    }
+}
+
+/** The subject in large type (what kind of mail it is while there is none), and one grey line: state, source, saved or not. */
+@Composable
+private fun Title(ready: ComposeUiState.Ready, subject: TextFieldState) {
+    val typed = subject.text
+    Column(Modifier.fillMaxWidth().padding(horizontal = PageMargin).padding(top = 6.dp, bottom = 8.dp)) {
+        Text(
+            if (typed.isBlank()) modeTitle(ready.mode) else typed.toString(),
+            modifier = Modifier.semantics { heading() },
+            fontSize = 24.sp,
+            lineHeight = 30.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val status = statusLabel(ready)
+        val source = if (ready.status == DraftStatus.Pending) sourceLabel(ready.source) else ""
+        val saved = if (ready.editable) saveLabel(ready.save) else ""
+        val line = buildAnnotatedString {
+            if (status.first.isNotEmpty()) withStyle(SpanStyle(status.second, fontWeight = FontWeight.Medium)) { append(status.first) }
+            listOf(source, saved).filter { it.isNotEmpty() }.forEach {
+                if (length > 0) append(" · ")
+                append(it)
+            }
+        }
+        // Always there and always as high, so the page does not move when a save starts or ends.
+        Text(
+            line,
+            modifier = Modifier.padding(top = 3.dp).height(with(LocalDensity.current) { 20.sp.toDp() }),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+internal fun modeTitle(mode: ComposeMode): String = stringResource(
+    when (mode) {
+        ComposeMode.New -> R.string.compose_title_new
+        ComposeMode.Reply -> R.string.compose_title_reply
+        ComposeMode.ReplyAll -> R.string.compose_title_reply_all
+        ComposeMode.Forward -> R.string.compose_title_forward
+    },
+)
+
+/** What a mail that is not a plain draft is waiting for, in the color of that state. */
+@Composable
+private fun statusLabel(ready: ComposeUiState.Ready): Pair<String, Color> {
+    val colors = MiuixTheme.colorScheme
+    val scheduled = remember(ready.sendAt) { isScheduled(ready.sendAt) }
+    return when (ready.status) {
+        DraftStatus.Pending -> stringResource(R.string.compose_status_pending) to StatusColors.warning
+
+        DraftStatus.Rejected -> stringResource(R.string.compose_status_rejected) to colors.error
+
+        DraftStatus.Failed -> stringResource(R.string.compose_status_failed) to colors.error
+
+        DraftStatus.Queued -> stringResource(if (scheduled) R.string.compose_status_scheduled else R.string.compose_status_queued) to
+            colors.primary
+
+        DraftStatus.Sending -> stringResource(R.string.compose_status_sending) to colors.primary
+
+        DraftStatus.Sent -> stringResource(R.string.compose_status_sent) to StatusColors.success
+
+        else -> "" to Color.Unspecified
+    }
+}
+
+@Composable
+private fun saveLabel(state: SaveState): String = when (state) {
+    // A failure is not a grey aside: it has its own line with a retry.
+    SaveState.Idle, is SaveState.Failed -> ""
+
+    SaveState.Saving -> stringResource(R.string.compose_saving)
+
+    SaveState.Saved -> stringResource(R.string.compose_saved)
 }
 
 @Composable
 private fun Notices(ready: ComposeUiState.Ready, vm: ComposeViewModel) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        ready.message?.let { message ->
-            Text(
-                message.text(),
-                color = MiuixTheme.colorScheme.error,
-                modifier = Modifier.fillMaxWidth().clickable(onClick = vm::dismissMessage).padding(vertical = 8.dp),
+    val colors = MiuixTheme.colorScheme
+    ready.message?.let { message ->
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = vm::dismissMessage).heightIn(min = 48.dp).padding(horizontal = PageMargin),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NoticeText(message.text(), colors.error, Modifier.weight(1f).padding(vertical = 8.dp))
+            Icon(
+                DamailIcons.Close,
+                stringResource(R.string.compose_close),
+                Modifier.padding(start = 12.dp).size(18.dp),
+                tint = colors.error,
             )
-        }
-        (ready.save as? SaveState.Failed)?.let {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.compose_save_failed), color = MiuixTheme.colorScheme.error, modifier = Modifier.weight(1f))
-                TextButton(text = stringResource(CoreR.string.common_retry), onClick = vm::retrySave)
-            }
-        }
-        if (ready.status == DraftStatus.Pending) {
-            Text(
-                listOfNotNull(sourceLabel(ready.source), ready.note?.takeIf { it.isNotBlank() }).joinToString(" · "),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(vertical = 6.dp),
-            )
-        }
-        if (ready.status == DraftStatus.Failed || ready.status == DraftStatus.Rejected) {
-            ready.failure?.takeIf {
-                it.isNotBlank()
-            }?.let { Text(it, color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(vertical = 6.dp)) }
         }
     }
+    if (ready.save is SaveState.Failed) {
+        Row(Modifier.fillMaxWidth().padding(start = PageMargin, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            NoticeText(stringResource(R.string.compose_save_failed), colors.error, Modifier.weight(1f))
+            TextAction(stringResource(CoreR.string.common_retry), vm::retrySave)
+        }
+    }
+    val padded = Modifier.padding(horizontal = PageMargin).padding(bottom = 10.dp)
+    if (ready.status == DraftStatus.Pending && !ready.note.isNullOrBlank()) NoticeText(ready.note, colors.onSurfaceVariantSummary, padded)
+    // The reason of a failure or a rejection; on a sent mail a warning of the server that sent it.
+    if (ready.status in setOf(DraftStatus.Failed, DraftStatus.Rejected, DraftStatus.Sent) && !ready.failure.isNullOrBlank()) {
+        NoticeText(ready.failure, colors.error, padded)
+    }
+}
+
+@Composable
+private fun NoticeText(text: String, color: Color, modifier: Modifier) {
+    Text(text, modifier = modifier, fontSize = 15.sp, lineHeight = 21.sp, color = color)
 }
 
 @Composable
@@ -187,217 +302,164 @@ private fun ComposeMessage.text(): String = when (this) {
     is ComposeMessage.Error -> cause.userMessage()
 }
 
+/** To; one line for Cc, Bcc and From that unfolds into three; subject. */
 @Composable
-private fun HeaderCard(ready: ComposeUiState.Ready, vm: ComposeViewModel, subject: androidx.compose.foundation.text.input.TextFieldState) {
-    val editable = ready.editable
-    var showCc by rememberSaveable { mutableStateOf(ready.cc.isNotEmpty()) }
-    var showBcc by rememberSaveable { mutableStateOf(ready.bcc.isNotEmpty()) }
-    val suggest: suspend (String) -> List<app.damail.android.core.model.Address> = remember(vm) { { q -> vm.contacts(q) } }
-    Card(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), insideMargin = CardPadding) {
-        FromRow(ready, vm)
-        if (editable) {
-            HorizontalDivider()
-            RecipientRow(
-                label = stringResource(R.string.compose_to),
-                recipients = ready.to,
-                onChange = { vm.setRecipients(RecipientField.To, it) },
-                suggest = suggest,
-                // CompactAction pads itself by 6 dp, the same as the label's top offset; an extra top padding here
-                // pushed Cc/Bcc 6 dp below the "To" label.
-                trailing = {
-                    Row {
-                        if (!showCc) CompactAction(stringResource(R.string.compose_cc)) { showCc = true }
-                        if (!showBcc) CompactAction(stringResource(R.string.compose_bcc)) { showBcc = true }
-                    }
-                },
-            )
-            if (showCc) {
-                HorizontalDivider()
-                RecipientRow(stringResource(R.string.compose_cc), ready.cc, { vm.setRecipients(RecipientField.Cc, it) }, suggest)
+private fun Header(
+    ready: ComposeUiState.Ready,
+    vm: ComposeViewModel,
+    form: ComposeFormState,
+    onPickFrom: () -> Unit,
+    onPickContact: (RecipientField) -> Unit,
+) {
+    val from = rememberFromOptions(ready)
+    val sender = from.firstOrNull { ready.sendsFrom(it) }?.email ?: ready.fromAddress.orEmpty()
+    if (!ready.editable) {
+        FieldText(stringResource(R.string.compose_to), summary(ready.to))
+        FieldText(stringResource(R.string.compose_cc), summary(ready.cc))
+        FieldText(stringResource(R.string.compose_bcc), summary(ready.bcc))
+        FieldText(stringResource(R.string.compose_from), sender)
+        FieldText(stringResource(R.string.compose_subject), form.subject.text.toString())
+        return
+    }
+    var expanded by rememberSaveable { mutableStateOf(ready.cc.isNotEmpty() || ready.bcc.isNotEmpty()) }
+    var opened by remember { mutableStateOf(false) }
+    val suggest: suspend (String) -> List<Address> = remember(vm) { { q -> vm.contacts(q) } }
+
+    @Composable
+    fun recipients(field: RecipientField, label: Int) = RecipientRow(
+        label = stringResource(label),
+        recipients = ready.recipients(field),
+        input = form.input(field),
+        onChange = { vm.setRecipients(field, it) },
+        suggest = suggest,
+        onPickContact = { onPickContact(field) },
+    )
+    recipients(RecipientField.To, R.string.compose_to)
+    if (expanded) {
+        recipients(RecipientField.Cc, R.string.compose_cc)
+        recipients(RecipientField.Bcc, R.string.compose_bcc)
+        val choice = from.size > 1
+        FieldRow(stringResource(R.string.compose_from), if (choice) Modifier.clickable(onClick = onPickFrom) else Modifier) {
+            SenderText(sender, MiuixTheme.colorScheme.onSurface)
+            if (choice) {
+                Icon(
+                    DamailIcons.ExpandMore,
+                    null,
+                    Modifier.align(Alignment.CenterVertically).padding(end = 14.dp).size(20.dp),
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                )
             }
-            if (showBcc) {
-                HorizontalDivider()
-                RecipientRow(stringResource(R.string.compose_bcc), ready.bcc, { vm.setRecipients(RecipientField.Bcc, it) }, suggest)
-            }
-        } else {
-            RecipientSummary(stringResource(R.string.compose_to), ready.to)
-            RecipientSummary(stringResource(R.string.compose_cc), ready.cc)
-            RecipientSummary(stringResource(R.string.compose_bcc), ready.bcc)
+        }
+        LaunchedEffect(opened) { if (opened) form.input(RecipientField.Cc).focus.requestFocus() }
+    } else {
+        FieldRow(
+            stringResource(R.string.compose_cc_bcc_from),
+            Modifier.clickable {
+                opened = true
+                expanded = true
+            },
+        ) {
+            SenderText(sender, MiuixTheme.colorScheme.onSurfaceVariantSummary)
         }
     }
-    TextField(
-        state = subject,
-        label = stringResource(R.string.compose_subject),
-        useLabelAsPlaceholder = true,
-        readOnly = !editable,
-        lineLimits = TextFieldLineLimits.SingleLine,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+    SubjectRow(form)
+}
+
+private fun summary(recipients: List<Address>): String = recipients.joinToString(", ") { Recipients.display(it) }
+
+@Composable
+private fun RowScope.SenderText(address: String, color: Color) {
+    Text(
+        address,
+        modifier = Modifier.weight(1f).alignByBaseline().padding(vertical = 12.dp).padding(end = PageMargin),
+        fontSize = FieldSize,
+        lineHeight = FieldLine,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 
-/** Small text action beside a field (Cc, Bcc). */
 @Composable
-private fun CompactAction(text: String, onClick: () -> Unit) {
+private fun SubjectRow(form: ComposeFormState) {
+    val label = stringResource(R.string.compose_subject)
+    FieldRow(label, Modifier.pointerInput(form) { detectTapGestures { form.subjectFocus.requestFocus() } }) {
+        BasicTextField(
+            state = form.subject,
+            modifier = Modifier
+                .weight(1f)
+                .alignByBaseline()
+                .padding(top = 12.dp, bottom = 12.dp, end = PageMargin)
+                .semantics { contentDescription = label }
+                .focusRequester(form.subjectFocus),
+            inputTransformation = OneLine,
+            textStyle = MiuixTheme.textStyles.main.copy(
+                color = MiuixTheme.colorScheme.onSurface,
+                fontSize = FieldSize,
+                lineHeight = FieldLine,
+            ),
+            cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+        )
+    }
+}
+
+/** A long subject wraps, but it stays one line of the mail's header: a typed or pasted line break becomes a space. */
+internal object OneLine : InputTransformation {
+    override fun TextFieldBuffer.transformInput() {
+        for (i in length - 1 downTo 0) {
+            if (charAt(i) == '\n' || charAt(i) == '\r') replace(i, i + 1, " ")
+        }
+    }
+}
+
+/** What the server appends to the text; edited on the web (ADR 0006), switched off under "More". */
+@Composable
+private fun Signature(ready: ComposeUiState.Ready) {
+    val signature = ready.signature?.takeIf { ready.includeSignature } ?: return
+    val text = remember(signature) { HtmlText.toPlain(signature) }
+    if (text.isBlank()) return
     Text(
         text,
-        color = MiuixTheme.colorScheme.primary,
-        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
+        modifier = Modifier.padding(horizontal = PageMargin, vertical = 10.dp),
+        fontSize = FieldSize,
+        lineHeight = FieldLine,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        maxLines = SIGNATURE_LINES,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 
-/** Mailbox and sending alias in one list; the first entry of each mailbox is its main address. */
-private data class FromOption(val accountId: Long, val alias: String?, val email: String, val account: String)
-
+/** The quoted or forwarded mail behind a blue bar; the first lines until it is tapped. */
 @Composable
-private fun FromRow(ready: ComposeUiState.Ready, vm: ComposeViewModel) {
-    val options =
-        remember(ready.accounts, ready.accountId, ready.fromAddress) { fromOptions(ready.accounts, ready.accountId, ready.fromAddress) }
-    val selected = options.indexOfFirst { it.accountId == ready.accountId && it.alias.equals(ready.fromAddress, ignoreCase = true) }
-    val entry = remember(options, selected, vm) {
-        DropdownEntry(
-            options.mapIndexed { index, option ->
-                DropdownItem(
-                    text = option.email,
-                    summary = option.account.takeIf { it.isNotBlank() && !it.equals(option.email, ignoreCase = true) },
-                    selected = index == selected,
-                    onClick = { vm.setFrom(option.accountId, option.alias) },
-                )
-            },
-        )
-    }
-    if (ready.editable && options.size > 1) {
-        OverlayDropdownPreference(entry = entry, title = stringResource(R.string.compose_from))
-    } else {
-        BasicComponent(
-            title = stringResource(R.string.compose_from),
-            summary =
-            options.getOrNull(selected)?.email ?: ready.fromAddress.orEmpty(),
-        )
-    }
-}
-
-private fun fromOptions(accounts: List<AccountSummary>, accountId: Long, fromAddress: String?): List<FromOption> {
-    val list = accounts
-        .filter { it.enabled || it.id == accountId }
-        .flatMap { account ->
-            listOf(FromOption(account.id, null, account.email, account.name)) +
-                account.aliases.map { FromOption(account.id, it.email, it.email, account.name) }
-        }
-    val present = list.any { it.accountId == accountId && it.alias.equals(fromAddress, ignoreCase = true) }
-    // An alias that was removed from the mailbox settings is still shown, so the user sees why sending is refused.
-    return if (present || fromAddress == null) list else list + FromOption(accountId, fromAddress, fromAddress, "")
-}
-
-@Composable
-private fun BodyCard(ready: ComposeUiState.Ready, editor: BodyEditor, editable: Boolean, onFocus: (Boolean) -> Unit) {
-    Card(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), insideMargin = CardPadding) {
-        if (ready.sourceView) SourceBody(editor, editable) else RichBody(editor, editable, onFocus)
-    }
-}
-
-@Composable
-private fun Attachments(ready: ComposeUiState.Ready, vm: ComposeViewModel) {
-    if (ready.attachments.isEmpty() && ready.uploads.isEmpty()) return
-    Card(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), insideMargin = CardPadding) {
-        ready.attachments.forEach { attachment ->
-            AttachmentRow(attachment, ready.editable, onRemove = { vm.removeAttachment(attachment.path) })
-        }
-        ready.uploads.forEach { item -> UploadRow(item, onDismiss = { vm.dismissUpload(item.id) }) }
-    }
-}
-
-@Composable
-private fun OptionsCard(ready: ComposeUiState.Ready, vm: ComposeViewModel, onSchedule: () -> Unit, onSource: (Boolean) -> Unit) {
-    var quoteOpen by rememberSaveable { mutableStateOf(false) }
-    val forward = ready.mode == ComposeMode.Forward
-    val dayLabels = FOLLOW_UP_DAYS.map { pluralStringResource(R.plurals.compose_days, it, it) }
-    val followItems = listOf(stringResource(R.string.compose_follow_up_none)) + dayLabels
-    val followIndex = FOLLOW_UP_DAYS.indexOf(ready.followUpDays).let { if (it < 0) 0 else it + 1 }
-    Card(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), insideMargin = CardPadding) {
-        // Scheduling lives here, not in the top bar: three icons there left the title about three letters of room.
-        ArrowPreference(title = stringResource(R.string.compose_schedule), enabled = !ready.uploading, onClick = onSchedule)
-        ready.signature?.let { signature ->
-            val preview = remember(signature) { HtmlText.toPlain(signature) }
-            SwitchPreference(
-                checked = ready.includeSignature,
-                onCheckedChange = vm::setIncludeSignature,
-                title = stringResource(R.string.compose_include_signature),
-                summary = preview.takeIf { ready.includeSignature && it.isNotBlank() },
-            )
-        }
-        ready.quoteText?.takeIf { it.isNotBlank() }?.let { quote ->
-            SwitchPreference(
-                checked = ready.includeQuote,
-                onCheckedChange = vm::setIncludeQuote,
-                title = stringResource(if (forward) R.string.compose_include_forward else R.string.compose_include_quote),
-            )
-            ArrowPreference(
-                title = stringResource(if (forward) R.string.compose_view_forward else R.string.compose_view_quote),
-                onClick = { quoteOpen = !quoteOpen },
-            )
-            if (quoteOpen) {
-                Text(
-                    quote,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    fontSize = MiuixTheme.textStyles.footnote1.fontSize,
-                    modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp),
-                )
-            }
-        }
-        SwitchPreference(checked = ready.sourceView, onCheckedChange = onSource, title = stringResource(R.string.compose_html_source))
-        OverlayDropdownPreference(
-            items = followItems,
-            selectedIndex = followIndex,
-            title = stringResource(R.string.compose_follow_up),
-            onSelectedIndexChange = { index -> vm.setFollowUp(FOLLOW_UP_DAYS.getOrNull(index - 1)) },
-        )
-    }
-}
-
-@Composable
-private fun Actions(ready: ComposeUiState.Ready, onDelete: () -> Unit, onReject: () -> Unit) {
-    val removable = ready.status != DraftStatus.Queued && ready.status != DraftStatus.Sending
-    if (!removable && ready.status != DraftStatus.Pending) return
-    Card(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), insideMargin = CardPadding) {
-        val destructive = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.error)
-        if (ready.status == DraftStatus.Pending && ready.editable) {
-            ArrowPreference(title = stringResource(R.string.compose_reject), titleColor = destructive, onClick = onReject)
-        }
-        if (removable) {
-            ArrowPreference(
-                title = stringResource(
-                    if (ready.status ==
-                        DraftStatus.Sent
-                    ) {
-                        R.string.compose_delete_record
-                    } else {
-                        R.string.compose_delete_draft
-                    },
-                ),
-                titleColor = destructive,
-                onClick = onDelete,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SwitchToRichDialog(show: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    OverlayDialog(
-        show = show,
-        title = stringResource(R.string.compose_switch_rich_title),
-        summary = stringResource(R.string.compose_switch_rich_message),
-        onDismissRequest = onDismiss,
+private fun Quote(ready: ComposeUiState.Ready) {
+    val quote = ready.quoteText?.takeIf { it.isNotBlank() && ready.includeQuote } ?: return
+    var open by rememberSaveable { mutableStateOf(false) }
+    val bar = MiuixTheme.colorScheme.primary
+    val label = stringResource(if (ready.mode == ComposeMode.Forward) R.string.compose_view_forward else R.string.compose_view_quote)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clickable(interactionSource = null, indication = null, onClickLabel = label) { open = !open }
+            .padding(horizontal = PageMargin, vertical = 10.dp)
+            .defaultMinSize(minHeight = 48.dp)
+            .drawBehind {
+                val width = 3.dp.toPx()
+                val x = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - width
+                drawRoundRect(bar, Offset(x, 0f), Size(width, size.height), CornerRadius(width / 2))
+            }.padding(start = 14.dp),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(text = stringResource(CoreR.string.common_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(20.dp))
-            TextButton(
-                text = stringResource(CoreR.string.common_confirm),
-                onClick = onConfirm,
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
+        Text(
+            quote.trim(),
+            fontSize = 15.sp,
+            lineHeight = 22.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            maxLines = if (open) Int.MAX_VALUE else QUOTE_LINES,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
+
+private const val SIGNATURE_LINES = 6
+private const val QUOTE_LINES = 8
