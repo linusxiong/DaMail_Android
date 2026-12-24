@@ -181,7 +181,7 @@ class MailListViewModel(
                 is LiveEvent.FollowUpsUpdated -> event.accountId
                 else -> return
             }
-        if (scopeAccount == null || scopeAccount == eventAccount) listDirty = true
+        if (scopeAccount == null || eventAccount == LiveEvent.ANY_ACCOUNT || scopeAccount == eventAccount) listDirty = true
         liveFlush?.cancel()
         liveFlush =
             viewModelScope.launch {

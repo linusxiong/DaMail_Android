@@ -206,6 +206,16 @@ class MailListViewModelTest {
     }
 
     @Test
+    fun `after a gap in the events the list of one mailbox refreshes too`() = runTest(dispatcher) {
+        val vm = viewModel(MailFilter(view = null, accountId = 2))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        advanceUntilIdle()
+        live.tryEmit(LiveEvent.MessagesUpdated(accountId = LiveEvent.ANY_ACCOUNT, folderId = 0))
+        advanceUntilIdle()
+        assertEquals(2, api.threadCalls.size)
+    }
+
+    @Test
     fun `account status changes refresh the counters even when the list is elsewhere`() = runTest(dispatcher) {
         val vm = viewModel(MailFilter(view = null, accountId = 2))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }

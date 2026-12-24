@@ -116,6 +116,9 @@
   规则：先用 `uiautomator dump` 定位自己的卡片，只划只属于它的区域；划完看日志里 `wm_task_removed` 的包名和 `pidof`，确认划掉的是谁，再下结论。
   同理，`am kill` 之后进程号没变就是没有结束，那次结果不算。
 
+- **zsh 里 `$R:refs/heads/main` 不是「变量加冒号」。** `:r`、`:a`、`:m` 等会被当成修饰符，推送目标被改写成别的名字；接着又用 `| tail` 收尾，失败的退出码被管道吞掉，后面的打标签照常执行。
+  规则：引用后面跟冒号时写 `"${R}:refs/heads/main"`；发布步骤用 `bash` 加 `set -eo pipefail`，先推 `main`、核对远端，再推标签。
+
 ## Kotlin 与 Lint
 
 - **Kotlin 的块注释会嵌套：KDoc 里写 `/api/admin/*` 里的 `/*` 会再开一层注释**，文件末尾报 `Unclosed comment`，

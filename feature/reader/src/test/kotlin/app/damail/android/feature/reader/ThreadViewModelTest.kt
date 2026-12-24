@@ -333,6 +333,15 @@ class ThreadViewModelTest {
         assertTrue(vm.state.value.thread!!.messages.single().insight!!.needsReply)
     }
 
+    @Test fun `after a gap in the events the open conversation refreshes`() = kotlinx.coroutines.test.runTest(dispatcher) {
+        loaded(thread(message(1, account = 1)))
+        val count = reader.refreshCount
+        events.emit(LiveEvent.MessagesUpdated(accountId = LiveEvent.ANY_ACCOUNT, folderId = 0))
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(count + 1, reader.refreshCount)
+    }
+
     @Test fun `live events for this threads mailbox refresh it, others do not`() = kotlinx.coroutines.test.runTest(dispatcher) {
         val vm = loaded(thread(message(1, account = 1)))
         val count = reader.refreshCount

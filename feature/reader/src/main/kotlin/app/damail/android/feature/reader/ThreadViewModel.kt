@@ -113,12 +113,14 @@ class ThreadViewModel(
 
     private fun concernsThread(event: LiveEvent): Boolean {
         val accounts = _state.value.thread?.messages?.mapTo(HashSet()) { it.accountId } ?: return false
-        return when (event) {
-            is LiveEvent.MessagesUpdated -> event.accountId in accounts
-            is LiveEvent.NewMessages -> event.accountId in accounts
-            is LiveEvent.FollowUpsUpdated -> event.accountId in accounts
-            else -> false
-        }
+        val account =
+            when (event) {
+                is LiveEvent.MessagesUpdated -> event.accountId
+                is LiveEvent.NewMessages -> event.accountId
+                is LiveEvent.FollowUpsUpdated -> event.accountId
+                else -> return false
+            }
+        return account == LiveEvent.ANY_ACCOUNT || account in accounts
     }
 
     private fun onThread(incoming: MailThread) {

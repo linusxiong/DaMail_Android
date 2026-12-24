@@ -383,4 +383,9 @@ sealed interface LiveEvent {
     data class DraftsUpdated(val accountId: Long, val draftId: Long, val status: String) : LiveEvent
 
     data class FollowUpsUpdated(val accountId: Long) : LiveEvent
+
+    companion object {
+        /** Account id of the events the app sends itself after a gap in the stream: any mailbox may have changed. */
+        const val ANY_ACCOUNT = 0L
+    }
 }

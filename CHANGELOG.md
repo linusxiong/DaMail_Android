@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+- Fixed: after coming back to the app, new mail could be missing from the list for several seconds, although its notification had arrived. The list,
+  the mailboxes, the overview, the outbox and the open mail now refresh as soon as the app has reconnected, also after the connection was lost.
+
 ## [1.3.1] - 2026-12-24
 
 - New: push without another app. On phones with Google Play services DaMail now receives its pushes itself: sign in with notifications on and
