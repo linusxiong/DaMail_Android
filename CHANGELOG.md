@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-24
+
 - New: push without another app. On phones with Google Play services DaMail now receives its pushes itself: sign in with notifications on and
   that is all, no distributor to install and nothing to set up on the server. If you used gCompat-UP, DaMail switches over by itself and you can
   uninstall it. ntfy and other UnifiedPush distributors still work; choose one in Settings → Notifications.

@@ -1,0 +1,1 @@
+Push without another app: on phones with Google Play services DaMail receives pushes itself, and gCompat-UP is no longer needed. On OnePlus and OPPO, allow DaMail to auto-start in the system settings. Fixed: the first mail after signing in could arrive without a notification, failed push setup (410), sign-in not always kept after a restart.
