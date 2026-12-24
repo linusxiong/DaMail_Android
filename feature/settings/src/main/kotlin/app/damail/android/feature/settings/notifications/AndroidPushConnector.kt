@@ -1,6 +1,5 @@
 package app.damail.android.feature.settings.notifications
 
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -22,11 +21,13 @@ class AndroidPushConnector(context: Context) : PushConnector {
     private val context: Context = context.applicationContext
 
     override fun distributor(): String? {
-        UnifiedPush.getSavedDistributor(context)?.let { return it }
-        return when (val resolved = UnifiedPush.resolveDefaultDistributor(context)) {
-            is ResolvedDistributor.Found -> resolved.packageName.also { UnifiedPush.saveDistributor(context, it) }
-            ResolvedDistributor.ToSelect, ResolvedDistributor.NoneAvailable -> null
-        }
+        val saved = UnifiedPush.getSavedDistributor(context)
+        val chosen =
+            chooseDistributor(saved, own = context.packageName, builtIn = isInstalled(context.packageName)) {
+                (UnifiedPush.resolveDefaultDistributor(context) as? ResolvedDistributor.Found)?.packageName
+            }
+        if (chosen != null && chosen != saved) UnifiedPush.saveDistributor(context, chosen)
+        return chosen
     }
 
     override fun saved(): String? = UnifiedPush.getSavedDistributor(context)
@@ -65,64 +66,70 @@ class AndroidPushConnector(context: Context) : PushConnector {
     override fun isRegistered(): Boolean = UnifiedPush.getSavedDistributor(context) != null
 }
 
-/** What a tap on the push row does, from the distributors installed. */
-sealed interface PushTap {
-    /** None installed: open the page to install one ([distributorInstallLinks]). */
-    data object GetDistributor : PushTap
-
-    /**
-     * One or several: the link flow ([PushDistributors.pick]), which opens the distributor's own link activity (the system
-     * lets the user choose when there are several). Even for one distributor it must not be skipped for a plain "save it":
-     * an app that was installed and never opened is in the stopped state and drops every broadcast, so the registration
-     * would never reach it. Starting its activity is what brings it out of that state.
-     */
-    data object Pick : PushTap
+/**
+ * Which distributor to use. [builtIn]: the one inside the app works here, i.e. the phone has Google Play services.
+ *
+ * What the user chose stays, and so does an app that is the phone's only or default distributor. The exception is
+ * gCompat-UP: it brings the same pushes over the same Play services connection, only through a second app that has to
+ * be alive as well, so the built-in one takes its place.
+ */
+fun chooseDistributor(saved: String?, own: String, builtIn: Boolean, default: () -> String?): String? {
+    if (!builtIn) return saved ?: default()
+    return saved?.takeIf { it != PushDistributors.GCOMPAT_PACKAGE }
+        ?: default()?.takeIf { it != PushDistributors.GCOMPAT_PACKAGE }
+        ?: own
 }
 
-fun pushTap(distributors: List<String>): PushTap = if (distributors.isEmpty()) PushTap.GetDistributor else PushTap.Pick
+/** The distributors to choose from, the built-in one ([own]) first; gCompat-UP only where that one does not work. */
+fun pushChoices(installed: List<String>, own: String): List<String> =
+    if (own in installed) listOf(own) + installed.filter { it != own && it != PushDistributors.GCOMPAT_PACKAGE } else installed
 
-/**
- * Where a user without a distributor gets one, best first. With Google Play services: gCompat-UP, which delivers over
- * the Play services connection (no connection and no persistent notification of its own), from IzzyOnDroid. Without:
- * ntfy, the store app first and the web page when there is none.
- */
-fun distributorInstallLinks(playServices: Boolean): List<String> = if (playServices) {
-    listOf(PushDistributors.GCOMPAT_PAGE)
-} else {
+/** What a tap on the push row does. */
+sealed interface PushTap {
+    /** Only the built-in distributor: there is nothing to choose, the row is not a button. */
+    data object None : PushTap
+
+    /** No distributor and no Google Play services: open the page to install one ([DISTRIBUTOR_INSTALL_LINKS]). */
+    data object GetDistributor : PushTap
+
+    /** One app and nothing else: [PushDistributors.linkIntent] right away. */
+    data class Link(val distributor: String) : PushTap
+
+    data class Choose(val distributors: List<String>) : PushTap
+}
+
+fun pushTap(choices: List<String>, own: String): PushTap = when {
+    choices.isEmpty() -> PushTap.GetDistributor
+    choices == listOf(own) -> PushTap.None
+    choices.size == 1 -> PushTap.Link(choices.single())
+    else -> PushTap.Choose(choices)
+}
+
+/** Where a phone without Google Play services gets a distributor: ntfy, the store app first, then the web page. */
+val DISTRIBUTOR_INSTALL_LINKS =
     listOf(
         "market://details?id=${PushDistributors.NTFY_PACKAGE}",
         "https://play.google.com/store/apps/details?id=${PushDistributors.NTFY_PACKAGE}",
     )
-}
 
-/** The picker side of the connector, for the settings row (it needs an Activity). */
+/** The side of the connector the settings row needs. */
 object PushDistributors {
     const val NTFY_PACKAGE = "io.heckel.ntfy"
-    const val GCOMPAT_PAGE = "https://apt.izzysoft.de/fdroid/index/apk/org.unifiedpush.distributor.fcm"
-    const val PLAY_SERVICES_PACKAGE = "com.google.android.gms"
+    const val GCOMPAT_PACKAGE = "org.unifiedpush.distributor.fcm"
 
-    fun installed(context: Context): List<String> = UnifiedPush.getDistributors(context)
+    /** Includes our own package when the built-in distributor works (the library looks for Google Play services). */
+    fun choices(context: Context): List<String> = pushChoices(UnifiedPush.getDistributors(context), context.packageName)
 
-    /** The link flow: starts the distributor's link activity; [done] gets true when one was chosen (it is saved already). */
-    fun pick(activity: Activity, done: (Boolean) -> Unit) = UnifiedPush.tryPickDistributor(activity, done)
+    /**
+     * Opens the link activity of [distributor]. It must not be skipped for a plain [PushControl.use]: an app that was installed and
+     * never opened is in the stopped state and drops every broadcast, so the registration would never reach it.
+     * Starting its activity is what brings it out of that state.
+     */
+    fun linkIntent(distributor: String): Intent = Intent(Intent.ACTION_VIEW, Uri.parse("unifiedpush://link")).setPackage(distributor)
 
-    /** Needs the `<queries>` entry for the package in this module's manifest. */
-    fun hasPlayServices(context: Context): Boolean = try {
-        val packages = context.packageManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packages.getPackageInfo(PLAY_SERVICES_PACKAGE, PackageManager.PackageInfoFlags.of(0))
-        } else {
-            @Suppress("DEPRECATION")
-            packages.getPackageInfo(PLAY_SERVICES_PACKAGE, 0)
-        }
-        true
-    } catch (_: PackageManager.NameNotFoundException) {
-        false
-    }
-
-    /** Opens the page to install a distributor from ([distributorInstallLinks]): the first link something can open. */
+    /** Opens the first of [DISTRIBUTOR_INSTALL_LINKS] something can open. */
     fun openInstallPage(context: Context) {
-        for (link in distributorInstallLinks(hasPlayServices(context))) {
+        for (link in DISTRIBUTOR_INSTALL_LINKS) {
             try {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 return

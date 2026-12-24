@@ -6,28 +6,50 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class PushHelpersTest {
+    private val own = "app.damail.android"
+    private val gcompat = "org.unifiedpush.distributor.fcm"
+    private val ntfy = "io.heckel.ntfy"
+
     @Test
-    fun `tapping the row depends on how many distributors are installed`() {
-        assertEquals(PushTap.GetDistributor, pushTap(emptyList()))
-        // One distributor too: a plain "save it" sends a broadcast to an app that was never opened, and a stopped app
-        // drops it. Only the link flow starts the distributor's activity.
-        assertEquals(PushTap.Pick, pushTap(listOf("io.heckel.ntfy")))
-        assertEquals(PushTap.Pick, pushTap(listOf("org.unifiedpush.distributor.fcm")))
-        assertEquals(PushTap.Pick, pushTap(listOf("io.heckel.ntfy", "org.unifiedpush.distributor.fcm")))
+    fun `with Play services the app is its own distributor`() {
+        assertEquals(own, chooseDistributor(saved = null, own = own, builtIn = true) { null })
+        assertEquals(own, chooseDistributor(saved = own, own = own, builtIn = true) { ntfy })
     }
 
     @Test
-    fun `without a distributor the link depends on Google Play services`() {
-        // gCompat-UP delivers over the Play services connection: no connection or persistent notification of its own.
-        assertEquals(
-            listOf("https://apt.izzysoft.de/fdroid/index/apk/org.unifiedpush.distributor.fcm"),
-            distributorInstallLinks(playServices = true),
-        )
-        // Without Google services: ntfy, the store app first and its web page when there is none.
-        assertEquals(
-            listOf("market://details?id=io.heckel.ntfy", "https://play.google.com/store/apps/details?id=io.heckel.ntfy"),
-            distributorInstallLinks(playServices = false),
-        )
+    fun `gCompat-UP is replaced by the built-in distributor, saved or default`() {
+        assertEquals(own, chooseDistributor(saved = gcompat, own = own, builtIn = true) { gcompat })
+        assertEquals(own, chooseDistributor(saved = null, own = own, builtIn = true) { gcompat })
+    }
+
+    @Test
+    fun `another distributor the user chose or has as the default stays`() {
+        assertEquals(ntfy, chooseDistributor(saved = ntfy, own = own, builtIn = true) { gcompat })
+        assertEquals(ntfy, chooseDistributor(saved = null, own = own, builtIn = true) { ntfy })
+    }
+
+    @Test
+    fun `without Play services only other apps count`() {
+        assertEquals(null, chooseDistributor(saved = null, own = own, builtIn = false) { null })
+        assertEquals(ntfy, chooseDistributor(saved = null, own = own, builtIn = false) { ntfy })
+        assertEquals(gcompat, chooseDistributor(saved = gcompat, own = own, builtIn = false) { ntfy })
+    }
+
+    @Test
+    fun `the choices start with the built-in one and leave out gCompat-UP next to it`() {
+        assertEquals(listOf(own), pushChoices(listOf(own), own))
+        assertEquals(listOf(own, ntfy), pushChoices(listOf(ntfy, gcompat, own), own))
+        assertEquals(listOf(ntfy, gcompat), pushChoices(listOf(ntfy, gcompat), own))
+        assertEquals(emptyList<String>(), pushChoices(emptyList(), own))
+    }
+
+    @Test
+    fun `tapping the row depends on what there is to choose`() {
+        assertEquals(PushTap.None, pushTap(listOf(own), own))
+        assertEquals(PushTap.GetDistributor, pushTap(emptyList(), own))
+        assertEquals(PushTap.Link(ntfy), pushTap(listOf(ntfy), own))
+        assertEquals(PushTap.Choose(listOf(own, ntfy)), pushTap(listOf(own, ntfy), own))
+        assertEquals(PushTap.Choose(listOf(ntfy, gcompat)), pushTap(listOf(ntfy, gcompat), own))
     }
 
     @Test

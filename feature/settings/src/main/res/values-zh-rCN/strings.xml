@@ -123,6 +123,7 @@
     <!-- 推送（ADR 0026） -->
     <string name="settings_unifiedpush">UnifiedPush</string>
     <string name="settings_push_off">未启用</string>
+    <string name="settings_push_play_services">Google Play 服务</string>
     <string name="settings_channel_server_events">服务器事件</string>
 
     <!-- 应用自身的更新（ADR 0027） -->

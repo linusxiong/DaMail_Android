@@ -12,6 +12,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.unifiedpush.connector)
+    // Only its manifest receivers are used: the distributor inside the app (ADR 0026).
+    runtimeOnly(libs.unifiedpush.fcm)
 
     testImplementation(libs.androidx.work.testing)
     testImplementation(libs.retrofit)

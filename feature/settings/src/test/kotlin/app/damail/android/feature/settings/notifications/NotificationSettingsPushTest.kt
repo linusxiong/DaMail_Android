@@ -27,6 +27,12 @@ class NotificationSettingsPushTest {
             refreshes++
         }
 
+        val used = ArrayList<String>()
+
+        override fun use(distributor: String) {
+            used += distributor
+        }
+
         override suspend fun beforeSignOut() = Unit
     }
 
@@ -54,6 +60,8 @@ class NotificationSettingsPushTest {
         }
         vm.refreshPush()
         assertEquals(1, push.refreshes)
+        vm.useDistributor("io.heckel.ntfy")
+        assertEquals(listOf("io.heckel.ntfy"), push.used)
     }
 
     @Test

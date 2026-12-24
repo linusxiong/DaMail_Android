@@ -107,7 +107,7 @@
 | 外观：自动/浅色/深色（三个预览）、莫奈取色（默认关）、主题色、纯黑背景、模糊 | 本地 | ✅ |
 | 语言：系统单应用语言；同步服务端语言 | `PUT /api/auth/locale` | ✅ Android 13+ 在 App 内选（设置 → 语言：跟随系统/简体中文/English）；12/12L 没有单应用语言，点击打开系统语言设置（[ADR 0013](../adr/0013-settings-and-background-notifications.md)） |
 | 通知：开关、权限请求、后台检查（WorkManager） | 本地 + `GET /api/v1/threads?view=inbox` | 🟨 逻辑与单元测试完成（基线、去重、跨邮箱副本、前台不通知、调度）；真机后台投递待验证 |
-| 实时推送（UnifiedPush）：设置 → 通知里一行，选择分发器（没装则：有 Google 服务打开 gCompat-UP 的安装页，否则打开商店里的 ntfy）；新邮件秒级到达，其他服务端事件（测试、验证码、规则命中、日报…）原样显示 | `GET/POST/PATCH/DELETE /api/admin/channels`（`types` 判断支持）、`GET /api/admin/channels/webpush/vapid`（仅在支持时）+ 分发器 | 🟨 [ADR 0026](../adr/0026-unifiedpush.md)：注册状态机、消息路由、加急检查、退出登录先删渠道均有单元测试；模拟器端到端已验证（ntfy、gCompat-UP、release 包解密）；服务端删了渠道后自动重建；真机上的 Doze 与长期送达待验证。服务端不支持（列表的 `types` 不含 `webpush`）时不显示，一切照旧 |
+| 实时推送（UnifiedPush）：有 Google Play 服务的手机登录并打开通知后自动启用，不用另装应用；也可以在设置 → 通知里换成 ntfy 等分发器；新邮件秒级到达，其他服务端事件（测试、验证码、规则命中、日报…）原样显示 | `GET/POST/PATCH/DELETE /api/admin/channels`（`types` 判断支持）、`GET /api/admin/channels/webpush/vapid`（仅在支持时）+ 分发器 | 🟨 [ADR 0026](../adr/0026-unifiedpush.md)：注册状态机、消息路由、加急检查、退出登录先删渠道均有单元测试；模拟器端到端已验证（ntfy、gCompat-UP、release 包解密）；服务端删了渠道后自动重建；真机上的 Doze 与长期送达待验证。服务端不支持（列表的 `types` 不含 `webpush`）时不显示，一切照旧 |
 | 邮箱状态：同步状态、错误、上次同步、手动同步 | `GET /api/v1/accounts`、`POST /api/admin/accounts/:id/sync`、`/accounts/sync`、SSE `account.status` | ✅ |
 | 关于：App 版本、应用更新、服务端更新状态、开源许可 | `GET /api/admin/updates` | ✅ 服务端不暴露自身版本，只显示 GitHub 最新版本与检查时间；许可为静态列表（带目录覆盖测试） |
 | 应用更新：检查、下载、安装本应用的新版本；每天自动检查一次（由 F-Droid 客户端、Obtainium 等安装的默认关闭），发现新版本弹一次 | 自建 F-Droid 源 `index-v2.json` 与其中的 APK（GitHub Pages） | ✅ [ADR 0027](../adr/0027-in-app-updates.md)：只在发版密钥签名的包里出现；系统安装器确认；Pixel 9a 上端到端验证（自动检查、弹窗、下载校验、授权「安装未知应用」后中止再重试、Play Protect、装上新版本） |

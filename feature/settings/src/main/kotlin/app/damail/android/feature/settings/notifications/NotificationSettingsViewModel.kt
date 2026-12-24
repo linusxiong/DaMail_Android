@@ -26,8 +26,10 @@ class NotificationSettingsViewModel(
             NotificationSettingsUiState(settings.notifications, checked, pushState)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NotificationSettingsUiState())
 
-    /** Push registration follows the session and the switch by itself; this only re-checks, e.g. after a distributor was picked. */
+    /** Push registration follows the session and the switch by itself; this only re-checks, e.g. after one was installed. */
     fun refreshPush() = push.refresh()
+
+    fun useDistributor(distributor: String) = push.use(distributor)
 
     /** Scheduling follows from the stored switch (see [BackgroundController]); nothing else to do here. */
     fun setEnabled(enabled: Boolean) {

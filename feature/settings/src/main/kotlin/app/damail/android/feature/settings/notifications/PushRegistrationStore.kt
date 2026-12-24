@@ -17,6 +17,7 @@ class PushRegistrationStore(private val store: DataStore<Preferences>) : PushReg
         val user = stringPreferencesKey("user")
         val channel = longPreferencesKey("channel")
         val digest = stringPreferencesKey("digest")
+        val distributor = stringPreferencesKey("distributor")
     }
 
     override suspend fun load(): PushRegistration? {
@@ -24,7 +25,7 @@ class PushRegistrationStore(private val store: DataStore<Preferences>) : PushReg
         val user = prefs[Keys.user] ?: return null
         val channel = prefs[Keys.channel] ?: return null
         val digest = prefs[Keys.digest] ?: return null
-        return PushRegistration(user, channel, digest)
+        return PushRegistration(user, channel, digest, prefs[Keys.distributor])
     }
 
     override suspend fun save(registration: PushRegistration) {
@@ -32,6 +33,7 @@ class PushRegistrationStore(private val store: DataStore<Preferences>) : PushReg
             it[Keys.user] = registration.userKey
             it[Keys.channel] = registration.channelId
             it[Keys.digest] = registration.digest
+            registration.distributor.let { name -> if (name != null) it[Keys.distributor] = name else it.remove(Keys.distributor) }
         }
     }
 

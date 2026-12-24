@@ -4,11 +4,6 @@
     <!-- In-app updates (ADR 0027): hands the downloaded release to the system installer, which asks the user. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- Whether Google Play services are there decides which distributor the push row offers to install (ADR 0026). -->
-    <queries>
-        <package android:name="com.google.android.gms" />
-    </queries>
-
     <application>
         <!--
             Hands one diagnostic report (a .txt) to the app the user picks in the share sheet. Not exported;

@@ -144,6 +144,8 @@ class NewMailBackground(private val graph: AppGraph, private val activity: Compo
 
                 override fun refresh() = registrar.refresh()
 
+                override fun use(distributor: String) = registrar.use(distributor)
+
                 override suspend fun beforeSignOut() = registrar.beforeSignOut()
             }
         PushRuntime.events =

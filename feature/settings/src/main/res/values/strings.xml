@@ -127,6 +127,7 @@
     <!-- Push (ADR 0026) -->
     <string name="settings_unifiedpush">UnifiedPush</string>
     <string name="settings_push_off">Off</string>
+    <string name="settings_push_play_services">Google Play services</string>
     <string name="settings_channel_server_events">Server events</string>
 
     <!-- This app's own updates (ADR 0027) -->

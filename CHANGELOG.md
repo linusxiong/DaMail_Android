@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+- New: push without another app. On phones with Google Play services DaMail now receives its pushes itself: sign in with notifications on and
+  that is all, no distributor to install and nothing to set up on the server. If you used gCompat-UP, DaMail switches over by itself and you can
+  uninstall it. ntfy and other UnifiedPush distributors still work; choose one in Settings → Notifications.
 - Fixed: cookies and the access token were saved in no fixed order, so an older one could stay on the phone: you might have to sign in again
   after a restart, or the token could still be there after signing out.
 - Fixed: setting up UnifiedPush could leave the server with a push address that was no longer valid. The first push then failed with

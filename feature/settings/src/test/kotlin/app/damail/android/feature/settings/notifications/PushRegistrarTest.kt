@@ -297,7 +297,7 @@ class PushRegistrarTest {
         s.registrar.reconcile()
         s.registrar.onNewEndpoint("https://push.example.com/up/one", "P", "A")
         assertEquals(listOf("create DaMail Android · Pixel https://push.example.com/up/one"), channels.calls)
-        assertEquals(PushRegistration(aliceKey, 7, digest), registrations.value)
+        assertEquals(PushRegistration(aliceKey, 7, digest, "io.heckel.ntfy"), registrations.value)
         assertEquals(PushUiState(supported = true, distributor = "io.heckel.ntfy"), s.registrar.state.value)
         assertFalse(registrations.value.toString().contains("push.example.com"))
     }
@@ -370,7 +370,7 @@ class PushRegistrarTest {
         channels.createFailure = null
         advanceTimeBy(5_001)
         runCurrent()
-        assertEquals(PushRegistration(aliceKey, 7, digest), registrations.value)
+        assertEquals(PushRegistration(aliceKey, 7, digest, "io.heckel.ntfy"), registrations.value)
         advanceUntilIdle()
         assertEquals(1, channels.calls.count { it.startsWith("create DaMail") })
     }
@@ -473,6 +473,62 @@ class PushRegistrarTest {
         s.registrar.reconcile()
         assertFalse(connector.calls.contains("unregister"))
         assertEquals(PushRegistration(aliceKey, 7, digest), registrations.value)
+    }
+
+    @Test
+    fun `when the distributor was uninstalled the next one takes over the channel`() = runTest {
+        registrations.value = PushRegistration(aliceKey, 3, digest, "io.heckel.ntfy")
+        connector.installed -= "io.heckel.ntfy"
+        connector.distributor = "app.damail.android"
+        connector.installed += "app.damail.android"
+        val s = setup()
+        s.registrar.reconcile()
+        // Dropped by us, ahead of asking the library: it would send itself an "unregistered" event.
+        assertEquals(listOf("unregister", "register VAPIDKEY DaMail Android · Pixel"), connector.calls)
+        assertEquals(emptyList<String>(), channels.calls)
+
+        // Another look before the answer neither drops the new registration nor asks twice.
+        s.registrar.reconcile()
+        assertEquals(2, connector.calls.size)
+
+        s.registrar.onNewEndpoint("https://push.example.com/up/next", "P2", "A2")
+        assertEquals(listOf("update 3 https://push.example.com/up/next"), channels.calls)
+        assertEquals("app.damail.android", registrations.value?.distributor)
+        assertEquals(PushUiState(supported = true, distributor = "app.damail.android"), s.registrar.state.value)
+    }
+
+    @Test
+    fun `when the only distributor was uninstalled its channel is deleted`() = runTest {
+        registrations.value = PushRegistration(aliceKey, 3, digest, "io.heckel.ntfy")
+        connector.installed -= "io.heckel.ntfy"
+        connector.distributor = null
+        val s = setup()
+        s.registrar.reconcile()
+        assertEquals(listOf("unregister"), connector.calls)
+        assertEquals(listOf("delete 3"), channels.calls)
+        assertNull(registrations.value)
+        assertEquals(PushUiState(supported = true), s.registrar.state.value)
+    }
+
+    @Test
+    fun `a registration from before the distributor was stored learns it from the next announcement`() = runTest {
+        registrations.value = PushRegistration(aliceKey, 3, digest)
+        connector.registered = true
+        val s = setup()
+        s.registrar.onNewEndpoint("https://push.example.com/up/one", "P", "A")
+        assertEquals(PushRegistration(aliceKey, 3, digest, "io.heckel.ntfy"), registrations.value)
+        assertEquals(emptyList<String>(), channels.calls)
+    }
+
+    @Test
+    fun `choosing a distributor registers with it`() = runTest {
+        registrations.value = PushRegistration(aliceKey, 3, digest, "io.heckel.ntfy")
+        connector.registered = true
+        val s = setup()
+        s.registrar.use("org.unifiedpush.distributor.fcm")
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf("use org.unifiedpush.distributor.fcm", "register VAPIDKEY DaMail Android · Pixel"), connector.calls)
+        assertEquals("org.unifiedpush.distributor.fcm", s.registrar.state.value.distributor)
     }
 
     @Test

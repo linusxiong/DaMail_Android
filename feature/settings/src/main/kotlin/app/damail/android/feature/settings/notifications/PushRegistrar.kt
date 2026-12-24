@@ -40,8 +40,11 @@ data class PushUiState(
 interface PushControl {
     val state: StateFlow<PushUiState>
 
-    /** Looks at everything again, e.g. after the user installed or picked a distributor. */
+    /** Looks at everything again, e.g. after the user installed a distributor. */
     fun refresh()
+
+    /** The user chose [distributor]: registers with it, the server's channel moves over. */
+    fun use(distributor: String)
 
     /**
      * Sign-out step one: deletes the server channel while the session cookie still exists. Gives up after a few
@@ -56,6 +59,8 @@ object NoPushControl : PushControl {
     override val state: StateFlow<PushUiState> = MutableStateFlow(PushUiState())
 
     override fun refresh() = Unit
+
+    override fun use(distributor: String) = Unit
 
     override suspend fun beforeSignOut() = Unit
 }
@@ -138,8 +143,9 @@ interface ChannelGateway {
 /**
  * The channel this install created: whose it is, which one, and a digest of the endpoint and keys it holds so a
  * repeated endpoint announcement changes nothing. The endpoint itself is not kept (it is a capability URL).
+ * [distributor]: the package that gave the endpoint, to notice that it was uninstalled; null when that is not known.
  */
-data class PushRegistration(val userKey: String, val channelId: Long, val digest: String)
+data class PushRegistration(val userKey: String, val channelId: Long, val digest: String, val distributor: String? = null)
 
 interface PushRegistrations {
     suspend fun load(): PushRegistration?
@@ -185,7 +191,7 @@ private class AskedDistributor(val distributor: String, val vapidKey: String, va
  * registration is dropped and made again to get a fresh endpoint, and the channel is created anew.
  *
  * One registration at a time: several things call for a [reconcile] at the same moment (the session, the resumed screen,
- * the picker), and gCompat-UP asks Play services for an address on every registration it gets. First registrations that
+ * the picker), and the built-in distributor asks Play services for an address on every registration it gets. First registrations that
  * overlap are given different addresses and only one of them stays valid, not always the one that arrives last. So
  * nothing is sent while an answer is due.
  *
@@ -224,6 +230,13 @@ class PushRegistrar(
 
     override fun refresh() {
         scope.launch { reconcile() }
+    }
+
+    override fun use(distributor: String) {
+        scope.launch {
+            guarded { lock.withLock { connector.use(distributor) } }
+            reconcile()
+        }
     }
 
     private suspend fun currentWish(): Wish = wish(session.value, enabled.first())
@@ -267,6 +280,15 @@ class PushRegistrar(
             teardown(registration, remote = false)
             registration = null
         }
+        val uninstalled = registration?.distributor?.let { !connector.isInstalled(it) } == true
+        if (registration != null && uninstalled) {
+            // Ahead of anything else that asks the library for the distributor: when it finds that one missing, it sends
+            // itself an "unregistered" broadcast, which arrives while the next distributor is being set up and takes that
+            // one with it. The channel stays: the endpoint of the next distributor changes it.
+            cancelPending()
+            connector.unregister()
+            registration = registration.copy(distributor = null).also { registrations.save(it) }
+        }
         if (registration != null && gone != null && registration.channelId == gone.channelId) {
             // The server dropped our channel. Once per reconcile: forget the registration (keeping the chosen
             // distributor), so the registration below gets a new token, new keys and a fresh endpoint.
@@ -285,6 +307,11 @@ class PushRegistrar(
                 // Nothing to register with, or it would not hear us: the row stays "Off" until the user taps it, which
                 // starts the distributor and ends its stopped state.
                 if (distributor == null || connector.isStopped(distributor)) {
+                    if (registration != null && uninstalled) {
+                        // No other one to take over: the channel leads nowhere now.
+                        deleteRemote(registration)
+                        registrations.clear()
+                    }
                     ui.value = PushUiState(supported = true)
                     return
                 }
@@ -317,6 +344,8 @@ class PushRegistrar(
             val digest = digestOf(config)
             val registration = registrations.load()?.takeIf { it.userKey == user }
             if (registration?.digest == digest) {
+                val distributor = connector.saved()
+                if (distributor != registration.distributor) registrations.save(registration.copy(distributor = distributor))
                 ui.update { it.copy(supported = true, distributor = connector.saved()) }
                 return@withLock
             }
@@ -336,7 +365,7 @@ class PushRegistrar(
                 } else {
                     channels.create(deviceName, endpoint.config)
                 }
-            registrations.save(PushRegistration(user, id, endpoint.digest))
+            registrations.save(PushRegistration(user, id, endpoint.digest, connector.saved()))
             pending = null
             retryJob?.cancel()
             ui.value = PushUiState(supported = true, distributor = connector.saved())
@@ -452,7 +481,7 @@ class PushRegistrar(
         /** Sign-out and switch-off wait this long for the server before moving on. */
         const val REMOTE_TIMEOUT_MILLIS = 3_000L
 
-        /** How long a registration may stay unanswered (gCompat-UP itself gives Play services 10 seconds). */
+        /** How long a registration may stay unanswered (the built-in distributor gives Play services 10 seconds). */
         val ANSWER_TIMEOUT = 30.seconds
 
         /** After a failed channel request: try again after these waits, then leave it to the next start. */

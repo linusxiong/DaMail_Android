@@ -24,8 +24,10 @@ class PushRegistrationStoreTest {
         val registration = PushRegistration("https://mail.example.com/#1", 42, "abc123")
         store.save(registration)
         assertEquals(registration, store.load())
-        store.save(registration.copy(channelId = 43))
-        assertEquals(43L, store.load()?.channelId)
+        store.save(registration.copy(channelId = 43, distributor = "io.heckel.ntfy"))
+        assertEquals(registration.copy(channelId = 43, distributor = "io.heckel.ntfy"), store.load())
+        store.save(registration)
+        assertNull(store.load()?.distributor)
         store.clear()
         assertNull(store.load())
     }

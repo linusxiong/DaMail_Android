@@ -1,19 +1,28 @@
 package app.damail.android.feature.settings.notifications
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.damail.android.core.ui.component.ActionMenu
 import app.damail.android.core.ui.component.GroupRow
 import app.damail.android.core.ui.component.GroupSwitchRow
 import app.damail.android.core.ui.component.PageScaffold
@@ -24,6 +33,7 @@ import app.damail.android.feature.settings.FirstCardGap
 import app.damail.android.feature.settings.R
 import app.damail.android.feature.settings.SettingsCard
 import app.damail.android.feature.settings.endSpace
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import java.time.Instant
 
 /**
@@ -62,22 +72,7 @@ fun NotificationSettingsScreen() {
             if (state.push.supported) {
                 item(key = "push", contentType = "card") {
                     SettingsCard {
-                        GroupRow(
-                            title = stringResource(R.string.settings_unifiedpush),
-                            value = state.push.distributor?.let { remember(it) { appLabel(context, it) } }
-                                ?: stringResource(R.string.settings_push_off),
-                            chevron = true,
-                            divider = false,
-                            onClick = {
-                                when (pushTap(PushDistributors.installed(context))) {
-                                    PushTap.GetDistributor -> PushDistributors.openInstallPage(context)
-
-                                    PushTap.Pick -> context.findActivity()?.let { activity ->
-                                        PushDistributors.pick(activity) { picked -> if (picked) vm.refreshPush() }
-                                    }
-                                }
-                            },
-                        )
+                        PushRow(state.push.distributor, onChosen = vm::useDistributor)
                     }
                 }
             }
@@ -93,6 +88,72 @@ fun NotificationSettingsScreen() {
             }
             endSpace()
         }
+    }
+}
+
+/** Who delivers the pushes. A button only when there is something to choose or to install. */
+@Composable
+private fun PushRow(distributor: String?, onChosen: (String) -> Unit) {
+    val context = LocalContext.current
+    var choosing by remember { mutableStateOf(false) }
+    var linking by rememberSaveable { mutableStateOf<String?>(null) }
+    // Apps come and go while the page is away.
+    var choices by remember { mutableStateOf(PushDistributors.choices(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { choices = PushDistributors.choices(context) }
+
+    val linked =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            linking?.takeIf { result.resultCode == Activity.RESULT_OK }?.let(onChosen)
+            linking = null
+        }
+
+    fun choose(chosen: String) {
+        if (chosen == context.packageName) return onChosen(chosen)
+        linking = chosen
+        try {
+            linked.launch(PushDistributors.linkIntent(chosen))
+        } catch (_: ActivityNotFoundException) {
+            // An old distributor without a link activity.
+            linking = null
+            onChosen(chosen)
+        }
+    }
+
+    val tap = pushTap(choices, context.packageName)
+    Box {
+        GroupRow(
+            title = stringResource(R.string.settings_unifiedpush),
+            value = distributor?.let { distributorLabel(it) } ?: stringResource(R.string.settings_push_off),
+            chevron = tap != PushTap.None,
+            divider = false,
+            onClick =
+            when (tap) {
+                PushTap.None -> null
+                PushTap.GetDistributor -> ({ PushDistributors.openInstallPage(context) })
+                is PushTap.Link -> ({ choose(tap.distributor) })
+                is PushTap.Choose -> ({ choosing = true })
+            },
+        )
+        if (tap is PushTap.Choose) {
+            ActionMenu(
+                show = choosing,
+                items =
+                tap.distributors.map { choice ->
+                    DropdownItem(distributorLabel(choice), selected = choice == distributor, onClick = { choose(choice) })
+                },
+                onDismiss = { choosing = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun distributorLabel(packageName: String): String {
+    val context = LocalContext.current
+    return if (packageName == context.packageName) {
+        stringResource(R.string.settings_push_play_services)
+    } else {
+        remember(packageName) { appLabel(context, packageName) }
     }
 }
 
