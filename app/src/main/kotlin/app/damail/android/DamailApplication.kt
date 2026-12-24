@@ -43,7 +43,7 @@ class DamailApplication :
         private set
 
     /** Background new-mail check (ADR 0007): scheduling follows the session and the notification switch. */
-    private val newMail by lazy {
+    internal val newMail by lazy {
         NewMailBackground(
             graph = graph,
             activity = ComponentName(this, MainActivity::class.java),

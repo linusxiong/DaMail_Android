@@ -43,6 +43,15 @@ class NewMailChecker(
     private val isForeground: () -> Boolean,
     private val now: () -> Instant = Instant::now,
 ) {
+    /**
+     * Notifications can be posted but no check has recorded what is in the inbox yet: the next mail would only become the
+     * baseline and be missed. That is so right after the user allowed them, as the check at the sign-in came too early.
+     */
+    suspend fun needsBaseline(): Boolean {
+        val user = user() ?: return false
+        return enabled() && notifier.canPost() && states.load(user) == null
+    }
+
     suspend fun run(): CheckOutcome {
         val user = user() ?: return CheckOutcome.Skipped
         if (!enabled()) return CheckOutcome.Skipped

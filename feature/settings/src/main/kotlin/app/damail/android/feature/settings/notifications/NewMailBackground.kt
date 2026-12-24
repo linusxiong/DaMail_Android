@@ -118,6 +118,14 @@ class NewMailBackground(private val graph: AppGraph, private val activity: Compo
         }
     }
 
+    /**
+     * The app is in front (again): the user may just have allowed notifications, in the dialog or in the system settings.
+     * Records what is in the inbox now, so that the next mail counts as new (see [NewMailChecker.needsBaseline]).
+     */
+    fun onResumed() {
+        graph.appScope.launch { if (checker().needsBaseline()) WorkManagerMailCheck(graph.context).checkNow() }
+    }
+
     /** Built on first use, off the main thread (it reaches into the network stack). */
     private val registrar: PushRegistrar by lazy {
         PushRegistrar(

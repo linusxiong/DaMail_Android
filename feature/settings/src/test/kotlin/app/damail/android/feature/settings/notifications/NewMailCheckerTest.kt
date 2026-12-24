@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -117,6 +118,33 @@ class NewMailCheckerTest {
         assertEquals(0, requests)
         assertEquals(1, states.cleared)
         assertNull(states.saved["https://mail.example.com/#1"])
+    }
+
+    @Test
+    fun `after the permission is given a baseline is due, so the first new mail is notified`() = runTest {
+        // Right after the sign-in the app has not been allowed to notify yet: the first check is skipped.
+        notifier.allowed = false
+        inbox = { listOf(thread("a", 10)) }
+        checker().run()
+        assertFalse(checker().needsBaseline())
+
+        notifier.allowed = true
+        assertTrue(checker().needsBaseline())
+        checker().run()
+        assertFalse(checker().needsBaseline())
+
+        inbox = { listOf(thread("b", 11), thread("a", 10)) }
+        checker().run()
+        assertEquals(listOf("b"), notifier.shown.single().map { it.threadId })
+    }
+
+    @Test
+    fun `no baseline is due while signed out or switched off`() = runTest {
+        user = null
+        assertFalse(checker().needsBaseline())
+        user = "u"
+        enabled = false
+        assertFalse(checker().needsBaseline())
     }
 
     @Test
