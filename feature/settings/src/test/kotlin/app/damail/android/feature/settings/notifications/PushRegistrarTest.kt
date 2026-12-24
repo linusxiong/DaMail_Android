@@ -6,6 +6,7 @@ import app.damail.android.core.model.WebPushConfig
 import app.damail.android.core.network.DamailException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -13,6 +14,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.testTimeSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -84,9 +86,14 @@ private class FakeChannels : ChannelGateway {
     /** How many times the server was asked what it can do (one list request, one VAPID request when it has Web Push). */
     var probeCalls = 0
 
+    /** Runs after the server put its answer together and before the app has it (a slow network). */
+    var whileProbing: (suspend () -> Unit)? = null
+
     override suspend fun probe(): ServerChannels {
         probeCalls++
-        return ServerChannels(support, listed)
+        val answer = ServerChannels(support, listed)
+        whileProbing?.invoke()
+        return answer
     }
 
     override suspend fun create(name: String, config: WebPushConfig): Long {
@@ -159,6 +166,7 @@ class PushRegistrarTest {
                 scope = this,
                 remoteTimeoutMillis = 3_000,
                 retryDelaysMillis = retryDelays,
+                clock = testTimeSource,
                 onError = { errors += it },
             )
         return Setup(registrar, session, switch)
@@ -383,7 +391,89 @@ class PushRegistrarTest {
         assertEquals(1, channels.calls.count { it == "create failed" })
     }
 
+    // ---- one registration at a time -------------------------------------------------------------
+
+    private val registerCall = "register VAPIDKEY DaMail Android · Pixel"
+
+    @Test
+    fun `triggers that come together ask the distributor once`() = runTest {
+        // Back from the distributor's link page: the session, the resumed screen and the picker all refresh.
+        channels.whileProbing = { delay(300) }
+        val s = setup()
+        repeat(4) { s.registrar.refresh() }
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(listOf(registerCall), connector.calls)
+
+        s.registrar.onNewEndpoint("https://push.example.com/up/one", "P", "A")
+        assertEquals(listOf("create DaMail Android · Pixel https://push.example.com/up/one"), channels.calls)
+    }
+
+    @Test
+    fun `after the answer, a failure or an unregister the next reconcile asks again`() = runTest {
+        val s = setup()
+        s.registrar.reconcile()
+        s.registrar.onNewEndpoint("https://push.example.com/up/one", "P", "A")
+        s.registrar.reconcile()
+        assertEquals(2, connector.calls.count { it == registerCall })
+
+        s.registrar.onRegistrationFailed()
+        s.registrar.reconcile()
+        assertEquals(3, connector.calls.count { it == registerCall })
+
+        s.registrar.onUnregistered()
+        s.registrar.reconcile()
+        assertEquals(4, connector.calls.count { it == registerCall })
+    }
+
+    @Test
+    fun `an answer that never comes does not block registering for good`() = runTest {
+        val s = setup()
+        s.registrar.reconcile()
+        advanceTimeBy(29_000)
+        s.registrar.reconcile()
+        assertEquals(1, connector.calls.size)
+        advanceTimeBy(1_001)
+        s.registrar.reconcile()
+        assertEquals(listOf(registerCall, registerCall), connector.calls)
+    }
+
+    @Test
+    fun `another distributor or another server key does not wait for the old answer`() = runTest {
+        connector.pick("io.heckel.ntfy")
+        val s = setup()
+        s.registrar.reconcile()
+        connector.pick("org.unifiedpush.distributor.fcm")
+        s.registrar.reconcile()
+        assertEquals(2, connector.calls.size)
+
+        channels.support = ServerSupport.Supported("OTHERKEY")
+        s.registrar.reconcile()
+        assertEquals("register OTHERKEY DaMail Android · Pixel", connector.calls.last())
+    }
+
+    @Test
+    fun `switching off and on again does not wait for the dropped registration`() = runTest {
+        val s = setup()
+        s.registrar.reconcile()
+        s.enabled.value = false
+        s.registrar.reconcile()
+        s.enabled.value = true
+        s.registrar.reconcile()
+        assertEquals(listOf(registerCall, "unregister", "use io.heckel.ntfy", registerCall), connector.calls)
+    }
+
     // ---- a channel the server deleted ---------------------------------------------------------
+
+    @Test
+    fun `a channel created while the server was being asked is not taken for a deleted one`() = runTest {
+        channels.listed = emptySet() // the list is from before our channel existed
+        val s = setup()
+        channels.whileProbing = { s.registrar.onNewEndpoint("https://push.example.com/up/one", "P", "A") }
+        s.registrar.reconcile()
+        assertFalse(connector.calls.contains("unregister"))
+        assertEquals(PushRegistration(aliceKey, 7, digest), registrations.value)
+    }
 
     @Test
     fun `a channel the server no longer lists is made again with a fresh registration`() = runTest {

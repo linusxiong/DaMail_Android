@@ -19,12 +19,16 @@ interface PushEvents {
 
     fun onMessage(content: ByteArray, decrypted: Boolean)
 
+    fun onRegistrationFailed()
+
     fun onUnregistered()
 }
 
 /** What the distributor's events change in the registration; implemented by [PushRegistrar]. */
 interface PushEndpoints {
     suspend fun onNewEndpoint(endpoint: String, p256dh: String?, auth: String?)
+
+    suspend fun onRegistrationFailed()
 
     suspend fun onUnregistered()
 }
@@ -61,6 +65,10 @@ class PushEventHandler(
         }
     }
 
+    override fun onRegistrationFailed() {
+        scope.launch { endpoints().onRegistrationFailed() }
+    }
+
     override fun onUnregistered() {
         scope.launch { endpoints().onUnregistered() }
     }
@@ -89,6 +97,7 @@ class UnifiedPushService : PushService() {
     override fun onRegistrationFailed(reason: FailedReason, instance: String) {
         // The next start, or the settings screen, registers again. Nothing to undo: no endpoint was announced.
         Log.w(TAG, "registration failed: $reason")
+        PushRuntime.events?.onRegistrationFailed()
     }
 
     override fun onUnregistered(instance: String) {

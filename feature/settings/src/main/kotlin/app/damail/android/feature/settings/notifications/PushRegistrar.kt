@@ -21,6 +21,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.security.MessageDigest
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /** `<server>#<userId>`: the identity a baseline and a push registration belong to. */
 fun Session.userKey(): String = "$serverUrl#$userId"
@@ -165,6 +168,9 @@ private sealed interface Wish {
 
 private class PendingEndpoint(val config: WebPushConfig, val digest: String)
 
+/** A registration sent to [distributor] that it has not answered yet. */
+private class AskedDistributor(val distributor: String, val vapidKey: String, val since: TimeMark)
+
 /**
  * Keeps the UnifiedPush registration, the connector's endpoint and the server's `webpush` channel in step (ADR 0026).
  * The whole decision logic lives here, away from Android, so it is tested with fakes.
@@ -177,6 +183,11 @@ private class PendingEndpoint(val config: WebPushConfig, val digest: String)
  * A channel the server deleted behind our back (it does that when the endpoint answers 404 or 410) is noticed on the
  * next [reconcile]: the stored id is no longer listed. The distributor would keep announcing the same endpoint, so the
  * registration is dropped and made again to get a fresh endpoint, and the channel is created anew.
+ *
+ * One registration at a time: several things call for a [reconcile] at the same moment (the session, the resumed screen,
+ * the picker), and gCompat-UP asks Play services for an address on every registration it gets. First registrations that
+ * overlap are given different addresses and only one of them stays valid, not always the one that arrives last. So
+ * nothing is sent while an answer is due.
  *
  * Everything that changes state runs under one lock, so events from the distributor and the session cannot interleave.
  * The server request that finds out about support runs outside it, so a slow network never holds the events back.
@@ -191,6 +202,7 @@ class PushRegistrar(
     private val scope: CoroutineScope,
     private val remoteTimeoutMillis: Long = REMOTE_TIMEOUT_MILLIS,
     private val retryDelaysMillis: List<Long> = RETRY_DELAYS_MILLIS,
+    private val clock: TimeSource = TimeSource.Monotonic,
     /** Called with anything unexpected; the registration carries on (a push problem must never crash the app). */
     private val onError: (Throwable) -> Unit = {},
 ) : PushControl,
@@ -200,6 +212,7 @@ class PushRegistrar(
     override val state: StateFlow<PushUiState> = ui.asStateFlow()
 
     // Guarded by [lock].
+    private var asked: AskedDistributor? = null
     private var pending: PendingEndpoint? = null
     private var retries = 0
     private var retryJob: Job? = null
@@ -228,10 +241,11 @@ class PushRegistrar(
         var support: ServerSupport? = null
         var gone: PushRegistration? = null
         if (first is Wish.On) {
+            // Read before asking: a channel created while the list is on its way is not in it, and not gone either.
+            val saved = registrations.load()?.takeIf { it.userKey == first.user }
             val probe = channels.probe()
             support = probe.support
             if (support is ServerSupport.Supported) {
-                val saved = registrations.load()?.takeIf { it.userKey == first.user }
                 // Only a clear "not listed" counts; an error or an unknown answer changes nothing.
                 if (saved != null && probe.channelIds?.contains(saved.channelId) == false) gone = saved
             }
@@ -274,20 +288,29 @@ class PushRegistrar(
                     ui.value = PushUiState(supported = true)
                     return
                 }
-                if (!connector.register(support.vapidKey, deviceName)) {
-                    teardown(registration, remote = false)
-                    return
+                if (!isAnswerDue(distributor, support.vapidKey)) {
+                    if (!connector.register(support.vapidKey, deviceName)) {
+                        teardown(registration, remote = false)
+                        return
+                    }
+                    asked = AskedDistributor(distributor, support.vapidKey, clock.markNow())
                 }
                 ui.value = PushUiState(supported = true, distributor = if (registration != null) connector.saved() else null)
             }
         }
     }
 
+    /** Whether [distributor] still owes us the answer to the same registration. A lost one is given up after a while. */
+    private fun isAnswerDue(distributor: String, vapidKey: String): Boolean = asked?.let {
+        it.distributor == distributor && it.vapidKey == vapidKey && it.since.elapsedNow() < ANSWER_TIMEOUT
+    } ?: false
+
     /** The distributor announced an endpoint (the first time, again after every start, or a changed one). */
     override suspend fun onNewEndpoint(endpoint: String, p256dh: String?, auth: String?) = guarded {
-        // The server cannot encrypt without the keys.
-        if (p256dh.isNullOrEmpty() || auth.isNullOrEmpty()) return@guarded
         lock.withLock {
+            asked = null
+            // The server cannot encrypt without the keys.
+            if (p256dh.isNullOrEmpty() || auth.isNullOrEmpty()) return@withLock
             // A late event after switch-off or sign-out is dropped; the teardown already ran or is about to.
             val user = (currentWish() as? Wish.On)?.user ?: return@withLock
             val config = WebPushConfig(endpoint, p256dh, auth)
@@ -335,6 +358,11 @@ class PushRegistrar(
                     }
                 }
             }
+    }
+
+    /** The distributor could not register us. The next [reconcile] asks again. */
+    override suspend fun onRegistrationFailed() {
+        lock.withLock { asked = null }
     }
 
     /** The distributor dropped our registration (user removed it, logged out, or 30 days without contact). */
@@ -390,6 +418,7 @@ class PushRegistrar(
     }
 
     private fun cancelPending() {
+        asked = null
         pending = null
         retries = 0
         retryJob?.cancel()
@@ -422,6 +451,9 @@ class PushRegistrar(
     companion object {
         /** Sign-out and switch-off wait this long for the server before moving on. */
         const val REMOTE_TIMEOUT_MILLIS = 3_000L
+
+        /** How long a registration may stay unanswered (gCompat-UP itself gives Play services 10 seconds). */
+        val ANSWER_TIMEOUT = 30.seconds
 
         /** After a failed channel request: try again after these waits, then leave it to the next start. */
         val RETRY_DELAYS_MILLIS = listOf(30_000L, 120_000L, 600_000L)

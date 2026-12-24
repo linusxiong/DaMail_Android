@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Fixed: cookies and the access token were saved in no fixed order, so an older one could stay on the phone: you might have to sign in again
   after a restart, or the token could still be there after signing out.
+- Fixed: setting up UnifiedPush could leave the server with a push address that was no longer valid. The first push then failed with
+  "The push service returned 410" and the channel was deleted, until the app registered again.
 
 ## [1.3.0] - 2026-12-22
 

@@ -14,6 +14,10 @@ class PushEventHandlerTest {
             calls += "endpoint $endpoint $p256dh $auth"
         }
 
+        override suspend fun onRegistrationFailed() {
+            calls += "failed"
+        }
+
         override suspend fun onUnregistered() {
             calls += "unregistered"
         }
@@ -86,10 +90,16 @@ class PushEventHandlerTest {
         val h = handler()
         h.onNewEndpoint("https://push.example.com/up/one", "P", "A")
         h.onNewEndpoint("https://push.example.com/up/one", null, null)
+        h.onRegistrationFailed()
         h.onUnregistered()
         advanceUntilIdle()
         assertEquals(
-            listOf("endpoint https://push.example.com/up/one P A", "endpoint https://push.example.com/up/one null null", "unregistered"),
+            listOf(
+                "endpoint https://push.example.com/up/one P A",
+                "endpoint https://push.example.com/up/one null null",
+                "failed",
+                "unregistered",
+            ),
             endpoints.calls,
         )
     }
